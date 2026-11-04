@@ -9,6 +9,7 @@ Edits made in the app win over the files:
   - an edition's license is set from the ingest `rights` only when the edition is first created;
   - questions edited in the admin are `locked` and their content is left alone;
   - labels edited in the app (source=app) are never overwritten.
+A new edition gets the owner of the exam's other editions (all one owner; exam questions only), or `--owner`.
 """
 import hashlib
 from collections import Counter
@@ -16,12 +17,13 @@ from pathlib import Path
 
 import yaml
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from content.models import (Course, Exam, ExamBoard, ExamEdition, Field, Figure, Label, License, Question, Subject,
-                            figure_path)
+from content.models import (Course, Exam, ExamBoard, ExamEdition, Field, Figure, ItemType, Label, License, Question,
+                            Subject, figure_path)
 from ingest import sources
 from ingest.boards import BOARDS
 from ingest.core.taxonomy import TaxonomyError, load_taxonomy
@@ -52,9 +54,16 @@ class Command(BaseCommand):
         parser.add_argument("--skip-taxonomy", action="store_true")
         parser.add_argument("--dry-run", action="store_true", help="report what would change, save nothing")
         parser.add_argument("--data-dir", type=Path, default=settings.INGEST_DATA_DIR)
+        parser.add_argument("--owner", help="username owning new editions (default: the exam's existing owner)")
 
-    def handle(self, *args, exam, edition, skip_taxonomy, dry_run, data_dir, **options):
+    def handle(self, *args, exam, edition, skip_taxonomy, dry_run, data_dir, owner=None, **options):
         self.dry_run = dry_run
+        self.owner = None
+        if owner:
+            try:
+                self.owner = get_user_model().objects.get(username=owner, is_active=True)
+            except get_user_model().DoesNotExist:
+                raise CommandError(f"no active user {owner!r}") from None
         self.stats = Counter()
         wanted = {e for group in edition for e in group} if edition else None
         try:
@@ -114,14 +123,30 @@ class Command(BaseCommand):
             exam.board = board(source.board)
             exam.save(update_fields=["board"])
         for name in editions:
-            self.import_edition(exam, name, paths)
+            self.import_edition(exam, name, paths, source)
 
-    def import_edition(self, exam: Exam, name: str, paths: Paths) -> None:
+    def default_owner(self, exam: Exam):
+        """Who owns a new edition: --owner, else the one owner of the exam's other editions. Flashcard decks
+        are someone's product: never guessed (they're uploaded by their owner, or need --owner)."""
+        if self.owner or exam.item_type != ItemType.QUESTION:
+            return self.owner
+        owners = set(exam.editions.values_list("owner", flat=True))
+        if len(owners) == 1 and None not in owners:
+            return get_user_model().objects.get(pk=owners.pop())
+        return None
+
+    def import_edition(self, exam: Exam, name: str, paths: Paths, source=None) -> None:
         data = read_json(paths.exam(name))
         meta = data["exam"]
+        owner = self.default_owner(exam) if not exam.editions.filter(edition=name).exists() else None
         edition, created = ExamEdition.objects.get_or_create(
             exam=exam, edition=name,
-            defaults={"license": License.from_rights((meta.get("rights") or {}).get("status"))})
+            defaults={"license": License.from_rights((meta.get("rights") or {}).get("status")), "owner": owner})
+        if created and owner:
+            self.stdout.write(f"{exam.slug} {name}: owned by {owner}")
+        own_board = source.board_for(name) if source else None
+        if own_board and own_board != source.board and edition.board_id is None:  # a board set in the app is kept
+            edition.board = board(own_board)
         for attr in ("year", "rights", "source", "n_questions", "n_alternatives", "sections", "parser_version",
                      "warnings"):
             setattr(edition, attr, meta.get(attr) if meta.get(attr) is not None else getattr(edition, attr))

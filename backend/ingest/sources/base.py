@@ -58,6 +58,10 @@ class ExamSource(ABC):
     item_type: str = "question"  # "flashcard": each item is scheduled on its own (content.models.ItemType)
     board: str | None = None  # who writes the exam: a slug of ingest/boards.py ("sbc", "ets", "fgv", ...)
 
+    def board_for(self, edition: str) -> str | None:
+        """Who wrote this edition; override when the board changed over the years."""
+        return self.board
+
     def rights_for(self, edition: str, paths: Paths) -> dict:
         """The source's rights, with per-edition overrides from exam.yaml (`rights: {status: ..., basis: ...}`)."""
         merged = {**vars(self.rights), **(paths.exam_config(edition).get("rights") or {})}

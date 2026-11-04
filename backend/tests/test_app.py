@@ -109,3 +109,21 @@ def test_fresh_database_reuses_existing_figure_files(imported):
                  "--skip-taxonomy", stdout=StringIO())
     assert sorted(p.name for p in media.rglob("*.png")) == before  # no "_AbC123x" suffixed copies
     assert all(f.file.name.endswith(f.ref.rsplit("/", 1)[-1]) for f in Figure.objects.all())
+
+
+def test_new_editions_inherit_the_exams_owner_and_board(imported):
+    from django.contrib.auth import get_user_model
+
+    me = get_user_model().objects.create_user("francisco", role="owner")
+    ExamEdition.objects.filter(exam_id="poscomp").update(owner=me)
+    call_command("import_ingest", "--exam", "poscomp", "--edition", "2024", "--skip-taxonomy", stdout=StringIO())
+    new = ExamEdition.objects.get(exam_id="poscomp", edition="2024")
+    assert new.owner == me  # the owner of the exam's other editions
+    assert new.effective_board.slug == "fundatec" and new.exam.board.slug == "sbc"  # Fundatec from 2016
+    gre = ExamEdition.objects.get(exam_id="gre_math", edition="GR8767")
+    assert gre.owner is None and gre.board is None  # editions already there are left alone
+    other = get_user_model().objects.create_user("other", role="owner")
+    call_command("import_ingest", "--exam", "poscomp", "--edition", "2005", "--skip-taxonomy", "--owner", "other",
+                 stdout=StringIO())
+    old = ExamEdition.objects.get(exam_id="poscomp", edition="2005")
+    assert old.owner == other and old.board is None and old.effective_board.slug == "sbc"

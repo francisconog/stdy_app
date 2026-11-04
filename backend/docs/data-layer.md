@@ -140,9 +140,9 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `exam_id` | FK → `content_exam` | PROTECT |
 | `edition` | varchar | `2026`, `GR0568`, `criminologia`; unique together with `exam_id` |
 | `title` | varchar | Display name of a deck ("Criminologia"): the Anki deck's name on import (`edition_title`, without the author's handle, title-cased if all capitals) unless one was set in the admin or at upload; empty for exam editions |
-| `owner_id` | FK → `accounts_user`, null | The content owner (PROTECT); empty = the platform (admins) |
+| `owner_id` | FK → `accounts_user`, null | The content owner (PROTECT); empty = the platform (admins). A newly imported edition of exam questions gets the owner of the exam's other editions (if they all have the same one), or `import_ingest --owner`; uploaded decks belong to their uploader |
 | `status` | varchar | `draft` (owner only), `published`, `archived` (students with access keep it; no new access) |
-| `board_id` | FK → `content_examboard`, null | Only when it differs from the exam's (the board changed that year); owners may set it on their decks. The effective board is this, else the exam's |
+| `board_id` | FK → `content_examboard`, null | Only when it differs from the exam's (the board changed that year: `ExamSource.board_for`, e.g. POSCOMP 2016+ Fundatec); owners may set it on their decks. The effective board is this, else the exam's |
 | `year` | smallint, null | Null for editions without a year (GRE forms) |
 | `license` | varchar | Default license of its questions (see [Licensing](#licensing-and-visibility)) |
 | `rights` | json | Copyright metadata from ingest: `{"status", "holder", "basis", "notice", "url"}` |
@@ -406,7 +406,8 @@ sessions; fails closed):
 - admins: everything;
 - a deck's owner: their whole deck, whatever its license or status;
 - anyone else: decks they have an active `content_accessgrant` for (not revoked, not expired) unless the deck
-  is a draft, and only questions whose license is shareable: a grant never unlocks `private` content.
+  is a draft, and only questions whose license is shareable: a grant never unlocks `private` content, except
+  a `testing` grant (admins only, for test accounts), which shows the whole deck.
 
 Students no longer see shareable content by default (e.g. POSCOMP): only what they've been given access to.
 
@@ -417,7 +418,7 @@ Students no longer see shareable content by default (e.g. POSCOMP): only what th
 | `id` | bigint PK | |
 | `user_id` | FK → `accounts_user` | CASCADE; the student |
 | `edition_id` | FK → `content_examedition` | PROTECT; the deck |
-| `source` | varchar | `manual` (given by hand); payments will add theirs |
+| `source` | varchar | `manual` (given by hand), `testing` (admins only: also shows private content, for test accounts); payments will add theirs |
 | `granted_by_id` | FK → `accounts_user`, null | Who gave it |
 | `created_at` | timestamp | |
 | `expires_at` | timestamp, null | Null = doesn't expire (subscriptions will set it) |

@@ -14,6 +14,7 @@ import re
 import sys
 from pathlib import Path
 
+from ingest import model
 from ingest.core import answer_keys
 from ingest.core.assemble import MarkdownExamConfig, ParseError, build_exam
 from ingest.paths import Paths
@@ -26,7 +27,12 @@ class PoscompSource(ExamSource):
     title = config.TITLE
     labeling = config.LABELING
     rights = config.RIGHTS
-    board = "sbc"  # the exam's owner; Fundatec has applied it for SBC since 2016 (named in those booklets)
+    board = "sbc"  # the exam's owner
+
+    def board_for(self, edition: str) -> str | None:
+        """Fundatec has applied POSCOMP for SBC since 2016 (named in those booklets); SBC before."""
+        year = model.edition_year(edition)
+        return "fundatec" if year and year >= 2016 else self.board
 
     def can_extract(self, edition: str, paths: Paths) -> bool:
         return any(paths.raw(edition).glob("caderno*.pdf")) or any(paths.raw(edition).glob("gabarito*.pdf"))

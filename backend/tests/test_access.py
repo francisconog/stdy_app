@@ -350,3 +350,38 @@ def test_exam_boards(world):
     assert r.status_code == 302
     decks["ana"].refresh_from_db()
     assert decks["ana"].board is None
+
+
+# --- testing access ----------------------------------------------------------------------------------
+def test_testing_grants_show_private_content_and_only_admins_give_them(world):
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    users, decks, _ = world
+    stu = users["stu"]
+    AccessGrant.objects.create(user=stu, edition=decks["gre"])
+    assert visible(stu) == set()  # a normal grant: private stays hidden
+    AccessGrant.objects.create(user=stu, edition=decks["gre"], source=AccessGrant.Source.TESTING)
+    assert visible(stu) == {"gr0568"}
+    ExamEdition.objects.filter(pk=decks["gre"].pk).update(status=DeckStatus.DRAFT)
+    assert visible(stu) == set()  # drafts stay hidden
+    ExamEdition.objects.filter(pk=decks["gre"].pk).update(status=DeckStatus.PUBLISHED)
+
+    # owners can't give testing access: not in their form, and refused by the model
+    r = client_for(users["ana"]).post("/admin/content/accessgrant/add/",
+                                      {"student": "bia", "edition": decks["ana"].pk, "source": "testing"})
+    assert r.status_code == 302
+    assert AccessGrant.objects.get(user=users["bia"]).source == AccessGrant.Source.MANUAL
+    with pytest.raises(PermissionError):
+        AccessGrant.objects.create(user=users["bia"], edition=decks["ana"], source=AccessGrant.Source.TESTING,
+                                   granted_by=users["ana"])
+
+    # the command: every edition at once, idempotent
+    out = StringIO()
+    call_command("grant_access", "--user", "stu", "--testing", stdout=out)
+    assert "2 testing grant(s) given, 1 already" in out.getvalue()
+    assert visible(stu) == {"penal", "civil", "gr0568"}
+    call_command("grant_access", "--user", "stu@example.com", "--exam", "anki_cards", "--edition", "civil",
+                 stdout=out)
+    assert AccessGrant.objects.filter(user=stu, source="manual", edition=decks["bia"]).exists()

@@ -95,8 +95,10 @@ def test_list_filters_and_pagination(owner):
     assert total == Question.objects.filter(label__subject__isnull=False).count()
     sbc = {"slug": "sbc", "name": "SBC", "full_name": "Sociedade Brasileira de Computação"}
     assert owner.get("/api/exams").json()[0]["board"] == sbc
+    fundatec = {"slug": "fundatec", "name": "Fundatec",
+                "full_name": "Fundação Universidade-Empresa de Tecnologia e Ciências"}
     assert owner.get("/api/exams").json()[0]["editions"][0] == {"edition": "2026", "title": "", "year": 2026,
-                                                                "board": sbc, "question_count": 70}
+                                                                "board": fundatec, "question_count": 70}
 
 
 def test_detail_hides_answer_and_links_figures(owner):

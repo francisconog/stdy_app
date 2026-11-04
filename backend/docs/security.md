@@ -67,8 +67,12 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   - admin: everything;
   - owner: their own decks (any license, any status);
   - anyone else: decks they have an active `AccessGrant` for (not revoked, not expired), unless the deck is a
-    draft, and only questions whose license may be shown to others. **A grant never unlocks `private`
+    draft, and only questions whose license may be shown to others. **A normal grant never unlocks `private`
     content**, so a mistaken grant on a GRE edition shows nothing.
+  - the one exception, a **testing** grant (`AccessGrant.Source.TESTING`): it shows the deck whatever its
+    license, for test accounts (`teste`). Only admins can give one: it isn't in the owners' form, and
+    `AccessGrant.save` refuses one given by a non-admin; the command line (`grant_access --testing`) is admin
+    access too. Accepted risk while the users are family and friends; see to-do #15.
 - Every content endpoint uses it, and answers 404 (not 403) for anything outside it, so a URL doesn't reveal
   whether a question exists: `content/api.py` (list, detail, exams, taxonomy counts, explanations) and
   `study/api.py` (answering, repeat queue, own explanation, skip). Study sessions only pick from it
@@ -77,7 +81,7 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   sessions (`_own_session`), records and cards (`user=request.user`).
 - **Writes**: editing a question's default explanation needs `Question.can_edit_explanation` (the deck's owner
   or an admin), else 403.
-- **Tests**: `tests/test_access.py` (`test_visibility`, `test_api_hides_other_decks`,
+- **Tests**: `tests/test_access.py` (`test_visibility`, `test_testing_grants_show_private_content_and_only_admins_give_them`, `test_api_hides_other_decks`,
   `test_default_explanation_is_edited_by_the_decks_owner`), `tests/test_api.py` (licensing, other users'
   sessions, explanations).
 
@@ -204,3 +208,4 @@ Not done yet, most urgent first.
 | 12 | Parse uploads in a background worker / separate process | Low | Owners are trusted today |
 | 13 | Database user with least privilege for the app (no superuser) and encrypted backups | Low | At deployment |
 | 14 | Owners can tell whether a username/e-mail exists (grant form) | Low | Owners are trusted; revisit with self-service owners |
+| 15 | Testing grants open private content to their account | Low now, **High** in production | Revoke them (admin, filter source = testing) before the app is public, or drop testing grants and use a copy of the database for tests |

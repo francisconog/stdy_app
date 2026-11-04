@@ -118,7 +118,7 @@ def upload_anki_deck(uploaded, *, owner, title: str = "", deck: ExamEdition | No
     from content.management.commands.import_ingest import Command as Importer  # the CLI's importer, reused
 
     importer = Importer(stdout=StringIO())
-    importer.dry_run, importer.stats = False, Counter()
+    importer.dry_run, importer.stats, importer.owner = False, Counter(), owner if deck is None else None
     with transaction.atomic():
         importer.import_exam(source, paths, {name})
         edition = ExamEdition.objects.select_for_update().get(exam_id=SOURCE, edition=name)

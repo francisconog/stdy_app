@@ -183,15 +183,18 @@ class QuestionQuerySet(models.QuerySet):
         - admins: everything;
         - a deck's owner: their whole deck, whatever its license or status;
         - anyone else: decks they have an active AccessGrant for, unless the deck is a draft, and only questions
-          whose license may be shown to others (a grant never unlocks PRIVATE content)."""
+          whose license may be shown to others (a grant never unlocks PRIVATE content), except a *testing*
+          grant: given by an admin to a test account, it shows the whole deck whatever its license."""
         if not (user and user.is_authenticated and user.is_active):
             return self.none()
         if user.is_superuser:
             return self
         granted = AccessGrant.objects.active().filter(user=user, edition=OuterRef("edition"))
+        testing = granted.filter(source=AccessGrant.Source.TESTING)
         return self.with_effective_license().filter(
             Q(edition__owner=user)
-            | Q(Exists(granted), resolved_license__in=License.shareable(), edition__status__in=DeckStatus.visible()))
+            | Q(Exists(granted), resolved_license__in=License.shareable(), edition__status__in=DeckStatus.visible())
+            | Q(Exists(testing), edition__status__in=DeckStatus.visible()))
 
 
 class Question(models.Model):
@@ -259,6 +262,7 @@ class AccessGrant(models.Model):
 
     class Source(models.TextChoices):
         MANUAL = "manual", "Given by hand"
+        TESTING = "testing", "Testing (admins only: also shows private content)"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="access_grants")
     edition = models.ForeignKey(ExamEdition, on_delete=models.PROTECT, related_name="grants",
@@ -283,6 +287,12 @@ class AccessGrant(models.Model):
     @property
     def is_active(self) -> bool:
         return self.revoked_at is None and (self.expires_at is None or self.expires_at > timezone.now())
+
+    def save(self, *args, **kwargs):
+        # a testing grant opens private content: only admins (or the command line, granted_by empty) give one
+        if self.source == self.Source.TESTING and self.granted_by is not None and not self.granted_by.is_superuser:
+            raise PermissionError("only admins can give testing access")
+        super().save(*args, **kwargs)
 
 
 def figure_path(figure: "Figure", filename: str) -> str:
