@@ -153,7 +153,8 @@ Create `ingest/sources/<exam>/` (copy the structure of the closest reference):
     section_example=..., field_aliases=...)`. The examples are optional; add them once you see real
     questions whose framing differs from what they test.
 - **`__init__.py`**: a class implementing `ExamSource` (`sources/base.py`):
-  - `name`, `title`, `labeling`, `rights` from config; `item_type = "flashcard"` for decks of cards to recall
+  - `name`, `title`, `labeling`, `rights` from config; `board = "<slug>"` for who writes the exam (add it to `ingest/boards.py` if it's new: FGV,
+    Cebraspe, ...); `item_type = "flashcard"` for decks of cards to recall
     (scheduled one by one, like Anki), left at the default `"question"` for exam questions (scheduled per subject);
   - `can_extract(edition, paths)`: the edition has source files;
   - `extract(edition, paths, opts)`: write markdown (+ figures) and the answer key JSON into

@@ -14,7 +14,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 
 from content.decks import UploadError, upload_anki_deck
-from content.models import (AccessGrant, Course, DeckStatus, Exam, ExamEdition, Field, Figure, ItemType, Label,
+from content.models import (AccessGrant, Course, DeckStatus, Exam, ExamBoard, ExamEdition, Field, Figure, ItemType, Label,
                             Question, Subject)
 
 # Editing these in the admin locks the question: re-imports won't overwrite them
@@ -51,9 +51,16 @@ class SubjectAdmin(NamesMixin, admin.ModelAdmin):
     filter_horizontal = ["requires"]
 
 
+@admin.register(ExamBoard)
+class ExamBoardAdmin(admin.ModelAdmin):
+    list_display = ["slug", "name", "full_name", "url"]
+    search_fields = ["slug", "name", "full_name"]
+
+
 @admin.register(Exam)
 class ExamAdmin(admin.ModelAdmin):
-    list_display = ["slug", "title", "language"]
+    list_display = ["slug", "title", "language", "item_type", "board"]
+    list_editable = ["board"]
 
 
 def is_admin(request) -> bool:
@@ -130,12 +137,12 @@ class DeckUploadForm(forms.Form):
 class ExamEditionAdmin(OwnerScoped, admin.ModelAdmin):
     """Exam editions and flashcard decks ("Decks" for owners)."""
     form = DeckForm
-    list_display = ["__str__", "exam", "edition", "owner", "status", "n_questions", "license", "imported_at"]
-    list_filter = ["exam", "status", "license", "owner"]
+    list_display = ["__str__", "exam", "edition", "board", "owner", "status", "n_questions", "license", "imported_at"]
+    list_filter = ["exam", "status", "license", "owner", "board"]
     owner_list_filter = ["status"]
     readonly_fields = ["imported_at"]
     change_list_template = "admin/content/examedition/change_list.html"
-    OWNER_EDITABLE = ["title", "status"]
+    OWNER_EDITABLE = ["title", "status", "board"]
 
     def has_change_permission(self, request, obj=None):
         return super().has_change_permission(request, obj) or (is_owner(request) and self.owns(request, obj))

@@ -56,6 +56,7 @@ class ExamSource(ABC):
     labeling: LabelingContext
     rights: Rights
     item_type: str = "question"  # "flashcard": each item is scheduled on its own (content.models.ItemType)
+    board: str | None = None  # who writes the exam: a slug of ingest/boards.py ("sbc", "ets", "fgv", ...)
 
     def rights_for(self, edition: str, paths: Paths) -> dict:
         """The source's rights, with per-edition overrides from exam.yaml (`rights: {status: ..., basis: ...}`)."""

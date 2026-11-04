@@ -251,3 +251,4 @@ main { max-width: 920px; margin: 0 auto; padding: 24px; }
 .deck-counts .due { color: var(--accent); font-weight: 600; }
 .deck-counts .new { color: var(--ok); font-weight: 600; }
 .deck-title { font-size: 1.3rem; margin: 0 0 4px; }
+.tag.board { background: transparent; border: 1px solid var(--accent); color: var(--accent); font-weight: 600; }

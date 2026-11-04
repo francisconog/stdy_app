@@ -5,7 +5,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 
-from content.models import ExamEdition, Figure, Label, License, Question, Subject
+from content.models import Exam, ExamEdition, Figure, Label, License, Question, Subject
 
 pytestmark = pytest.mark.django_db
 
@@ -33,6 +33,7 @@ def test_import_taxonomy_exams_questions_figures_labels(imported):
     assert Label.objects.filter(question__edition=edition).count() == 70
     gre = Question.objects.get(uid="gre_math-GR8767-28")
     assert gre.group == "GR8767-q28-30" and gre.stats["p_correct"] > 0
+    assert (edition.exam.board.name, gre.edition.exam.board.full_name) == ("SBC", "Educational Testing Service")
 
 
 def test_reimport_is_idempotent_and_keeps_app_edits(imported):
@@ -45,6 +46,9 @@ def test_reimport_is_idempotent_and_keeps_app_edits(imported):
     edition = q.edition
     edition.license = License.OWNED
     edition.save()
+    from content.models import ExamBoard
+    fgv = ExamBoard.objects.create(slug="fgv", name="FGV")
+    Exam.objects.filter(slug="poscomp").update(board=fgv)  # changed in the admin
     counts = (Question.objects.count(), Label.objects.count(), Figure.objects.count())
 
     call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", "--skip-taxonomy",
@@ -56,6 +60,7 @@ def test_reimport_is_idempotent_and_keeps_app_edits(imported):
     assert q.label.subject_id == "mat.geo.plana"
     edition.refresh_from_db()
     assert edition.license == License.OWNED  # set from rights only when first created
+    assert edition.exam.board == fgv  # the board set in the admin is kept
 
 
 def test_licensing_fails_closed(imported):

@@ -89,6 +89,7 @@ class GreMathSource(ExamSource):
     title = config.TITLE
     labeling = config.LABELING
     rights = config.RIGHTS
+    board = "ets"
 
     def can_extract(self, edition: str, paths: Paths) -> bool:
         raw = paths.raw(edition)

@@ -463,6 +463,18 @@ export interface components {
             /** Question Count */
             question_count: number;
         };
+        /** BoardOut */
+        BoardOut: {
+            /** Slug */
+            slug: string;
+            /**
+             * Name
+             * @description Short name: SBC, ETS, FGV, Cebraspe
+             */
+            name: string;
+            /** Full Name */
+            full_name: string;
+        };
         /** EditionOut */
         EditionOut: {
             /** Edition */
@@ -474,6 +486,8 @@ export interface components {
             title: string;
             /** Year */
             year: number | null;
+            /** @description Who wrote this edition (its own board, else the exam's) */
+            board: components["schemas"]["BoardOut"] | null;
             /** Question Count */
             question_count: number;
         };
@@ -487,6 +501,8 @@ export interface components {
             language: string;
             /** @description question (the Exams section) | flashcard (the Flashcards section) */
             item_type: components["schemas"]["ItemType"];
+            /** @description Who writes the exam (an edition may name another) */
+            board: components["schemas"]["BoardOut"] | null;
             /** Editions */
             editions: components["schemas"]["EditionOut"][];
         };
@@ -504,6 +520,11 @@ export interface components {
         QuestionFilters: {
             /** @description question | flashcard */
             type?: components["schemas"]["ItemType"] | null;
+            /**
+             * Board
+             * @description Exam board slug (sbc, ets, fgv, ...)
+             */
+            board?: string | null;
             /** Exam */
             exam?: string | null;
             /** Edition */
@@ -598,6 +619,8 @@ export interface components {
              * @description The deck's title (empty for exam editions)
              */
             edition_title: string;
+            /** @description Who wrote it (the edition's board, else the exam's) */
+            board: components["schemas"]["BoardOut"] | null;
             /** Number */
             number: number;
             /** Kind */
@@ -1121,6 +1144,8 @@ export interface operations {
             query?: {
                 /** @description question | flashcard */
                 type?: components["schemas"]["ItemType"] | null;
+                /** @description Exam board slug (sbc, ets, fgv, ...) */
+                board?: string | null;
                 exam?: string | null;
                 edition?: string | null;
                 field?: string | null;
@@ -1401,6 +1426,8 @@ export interface operations {
             query?: {
                 /** @description question | flashcard */
                 type?: components["schemas"]["ItemType"] | null;
+                /** @description Exam board slug (sbc, ets, fgv, ...) */
+                board?: string | null;
                 exam?: string | null;
                 edition?: string | null;
                 field?: string | null;

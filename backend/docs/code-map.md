@@ -43,7 +43,7 @@ Tables and their columns are described in [data-layer.md](data-layer.md).
 | `decks.py` | `upload_anki_deck()`: an uploaded `.apkg` → extract, parse, import (the CLI's steps, no LLM), as a new draft deck of the uploader or a new version of one; `check_package()` (size, zip, zip bombs) |
 | `views.py` | `media()`: figures served only to users who may see a question using them (404 otherwise); X-Accel-Redirect in production |
 | `templates/admin/content/examedition/` | The "Upload an Anki deck" button and form |
-| `queries.py` | `filter_questions()`: the question filters (exam, edition, field/course/subject, status unseen/seen (by `times_seen`, not record existence)/wrong/flagged/repeat, text), shared by the browse list and study sessions so both select the same questions |
+| `queries.py` | `filter_questions()`: the question filters (type, board (the edition's, else the exam's), exam, edition, field/course/subject, status unseen/seen (by `times_seen`, not record existence)/wrong/flagged/repeat, text), shared by the browse list and study sessions so both select the same questions |
 | `admin.py` | Admin screens. Admins see everything; content owners only the `OwnerScoped` screens, limited to their decks: Decks (`ExamEditionAdmin`: rename, publish/archive, "Upload an Anki deck"), their cards (`QuestionAdmin`, read-only), access (`AccessGrantAdmin`: add only; revoking is for admins). Taxonomy lists with en/pt names; questions with label and figure inlines (editing question content sets `locked`; edited labels become `source=app`) |
 | `management/commands/import_ingest.py` | `python manage.py import_ingest [--exam] [--edition] [--dry-run] [--skip-taxonomy] [--data-dir]`. Loads `taxonomy.yaml` (validated with the ingest loader), then per exam/edition the exam JSON, figures and labels. Upserts by stable ids, deletes nothing, keeps app edits, sets an edition's license from its rights only when created, copies figures under fixed names (reusing identical files), fills the default explanation from a question's `explanation` unless one was saved in the app, reports what changed. `--dry-run` rolls everything back and writes no files |
 | `apps.py` | App config |
@@ -70,6 +70,7 @@ Run as `python -m ingest <command>`; full usage in [ingest/README.md](../ingest/
 |---|---|
 | `__main__.py` | Entry point for `python -m ingest` |
 | `cli.py` | The commands: `exams`, `validate-taxonomy`, `extract`, `parse`, `label`, `evaluate`, `review`, `set-label`, `export-batch`, `import-labels`; `--exam` / `--edition` (ranges, lists) / `--all` handling |
+| `boards.py` | `BOARDS`: exam boards ("bancas": SBC, ETS, FGV, Cebraspe, ...) by slug, named by sources (`ExamSource.board`) and created by the importer |
 | `paths.py` | Data layout (`Paths`: `data/<exam>/raw|exams|labels|media|...`, shared `data/taxonomy.yaml`), `exam.yaml` overrides, edition list parsing, JSON read/write |
 | `model.py` | The exam JSON contract (documented in its docstring): question `KINDS`, key order (incl. the optional `explanation`), `question()` normalizer, `edition_year()` |
 | `core/text.py` | Text repairs: LaTeX accent artifacts, ligatures, private-use bullets, Unicode super/subscripts, unreadable-text detection |
@@ -109,7 +110,7 @@ Run as `python -m ingest <command>`; full usage in [ingest/README.md](../ingest/
 | GET | `/api/auth/me` | session | current user (401 when logged out) |
 | GET | `/api/taxonomy` | session | fields > courses > subjects, with question counts (`?type=question` for exam questions only) |
 | GET | `/api/exams` | session | exams and editions (decks) the user can see, with their item type (question / flashcard) |
-| GET | `/api/questions` | session | paginated list with filters (`type`: question / flashcard, exam, edition, field, course, subject, status, q) |
+| GET | `/api/questions` | session | paginated list with filters (`type`: question / flashcard, `board`, exam, edition, field, course, subject, status, q) |
 | GET | `/api/questions/{uid}` | session | one question (no answer) |
 | POST | `/api/questions/{uid}/attempts` | session | answer it: graded and recorded; returns the rating options when it counts |
 | POST | `/api/attempts/{id}/rating` | session | rate an answer (1 Again = repeat soon, 2 Hard, 3 Good, 4 Easy): reviews the subject, (un)queues the question |

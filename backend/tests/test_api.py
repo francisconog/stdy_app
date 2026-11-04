@@ -93,8 +93,10 @@ def test_list_filters_and_pagination(owner):
     taxonomy = owner.get("/api/taxonomy").json()
     total = sum(s["question_count"] for f in taxonomy for c in f["courses"] for s in c["subjects"])
     assert total == Question.objects.filter(label__subject__isnull=False).count()
+    sbc = {"slug": "sbc", "name": "SBC", "full_name": "Sociedade Brasileira de Computação"}
+    assert owner.get("/api/exams").json()[0]["board"] == sbc
     assert owner.get("/api/exams").json()[0]["editions"][0] == {"edition": "2026", "title": "", "year": 2026,
-                                                          "question_count": 70}
+                                                                "board": sbc, "question_count": 70}
 
 
 def test_detail_hides_answer_and_links_figures(owner):

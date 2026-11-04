@@ -247,6 +247,24 @@
           },
           {
             "in": "query",
+            "name": "board",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exam board slug (sbc, ets, fgv, ...)",
+              "title": "Board"
+            },
+            "required": false,
+            "description": "Exam board slug (sbc, ets, fgv, ...)"
+          },
+          {
+            "in": "query",
             "name": "exam",
             "schema": {
               "anyOf": [
@@ -826,6 +844,24 @@
           },
           {
             "in": "query",
+            "name": "board",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exam board slug (sbc, ets, fgv, ...)",
+              "title": "Board"
+            },
+            "required": false,
+            "description": "Exam board slug (sbc, ets, fgv, ...)"
+          },
+          {
+            "in": "query",
             "name": "exam",
             "schema": {
               "anyOf": [
@@ -1363,6 +1399,30 @@
         "title": "SubjectNode",
         "type": "object"
       },
+      "BoardOut": {
+        "properties": {
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "name": {
+            "description": "Short name: SBC, ETS, FGV, Cebraspe",
+            "title": "Name",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "full_name"
+        ],
+        "title": "BoardOut",
+        "type": "object"
+      },
       "EditionOut": {
         "properties": {
           "edition": {
@@ -1385,6 +1445,17 @@
             ],
             "title": "Year"
           },
+          "board": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who wrote this edition (its own board, else the exam's)"
+          },
           "question_count": {
             "title": "Question Count",
             "type": "integer"
@@ -1394,6 +1465,7 @@
           "edition",
           "title",
           "year",
+          "board",
           "question_count"
         ],
         "title": "EditionOut",
@@ -1417,6 +1489,17 @@
             "$ref": "#/components/schemas/ItemType",
             "description": "question (the Exams section) | flashcard (the Flashcards section)"
           },
+          "board": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who writes the exam (an edition may name another)"
+          },
           "editions": {
             "items": {
               "$ref": "#/components/schemas/EditionOut"
@@ -1430,6 +1513,7 @@
           "title",
           "language",
           "item_type",
+          "board",
           "editions"
         ],
         "title": "ExamOut",
@@ -1471,6 +1555,18 @@
               }
             ],
             "description": "question | flashcard"
+          },
+          "board": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exam board slug (sbc, ets, fgv, ...)",
+            "title": "Board"
           },
           "exam": {
             "anyOf": [
@@ -1728,6 +1824,17 @@
             "title": "Edition Title",
             "type": "string"
           },
+          "board": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who wrote it (the edition's board, else the exam's)"
+          },
           "number": {
             "title": "Number",
             "type": "integer"
@@ -1859,6 +1966,7 @@
           "language",
           "edition",
           "edition_title",
+          "board",
           "number",
           "kind",
           "group",

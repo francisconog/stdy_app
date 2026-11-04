@@ -129,7 +129,7 @@ Summary:
    courses/subjects (names in every language) for what is missing. Never rename or remove an existing id;
    `validate-taxonomy` and `tests/test_taxonomy.py` check structure and POSCOMP compatibility.
 2. **Source.** Create `ingest/sources/<name>/` with a class implementing `ExamSource` (`sources/base.py`):
-   - `name`, `title`, `rights` (copyright status), `item_type` (`"question"`, the default, or `"flashcard"`
+   - `name`, `title`, `rights` (copyright status), `board` (who writes the exam: a slug of `ingest/boards.py`), `item_type` (`"question"`, the default, or `"flashcard"`
      for decks to recall: it decides how the app schedules them), and a `LabelingContext` (exam description, question
      language, section names, prompt examples, answer-key area aliases);
    - `extract(edition, paths, opts)`: PDFs -> artifacts in `raw/<edition>/`. Reuse the core:

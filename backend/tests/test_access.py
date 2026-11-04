@@ -322,3 +322,31 @@ def test_upload_without_a_title_uses_the_decks_name(world, tmp_path):
     r = client_for(users["ana"]).post("/admin/content/examedition/upload/", {"file": apkg(tmp_path), "rights": "on"})
     assert r.status_code == 302
     assert ExamEdition.objects.filter(exam_id="anki_cards", title="Criminologia", edition="criminologia").exists()
+
+
+# --- exam boards -------------------------------------------------------------------------------------
+def test_exam_boards(world):
+    from content.models import ExamBoard
+
+    users, decks, _ = world
+    ets = ExamBoard.objects.create(slug="ets", name="ETS")
+    cebraspe = ExamBoard.objects.create(slug="cebraspe", name="Cebraspe")
+    Exam.objects.filter(slug="gre_math").update(board=ets)
+    ExamEdition.objects.filter(pk=decks["ana"].pk).update(board=cebraspe)  # an edition's own board wins
+    admin = client_for(users["admin"])
+    exams = {e["slug"]: e for e in admin.get("/api/exams").json()}
+    assert exams["gre_math"]["board"]["name"] == "ETS" and exams["gre_math"]["editions"][0]["board"]["slug"] == "ets"
+    assert exams["anki_cards"]["board"] is None
+    assert {e["edition"]: (e["board"] or {}).get("slug") for e in exams["anki_cards"]["editions"]} == {
+        "penal": "cebraspe", "civil": None}
+    assert admin.get("/api/questions?board=ets").json()["count"] == 2
+    assert {q["uid"][:16] for q in admin.get("/api/questions?board=cebraspe").json()["items"]} == {"anki_cards-penal"}
+    q = decks["gre"].questions.first()
+    assert admin.get(f"/api/questions/{q.uid}").json()["board"] == {"slug": "ets", "name": "ETS", "full_name": ""}
+
+    # an owner may set the board of her own deck
+    r = client_for(users["ana"]).post(f"/admin/content/examedition/{decks['ana'].pk}/change/",
+                                      {"title": "Penal", "status": "published", "board": ""})
+    assert r.status_code == 302
+    decks["ana"].refresh_from_db()
+    assert decks["ana"].board is None

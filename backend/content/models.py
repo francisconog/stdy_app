@@ -77,6 +77,21 @@ class Subject(TaxonomyNode):
         return self.course.field
 
 
+class ExamBoard(models.Model):
+    """Who writes and applies an exam (the "banca"): SBC, ETS, FGV, Cebraspe, ... Created by the importer from
+    ingest/boards.py, or in the admin."""
+    slug = models.SlugField(primary_key=True)
+    name = models.CharField(max_length=100, help_text="Short name shown in the app: FGV, Cebraspe.")
+    full_name = models.CharField(max_length=300, blank=True)
+    url = models.URLField(blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class ItemType(models.TextChoices):
     """What an exam's items are, which decides how they're scheduled (study.services). Declared by the ingest
     source, never chosen by users."""
@@ -91,6 +106,8 @@ class Exam(models.Model):
     language = models.CharField(max_length=10, help_text="Language of the questions, e.g. pt, en.")
     item_type = models.CharField(max_length=20, choices=ItemType.choices, default=ItemType.QUESTION,
                                  help_text="Set by the importer from the ingest source.")
+    board = models.ForeignKey(ExamBoard, on_delete=models.PROTECT, null=True, blank=True, related_name="exams",
+                              help_text="Who writes the exam; an edition may name another (the board changed).")
 
     def __str__(self) -> str:
         return self.title
@@ -118,6 +135,8 @@ class ExamEdition(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                               related_name="decks", help_text="The content owner; empty = the platform (admins).")
     status = models.CharField(max_length=20, choices=DeckStatus.choices, default=DeckStatus.PUBLISHED)
+    board = models.ForeignKey(ExamBoard, on_delete=models.PROTECT, null=True, blank=True, related_name="editions",
+                              help_text="Only when it differs from the exam's board (e.g. a new board this year).")
     year = models.PositiveSmallIntegerField(null=True, blank=True)
     license = models.CharField(max_length=20, choices=License.choices, default=License.PRIVATE,
                                help_text="Default for its questions. Set from the ingest rights on first import; "
@@ -138,6 +157,11 @@ class ExamEdition(models.Model):
 
     def __str__(self) -> str:
         return self.title or f"{self.exam.title} {self.edition}"
+
+    @property
+    def effective_board(self) -> "ExamBoard | None":
+        """The edition's own board, else its exam's."""
+        return self.board or self.exam.board
 
 
 class QuestionQuerySet(models.QuerySet):

@@ -2,7 +2,7 @@
 both pick exactly the same questions for the same filters."""
 from django.db.models import Q, QuerySet
 
-FILTER_KEYS = ("type", "exam", "edition", "field", "course", "subject", "status", "q")
+FILTER_KEYS = ("type", "board", "exam", "edition", "field", "course", "subject", "status", "q")
 STATUSES = ("unseen", "seen", "wrong", "flagged", "repeat")
 
 
@@ -10,6 +10,7 @@ def filter_questions(qs: QuerySet, user, filters: dict) -> QuerySet:
     """Apply the list/session filters to a Question queryset. Unknown or empty filters are ignored.
 
     type: question | flashcard (the exam's item type: the app's Exams and Flashcards sections);
+    board: exam board slug (the edition's own board, else its exam's);
     exam, edition: exam slug and edition id; field / course / subject: taxonomy ids (the most specific wins);
     status: unseen | seen (answered at least once) | wrong (last answer wrong) | flagged | repeat (in the
     user's repeat queue);
@@ -20,6 +21,9 @@ def filter_questions(qs: QuerySet, user, filters: dict) -> QuerySet:
     f = {k: v for k, v in filters.items() if v not in (None, "")}
     if f.get("type"):
         qs = qs.filter(edition__exam__item_type=f["type"])
+    if f.get("board"):
+        own, inherited = Q(edition__board_id=f["board"]), Q(edition__board__isnull=True, edition__exam__board_id=f["board"])
+        qs = qs.filter(own | inherited)
     if f.get("exam"):
         qs = qs.filter(edition__exam_id=f["exam"])
     if f.get("edition"):

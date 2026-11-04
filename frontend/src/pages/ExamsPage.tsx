@@ -31,7 +31,12 @@ export function ExamsPage() {
   /** Set one filter, clearing the ones that depend on it, and go back to page 1. */
   function set(key: (typeof FILTER_KEYS)[number], value: string) {
     const next = new URLSearchParams(params);
-    const dependents: Record<string, string[]> = { exam: ["edition"], field: ["course", "subject"], course: ["subject"] };
+    const dependents: Record<string, string[]> = {
+      board: ["exam", "edition"],
+      exam: ["edition"],
+      field: ["course", "subject"],
+      course: ["subject"],
+    };
     for (const k of [key, ...(dependents[key] ?? []), "page"]) next.delete(k);
     if (value) next.set(key, value);
     setParams(next);
@@ -52,8 +57,16 @@ export function ExamsPage() {
     window.scrollTo(0, 0);
   }
 
-  const examList = exams.data?.filter((e) => e.item_type === "question");
-  const exam = examList?.find((e) => e.slug === filters.exam);
+  const questionExams = exams.data?.filter((e) => e.item_type === "question") ?? [];
+  // boards of the editions the user can see (an edition may have its own board)
+  const boards = [
+    ...new Map(questionExams.flatMap((e) => e.editions.flatMap((ed) => (ed.board ? [[ed.board.slug, ed.board]] : [])))).values(),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+  const examList = filters.board
+    ? questionExams.filter((e) => e.editions.some((ed) => ed.board?.slug === filters.board))
+    : questionExams;
+  const exam = examList.find((e) => e.slug === filters.exam);
+  const editions = exam?.editions.filter((ed) => !filters.board || ed.board?.slug === filters.board);
   const field = taxonomy.data?.find((f) => f.id === filters.field);
   const course = field?.courses.find((c) => c.id === filters.course);
 
@@ -72,17 +85,28 @@ export function ExamsPage() {
   return (
     <div className="questions-page">
       <section className="filters card">
+        {boards.length > 1 && (
+          <select value={filters.board ?? ""} onChange={(e) => set("board", e.target.value)} aria-label="Exam board">
+            <option value="">All boards</option>
+            {boards.map((b) => (
+              <option key={b.slug} value={b.slug} title={b.full_name}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        )}
         <select value={filters.exam ?? ""} onChange={(e) => set("exam", e.target.value)}>
           <option value="">All exams</option>
-          {examList?.map((e) => (
+          {examList.map((e) => (
             <option key={e.slug} value={e.slug}>
               {e.title}
+              {e.board && e.board.name !== e.title ? ` (${e.board.name})` : ""}
             </option>
           ))}
         </select>
         <select value={filters.edition ?? ""} onChange={(e) => set("edition", e.target.value)} disabled={!exam}>
           <option value="">All editions</option>
-          {exam?.editions.map((ed) => (
+          {editions?.map((ed) => (
             <option key={ed.edition} value={ed.edition}>
               {ed.title || ed.edition} ({ed.question_count})
             </option>

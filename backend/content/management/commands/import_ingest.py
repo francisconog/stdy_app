@@ -20,9 +20,10 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from content.models import (Course, Exam, ExamEdition, Field, Figure, Label, License, Question, Subject,
+from content.models import (Course, Exam, ExamBoard, ExamEdition, Field, Figure, Label, License, Question, Subject,
                             figure_path)
 from ingest import sources
+from ingest.boards import BOARDS
 from ingest.core.taxonomy import TaxonomyError, load_taxonomy
 from ingest.paths import Paths, parse_editions, read_json
 
@@ -32,6 +33,12 @@ QUESTION_FIELDS = ["number", "kind", "group", "exam_section", "stem", "alternati
 
 class DryRun(Exception):
     pass
+
+
+def board(slug: str) -> ExamBoard:
+    """The board a source names, created from ingest/boards.py the first time."""
+    name, full_name, url = BOARDS[slug]
+    return ExamBoard.objects.get_or_create(slug=slug, defaults={"name": name, "full_name": full_name, "url": url})[0]
 
 
 class Command(BaseCommand):
@@ -103,6 +110,9 @@ class Command(BaseCommand):
         exam, _ = Exam.objects.update_or_create(
             slug=source.name, defaults={"title": source.title, "language": source.labeling.language,
                                         "item_type": source.item_type})
+        if source.board and exam.board_id is None:  # a board set in the admin is kept
+            exam.board = board(source.board)
+            exam.save(update_fields=["board"])
         for name in editions:
             self.import_edition(exam, name, paths)
 

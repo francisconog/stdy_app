@@ -26,6 +26,7 @@ class PoscompSource(ExamSource):
     title = config.TITLE
     labeling = config.LABELING
     rights = config.RIGHTS
+    board = "sbc"  # the exam's owner; Fundatec has applied it for SBC since 2016 (named in those booklets)
 
     def can_extract(self, edition: str, paths: Paths) -> bool:
         return any(paths.raw(edition).glob("caderno*.pdf")) or any(paths.raw(edition).glob("gabarito*.pdf"))

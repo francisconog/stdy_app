@@ -60,10 +60,17 @@ def taxonomy(request, type: ItemType | None = None):
 
 
 # --- exams ---------------------------------------------------------------------------------------------
+class BoardOut(Schema):
+    slug: str
+    name: str = SchemaField(description="Short name: SBC, ETS, FGV, Cebraspe")
+    full_name: str
+
+
 class EditionOut(Schema):
     edition: str
     title: str = SchemaField(description="Display name (decks); empty for exam editions")
     year: int | None
+    board: BoardOut | None = SchemaField(description="Who wrote this edition (its own board, else the exam's)")
     question_count: int
 
 
@@ -72,6 +79,7 @@ class ExamOut(Schema):
     title: str
     language: str
     item_type: ItemType = SchemaField(description="question (the Exams section) | flashcard (the Flashcards section)")
+    board: BoardOut | None = SchemaField(description="Who writes the exam (an edition may name another)")
     editions: list[EditionOut]
 
 
@@ -80,19 +88,20 @@ def exams(request):
     """Exams and editions with at least one question the user can see."""
     counts = Counter(Question.objects.visible_to(request.user).values_list("edition__exam", "edition__edition"))
     out = []
-    for exam in Exam.objects.prefetch_related("editions").order_by("slug"):
-        editions = [{"edition": e.edition, "title": e.title, "year": e.year,
+    for exam in Exam.objects.select_related("board").prefetch_related("editions__board").order_by("slug"):
+        editions = [{"edition": e.edition, "title": e.title, "year": e.year, "board": e.board or exam.board,
                      "question_count": counts[(exam.slug, e.edition)]}
                     for e in exam.editions.order_by("-year", "-edition") if counts[(exam.slug, e.edition)]]
         if editions:
             out.append({"slug": exam.slug, "title": exam.title, "language": exam.language,
-                        "item_type": exam.item_type, "editions": editions})
+                        "item_type": exam.item_type, "board": exam.board, "editions": editions})
     return out
 
 
 # --- questions -----------------------------------------------------------------------------------------
 class QuestionFilters(Schema):
     type: ItemType | None = SchemaField(None, description="question | flashcard")
+    board: str | None = SchemaField(None, description="Exam board slug (sbc, ets, fgv, ...)")
     exam: str | None = None
     edition: str | None = None
     field: str | None = None
@@ -213,6 +222,7 @@ class QuestionDetail(Schema):
     language: str
     edition: str
     edition_title: str = SchemaField(description="The deck's title (empty for exam editions)")
+    board: BoardOut | None = SchemaField(description="Who wrote it (the edition's board, else the exam's)")
     number: int
     kind: str
     group: str
@@ -249,7 +259,7 @@ def link_figures(question: Question, text: str) -> str:
 @router.get("/questions/{uid}", response=QuestionDetail)
 def question_detail(request, uid: str):
     visible = Question.objects.visible_to(request.user)
-    q = get_object_or_404(visible.select_related("edition__exam").prefetch_related(
+    q = get_object_or_404(visible.select_related("edition__exam__board", "edition__board").prefetch_related(
         "figures", "label__subject__course", "label__secondary_subjects__course"), uid=uid)
     label = getattr(q, "label", None)
     record = QuestionRecord.objects.filter(user=request.user, question=q).first()
@@ -258,7 +268,8 @@ def question_detail(request, uid: str):
     following = siblings.filter(number__gt=q.number).order_by("number").values_list("uid", flat=True).first()
     return {
         "uid": q.uid, "exam": q.edition.exam_id, "exam_title": q.edition.exam.title,
-        "language": q.edition.exam.language, "edition": q.edition.edition, "edition_title": q.edition.title, "number": q.number, "kind": q.kind,
+        "language": q.edition.exam.language, "edition": q.edition.edition, "edition_title": q.edition.title,
+        "board": q.edition.effective_board, "number": q.number, "kind": q.kind,
         "group": q.group, "exam_section": q.exam_section, "stem": link_figures(q, q.stem),
         "alternatives": [{"letter": a["letter"], "text": link_figures(q, a["text"])} for a in q.alternatives],
         "items": [{"label": i["label"], "text": link_figures(q, i["text"])} for i in q.items],

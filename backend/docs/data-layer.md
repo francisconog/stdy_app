@@ -43,6 +43,7 @@ erDiagram
 | `content_subject` | 213 | Subjects: the unit questions are labeled with and users study |
 | `content_subject_requires` | 263 | Prerequisite edges between subjects (a DAG) |
 | **Exams** | | |
+| `content_examboard` | 2 | Exam boards ("bancas"): SBC, ETS, FGV, Cebraspe, ... |
 | `content_exam` | 3 | Exam families (POSCOMP, GRE Mathematics) and flashcard decks (Anki), with their item type |
 | `content_examedition` | 28 | One sitting of an exam (a POSCOMP year, a GRE form) or one flashcard deck: license, owner, status |
 | `content_accessgrant` | per user | A student's access to a deck (given by an admin or the deck's owner) |
@@ -111,6 +112,16 @@ The graph is acyclic (checked when the taxonomy is loaded). Reverse access: `sub
 
 ## Exams and questions
 
+### `content_examboard`
+
+| column | type | notes |
+|---|---|---|
+| `slug` | varchar PK | `sbc`, `ets`, `fgv`, `cebraspe` |
+| `name` | varchar | Short name shown in the app: `SBC`, `FGV` |
+| `full_name`, `url` | varchar | `Fundação Getulio Vargas`, its website |
+
+Created by the importer from `ingest/boards.py` (add public-exam boards there), or in the admin.
+
 ### `content_exam`
 
 | column | type | notes |
@@ -118,6 +129,7 @@ The graph is acyclic (checked when the taxonomy is loaded). Reverse access: `sub
 | `slug` | varchar PK | `poscomp`, `gre_math` (same as the ingest source name and `data/<exam>/`) |
 | `title` | varchar | `POSCOMP`, `GRE Mathematics` |
 | `language` | varchar | Language of the questions (`pt`, `en`); taxonomy names are shown in it |
+| `board_id` | FK → `content_examboard`, null | Who writes the exam (PROTECT): set by the importer from `ExamSource.board` (POSCOMP: SBC, GRE: ETS) unless changed in the admin |
 | `item_type` | varchar | `question` or `flashcard`: decides how its items are scheduled (below). Declared by the ingest source (`ExamSource.item_type`; Anki decks are flashcards), set by the importer, never a user setting |
 
 ### `content_examedition`
@@ -130,6 +142,7 @@ The graph is acyclic (checked when the taxonomy is loaded). Reverse access: `sub
 | `title` | varchar | Display name of a deck ("Criminologia"): the Anki deck's name on import (`edition_title`, without the author's handle, title-cased if all capitals) unless one was set in the admin or at upload; empty for exam editions |
 | `owner_id` | FK → `accounts_user`, null | The content owner (PROTECT); empty = the platform (admins) |
 | `status` | varchar | `draft` (owner only), `published`, `archived` (students with access keep it; no new access) |
+| `board_id` | FK → `content_examboard`, null | Only when it differs from the exam's (the board changed that year); owners may set it on their decks. The effective board is this, else the exam's |
 | `year` | smallint, null | Null for editions without a year (GRE forms) |
 | `license` | varchar | Default license of its questions (see [Licensing](#licensing-and-visibility)) |
 | `rights` | json | Copyright metadata from ingest: `{"status", "holder", "basis", "notice", "url"}` |

@@ -20,6 +20,7 @@ export type ItemType = "question" | "flashcard";
 
 export type QuestionFilters = {
   type?: ItemType;
+  board?: string;
   exam?: string;
   edition?: string;
   field?: string;
@@ -30,7 +31,7 @@ export type QuestionFilters = {
   page?: number;
 };
 
-export const FILTER_KEYS = ["exam", "edition", "field", "course", "subject", "status", "q"] as const;
+export const FILTER_KEYS = ["board", "exam", "edition", "field", "course", "subject", "status", "q"] as const;
 
 /** The logged-in user, or null when logged out (a 401 is not an error here). */
 export function useMe() {

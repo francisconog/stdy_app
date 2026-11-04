@@ -75,6 +75,11 @@ export function QuestionHeader({ q, extra }: { q: Schemas["QuestionDetail"]; ext
       </h1>
       <div className="tags">
         {extra}
+        {q.board && (
+          <span className="tag board" title={q.board.full_name || q.board.name}>
+            {q.board.name}
+          </span>
+        )}
         {q.subject ? (
           <span className="tag" title={q.subject.id}>
             {name(q.subject.course_names)} › {name(q.subject.names)}
