@@ -14,3 +14,6 @@ Provas-POSCOMP/
 backend/data/*
 !backend/data/taxonomy.yaml
 !backend/data/LABELING_PIPELINE.md
+
+# local database dumps (personal data)
+backups/

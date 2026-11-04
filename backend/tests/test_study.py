@@ -387,3 +387,19 @@ def test_flashcards_and_questions_keep_separate_schedules(deck, content, owner):
     # mastery of the subject mixes both memories; the summary's next review is the earliest of them
     m = services.mastery(owner, now=t + timedelta(minutes=5))[SUBJECT]
     assert m.attempts == 2 and m.due == t + timedelta(minutes=10)
+
+
+def test_reset_study_data_keeps_own_explanations(content, owner, friend):
+    q13, q15 = content[13], content[15]
+    t = timezone.now()
+    session = services.start_session(owner, {})
+    right(owner, q13, t, session=session)
+    services.record_attempt(owner, q15, wrong(q15), now=t, rating=fsrs.Rating.Again)  # queued
+    services.set_explanation(owner, q15, "my way")
+    services.set_explanation(friend, q13, "theirs")
+    call_command("reset_study_data", "--user", "owner", "--yes", stdout=StringIO())
+    assert not Attempt.objects.filter(user=owner).exists() and not Card.objects.filter(user=owner).exists()
+    assert not ReviewLog.objects.filter(user=owner).exists() and not owner.study_sessions.exists()
+    record = QuestionRecord.objects.get(user=owner)  # only the one with an explanation is left
+    assert (record.question, record.explanation, record.times_seen, record.repeat_requested_at) == (q15, "my way", 0, None)
+    assert QuestionRecord.objects.get(user=friend).explanation == "theirs"  # other users untouched
