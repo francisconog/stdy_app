@@ -1,0 +1,38 @@
+{
+  "name": "stdy",
+  "dockerComposeFile": ["../docker-compose.yml", "docker-compose.devcontainer.yml"],
+  "service": "app",
+  "runServices": ["app", "db"],
+  "workspaceFolder": "/workspace",
+  "shutdownAction": "stopCompose",
+
+  // .env holds the secret key and Postgres credentials; create it from .env.example before the first start
+  "initializeCommand": "test -f .env || cp .env.example .env",
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+
+  "forwardPorts": [8000, 5173],
+  "portsAttributes": {
+    "8000": {"label": "Django (admin, /api)"},
+    "5173": {"label": "Vite (frontend)"}
+  },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "charliermarsh.ruff",
+        "batisteo.vscode-django",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "redhat.vscode-yaml"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "python.testing.pytestEnabled": true,
+        "python.testing.cwd": "${workspaceFolder}/backend"
+      }
+    }
+  },
+  "remoteUser": "vscode"
+}

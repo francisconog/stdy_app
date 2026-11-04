@@ -1,0 +1,228 @@
+"""API: session login with CSRF, browsing with licensing, question details, answering."""
+import json
+
+from io import StringIO
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import Client
+
+from content.models import AccessGrant, ExamEdition, License, Question
+
+pytestmark = pytest.mark.django_db
+PASSWORD = "pw-test-123456"
+
+
+@pytest.fixture
+def content(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path / "media"
+    call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", stdout=StringIO())
+
+
+def logged_in(username: str, staff: bool) -> Client:
+    get_user_model().objects.create_user(username, password=PASSWORD, role="admin" if staff else "student")
+    client = Client(enforce_csrf_checks=True)
+    client.get("/api/auth/csrf")
+    r = client.post("/api/auth/login", json.dumps({"username": username, "password": PASSWORD}),
+                    content_type="application/json", HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value)
+    assert r.status_code == 200, r.content
+    return client
+
+
+def grant(username: str, exam: str, edition: str) -> AccessGrant:
+    return AccessGrant.objects.create(user=get_user_model().objects.get(username=username),
+                                      edition=ExamEdition.objects.get(exam_id=exam, edition=edition))
+
+
+def post(client: Client, url: str, data: dict | None = None):
+    return client.post(url, json.dumps(data or {}), content_type="application/json",
+                       HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value)
+
+
+@pytest.fixture
+def owner(content):
+    return logged_in("owner", staff=True)
+
+
+@pytest.fixture
+def friend(content):
+    return logged_in("friend", staff=False)
+
+
+def test_login_requires_csrf_and_valid_credentials():
+    get_user_model().objects.create_user("u", password=PASSWORD)
+    c = Client(enforce_csrf_checks=True)
+    body = json.dumps({"username": "u", "password": PASSWORD})
+    assert c.post("/api/auth/login", body, content_type="application/json").status_code == 403  # no CSRF token
+    c.get("/api/auth/csrf")
+    token = c.cookies["csrftoken"].value
+    bad = json.dumps({"username": "u", "password": "wrong"})
+    assert c.post("/api/auth/login", bad, content_type="application/json", HTTP_X_CSRFTOKEN=token).status_code == 400
+    r = c.post("/api/auth/login", body, content_type="application/json", HTTP_X_CSRFTOKEN=token)
+    assert r.status_code == 200 and r.json()["username"] == "u"
+    assert c.get("/api/auth/me").status_code == 200
+    assert post(c, "/api/auth/logout").status_code == 204
+    assert c.get("/api/auth/me").status_code == 401
+
+
+def test_endpoints_need_a_session(content):
+    c = Client()
+    for url in ("/api/taxonomy", "/api/exams", "/api/questions", "/api/questions/poscomp-2026-01"):
+        assert c.get(url).status_code == 401, url
+
+
+def test_lists_respect_licensing(owner, friend):
+    assert owner.get("/api/questions").json()["count"] == 70
+    assert friend.get("/api/questions").json()["count"] == 0  # everything is private
+    assert friend.get("/api/exams").json() == []
+    assert friend.get("/api/questions/poscomp-2026-01").status_code == 404
+    Question.objects.filter(uid="poscomp-2026-01").update(license=License.OWNED)
+    assert friend.get("/api/questions").json()["count"] == 0  # shareable, but no access to the deck
+    grant("friend", "poscomp", "2026")
+    assert [q["uid"] for q in friend.get("/api/questions").json()["items"]] == ["poscomp-2026-01"]
+
+
+def test_list_filters_and_pagination(owner):
+    page = owner.get("/api/questions?exam=poscomp&edition=2026&page=2").json()
+    assert page["count"] == 70 and len(page["items"]) == 20 and page["items"][0]["number"] == 21
+    subject = Question.objects.get(uid="poscomp-2026-13").label.subject_id
+    items = owner.get(f"/api/questions?subject={subject}").json()["items"]
+    assert items and all(i["subject_id"] == subject for i in items)
+    assert owner.get("/api/questions?q=Jacobiana").json()["count"] >= 1
+    taxonomy = owner.get("/api/taxonomy").json()
+    total = sum(s["question_count"] for f in taxonomy for c in f["courses"] for s in c["subjects"])
+    assert total == Question.objects.filter(label__subject__isnull=False).count()
+    assert owner.get("/api/exams").json()[0]["editions"][0] == {"edition": "2026", "title": "", "year": 2026,
+                                                          "question_count": 70}
+
+
+def test_detail_hides_answer_and_links_figures(owner):
+    d = owner.get("/api/questions/poscomp-2026-31").json()
+    assert "answer" not in d and "correct_answer" not in d
+    assert "](/media/questions/poscomp/2026/page_08_fig_001.png)" in d["stem"]
+    assert [a["letter"] for a in d["alternatives"]] == list("ABCD")
+    assert (d["previous_uid"], d["next_uid"]) == ("poscomp-2026-30", "poscomp-2026-32")
+    assert d["subject"]["id"] and d["record"] is None
+
+
+def test_answering(owner):
+    q = Question.objects.get(uid="poscomp-2026-13")
+    wrong = next(a["letter"] for a in q.alternatives if a["letter"] != q.answer)
+
+    assert post(owner, "/api/questions/poscomp-2026-13/attempts", {"response": "Z"}).status_code == 422
+    r = post(owner, "/api/questions/poscomp-2026-13/attempts", {"response": q.answer, "time_spent_ms": 30000})
+    assert r.status_code == 201
+    body = r.json()
+    assert body["is_correct"] is True and body["correct_answer"] == q.answer and body["times_seen"] == 1
+    assert body["card"] is None and body["counts_for_schedule"] is True  # waits for the user's rating
+    assert [o["name"] for o in body["rating_options"]] == ["again", "hard", "good", "easy"]
+
+    assert post(owner, f"/api/attempts/{body['id']}/rating", {"rating": 5}).status_code == 422
+    card = post(owner, f"/api/attempts/{body['id']}/rating", {"rating": 3}).json()
+    assert card["subject_id"] == q.label.subject_id and card["reps"] == 1
+    assert post(owner, f"/api/attempts/{body['id']}/rating", {"rating": 3}).status_code == 422  # rated once
+
+    body = post(owner, "/api/questions/poscomp-2026-13/attempts", {"response": wrong}).json()
+    assert body["is_correct"] is False and body["times_seen"] == 2
+    assert body["counts_for_schedule"] is False and body["card"] is None  # same question within 24 h
+    assert [i["uid"] for i in owner.get("/api/questions?status=wrong").json()["items"]] == ["poscomp-2026-13"]
+    assert owner.get("/api/questions/poscomp-2026-13").json()["record"]["times_seen"] == 2
+
+    annulled = post(owner, "/api/questions/poscomp-2026-09/attempts", {"response": "A"}).json()
+    assert annulled["is_correct"] is None and annulled["card"] is None and annulled["annulled"]
+
+
+def test_answering_needs_csrf_and_visibility(owner, friend):
+    c = owner
+    no_csrf = c.post("/api/questions/poscomp-2026-13/attempts", json.dumps({"response": "A"}),
+                     content_type="application/json")
+    assert no_csrf.status_code == 403
+    assert post(friend, "/api/questions/poscomp-2026-13/attempts", {"response": "A"}).status_code == 404
+
+
+def test_frontend_schema_is_up_to_date():
+    """frontend/openapi.json (source of the TypeScript types) must match the API. If this fails, run
+    `npm run gen:api` in frontend/ and commit the result."""
+    from pathlib import Path
+
+    from config.api import api
+
+    committed = json.loads((Path(__file__).resolve().parents[2] / "frontend" / "openapi.json").read_text())
+    assert committed == json.loads(json.dumps(api.get_openapi_schema())), "run `npm run gen:api` in frontend/"
+
+
+def test_repeat_and_study_session_api(owner, friend):
+    q = Question.objects.get(uid="poscomp-2026-13")
+    assert owner.put("/api/questions/poscomp-2026-13/repeat", json.dumps({"repeat": True}), content_type="application/json",
+                     HTTP_X_CSRFTOKEN=owner.cookies["csrftoken"].value).json() == {"repeat": True}
+    assert owner.get("/api/questions/poscomp-2026-13").json()["record"]["repeat"] is True
+    assert [i["uid"] for i in owner.get("/api/questions?status=repeat").json()["items"]] == ["poscomp-2026-13"]
+
+    ov = owner.get("/api/study/overview?exam=poscomp&edition=2026").json()
+    assert ov == {"questions": 68, "new": 68, "due_subjects": 0, "due_flashcards": 0, "repeat": 1}  # 70 minus 2 annulled
+
+    s = post(owner, "/api/study/sessions", {"filters": {"exam": "poscomp", "edition": "2026"}})
+    assert s.status_code == 201
+    sid = s.json()["id"]
+    nxt = owner.get(f"/api/study/sessions/{sid}/next").json()
+    assert (nxt["uid"], nxt["reason"]) == ("poscomp-2026-13", "repeat")
+    body = post(owner, "/api/questions/poscomp-2026-13/attempts", {"response": q.answer, "session_id": sid}).json()
+    assert body["repeat"] is False  # answered right: out of the repeat queue
+    assert post(owner, f"/api/study/sessions/{sid}/skip", {"uid": "poscomp-2026-01"}).status_code == 204
+    assert owner.get(f"/api/study/sessions/{sid}").json()["answered"] == 1
+    summary = post(owner, f"/api/study/sessions/{sid}/end").json()
+    assert (summary["answered"], summary["correct"]) == (1, 1) and summary["ended_at"]
+    assert owner.get(f"/api/study/sessions/{sid}/next").json()["uid"] is None
+
+    assert friend.get(f"/api/study/sessions/{sid}").status_code == 404  # not their session
+
+
+@pytest.mark.django_db(transaction=True)
+def test_rating_outside_a_test_transaction(settings, tmp_path):
+    """pytest-django wraps tests in a transaction, which hides missing @transaction.atomic around
+    select_for_update. This test runs with real autocommit, like the server."""
+    settings.MEDIA_ROOT = tmp_path / "media"
+    call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", stdout=StringIO())
+    client = logged_in("u", staff=True)
+    q = Question.objects.get(uid="poscomp-2026-13")
+    body = post(client, "/api/questions/poscomp-2026-13/attempts", {"response": q.answer}).json()
+    r = post(client, f"/api/attempts/{body['id']}/rating", {"rating": 4})
+    assert r.status_code == 200 and r.json()["reps"] == 1
+
+
+def put(client: Client, url: str, data: dict):
+    return client.put(url, json.dumps(data), content_type="application/json",
+                      HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value)
+
+
+def test_explanations(owner, friend):
+    url = "/api/questions/poscomp-2026-01/explanation"
+    assert owner.get("/api/questions/poscomp-2026-01").json()["has_explanation"] is False
+    assert owner.get(url).json() == {"default": "", "default_updated_at": None, "mine": None,
+                                     "mine_updated_at": None, "can_edit_default": True}
+    assert friend.get(url).status_code == 404  # private content stays invisible
+    assert put(friend, url + "/mine", {"text": "x"}).status_code == 404
+
+    body = put(owner, url, {"text": " By $x^2$. "}).json()
+    assert body["default"] == "By $x^2$." and body["default_updated_at"]
+    q = Question.objects.get(uid="poscomp-2026-01")
+    assert q.explanation_updated_by.username == "owner"
+    call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", stdout=StringIO())
+    assert Question.objects.get(uid="poscomp-2026-01").explanation == "By $x^2$."  # re-import keeps it
+
+    Question.objects.filter(uid="poscomp-2026-01").update(license=License.OWNED)
+    grant("friend", "poscomp", "2026")
+    assert friend.get(url).json()["default"] == "By $x^2$."
+    assert friend.get(url).json()["can_edit_default"] is False
+    assert put(friend, url, {"text": "mine now"}).status_code == 403
+    mine = put(friend, url + "/mine", {"text": "My way"}).json()
+    assert (mine["mine"], mine["default"]) == ("My way", "By $x^2$.")
+    detail = friend.get("/api/questions/poscomp-2026-01").json()
+    assert detail["has_my_explanation"] is True and detail["record"]["times_seen"] == 0
+    assert owner.get(url).json()["mine"] is None  # only the author sees their own
+    # writing an explanation is not answering: the question is still unseen
+    assert "poscomp-2026-01" in [i["uid"] for i in friend.get("/api/questions?status=unseen").json()["items"]]
+    assert friend.get("/api/questions?status=seen").json()["count"] == 0
+    cleared = put(friend, url + "/mine", {"text": "  "}).json()
+    assert (cleared["mine"], cleared["mine_updated_at"]) == (None, None)

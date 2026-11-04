@@ -1,0 +1,175 @@
+# Code map
+
+What every Python file in `backend/` contains and does. Two independent parts:
+
+- **The Django app** (`config/`, `accounts/`, `content/`, `study/`): database, admin and the JSON API.
+- **The ingest pipeline** (`ingest/`): turns exam PDFs into structured, labeled questions as JSON files.
+  It doesn't use Django; the app only reads its outputs (`manage.py import_ingest`) and a few constants.
+
+```
+PDFs ──python -m ingest──> data/<exam>/{exams,labels,media}/ ──manage.py import_ingest──> Postgres ──> /api, /admin
+                                                                                                        │
+                                                         frontend/ (React SPA, typed from /api/openapi.json)
+```
+
+Tables and their columns are described in [data-layer.md](data-layer.md).
+
+## Django project: `config/`
+
+| file | contents |
+|---|---|
+| `settings.py` | All settings, read from the environment / repo-root `.env` (django-environ): `DEBUG`, `SECRET_KEY`, `ALLOWED_HOSTS`, `DATABASE_URL` (Postgres; SQLite when unset), `AUTH_USER_MODEL = accounts.User`, session/CSRF cookie flags for the same-domain SPA, `MEDIA_ROOT` (figure files), `INGEST_DATA_DIR` (where `import_ingest` reads from), `MAILERS` (console email backend for password resets); security-related: `LOGIN_THROTTLE_RATE`, `MEDIA_ACCEL_REDIRECT` (see [security.md](security.md)) |
+| `urls.py` | Routes: `/admin/` (Django admin), `/api/` (the Ninja API), `/media/…` (figures, behind the access check of `content/views.py`) |
+| `api.py` | The `NinjaAPI` instance mounted at `/api`: requires a session on every endpoint by default (`auth=django_auth`, which also enforces CSRF on POST/PUT/DELETE), mounts the app routers, and has `GET /api/health`. OpenAPI schema at `/api/openapi.json`, interactive docs at `/api/docs` |
+| `wsgi.py`, `asgi.py` | Server entry points (Django defaults) |
+| `__init__.py` | Package marker |
+
+## Users: `accounts/`
+
+| file | contents |
+|---|---|
+| `models.py` | `User(AbstractUser)` with `role` (`Role`: admin / owner / student; `save()` derives `is_staff` / `is_superuser` from it; `is_owner`). All per-user data points here |
+| `api.py` | Auth router (`/api/auth`): `GET csrf` (sets the `csrftoken` cookie), `POST login` (checks CSRF explicitly, since there's no session yet; 400 on bad credentials; `LoginThrottle`: 10 per minute per IP), `POST logout`, `GET me` (with the role) |
+| `admin.py` | `UserAdmin` (admins only): role and active are the controls; staff/superuser shown read-only |
+| `apps.py` | App config |
+| `migrations/0001_initial.py` | Creates `accounts_user` and its group/permission link tables |
+
+## Content: `content/`
+
+| file | contents |
+|---|---|
+| `models.py` | The content schema. `License` (choices + the rules: `shareable()`, `for_paid_decks()`, `from_rights()` mapping ingest rights to a license, failing closed to `private`). Taxonomy: `TaxonomyNode` (abstract: id, names per language, position, `name(lang)`), `Field`, `Course`, `Subject` (`syllabus` per exam, `requires` graph). Exams: `Exam`, `ExamEdition` (license, rights). `Question` with `QuestionQuerySet` (`with_effective_license()` annotating `resolved_license`, `shareable()`, `for_paid_decks()`, `visible_to(user)`) and the `effective_license` property. `Figure` (stored file + `ref`, its path in the markdown) with `figure_path()` (storage layout `questions/<exam>/<edition>/<file>`). `Label` (subject, secondary subjects, confidence, `source` ingest/app, `is_stale`) |
+| `api.py` | Content router. `GET /api/taxonomy` (tree with visible question counts per subject; `?type=` counts one kind only), `GET /api/exams` (exams/editions with visible questions, with their `item_type`), `GET /api/questions` (paginated, 20 per page; filters via `content/queries.py`; each item carries the user's seen/correct state), `GET /api/questions/{uid}` (statement, alternatives, figures linked to `/media`, subject, the user's record, `has_explanation` / `has_my_explanation`, previous/next in the edition), `GET /api/questions/{uid}/explanation` (default + own, loaded only on demand; figure links in the default resolved like the stem's), `PUT /api/questions/{uid}/explanation` (default; 403 unless `Question.can_edit_explanation`). Everything goes through `visible_to(user)`; the correct answer is never included |
+| `decks.py` | `upload_anki_deck()`: an uploaded `.apkg` → extract, parse, import (the CLI's steps, no LLM), as a new draft deck of the uploader or a new version of one; `check_package()` (size, zip, zip bombs) |
+| `views.py` | `media()`: figures served only to users who may see a question using them (404 otherwise); X-Accel-Redirect in production |
+| `templates/admin/content/examedition/` | The "Upload an Anki deck" button and form |
+| `queries.py` | `filter_questions()`: the question filters (exam, edition, field/course/subject, status unseen/seen (by `times_seen`, not record existence)/wrong/flagged/repeat, text), shared by the browse list and study sessions so both select the same questions |
+| `admin.py` | Admin screens. Admins see everything; content owners only the `OwnerScoped` screens, limited to their decks: Decks (`ExamEditionAdmin`: rename, publish/archive, "Upload an Anki deck"), their cards (`QuestionAdmin`, read-only), access (`AccessGrantAdmin`: add only; revoking is for admins). Taxonomy lists with en/pt names; questions with label and figure inlines (editing question content sets `locked`; edited labels become `source=app`) |
+| `management/commands/import_ingest.py` | `python manage.py import_ingest [--exam] [--edition] [--dry-run] [--skip-taxonomy] [--data-dir]`. Loads `taxonomy.yaml` (validated with the ingest loader), then per exam/edition the exam JSON, figures and labels. Upserts by stable ids, deletes nothing, keeps app edits, sets an edition's license from its rights only when created, copies figures under fixed names (reusing identical files), fills the default explanation from a question's `explanation` unless one was saved in the app, reports what changed. `--dry-run` rolls everything back and writes no files |
+| `apps.py` | App config |
+| `migrations/0001_initial.py` | Creates the `content_*` tables and constraints |
+
+## Study: `study/`
+
+Per-user study data with FSRS (library `fsrs`): per subject for exam questions, per card for flashcards. See [data-layer.md](data-layer.md#study-per-user).
+
+| file | contents |
+|---|---|
+| `models.py` | `Mode` (practice / study / review / mock_exam). `FsrsProfile` (per-user FSRS settings; `scheduler()` builds a `Scheduler`: py-fsrs without fuzzing, with sub-day intervals rounded to the minute; learning steps for flashcards only). `StudySession`. `Attempt` (append-only answers; question PROTECT). `Attempt.counts_for_schedule`. `QuestionRecord` (per user × question counters, last seen, flag, `repeat_requested_at`, own `explanation`). `Card` (FSRS state per user × subject for exam questions, or × flashcard; `to_fsrs()` / `update_from()` convert to and from `fsrs.Card`). `ReviewLog` (append-only FSRS reviews) |
+| `services.py` | The only way to write study data; the rules are in its docstring. `grade()` (every question kind), `record_attempt()` (attempt + question record), `counts_for_schedule()` (24 h rule, except repeat-queue questions), `rate_attempt()` / `rating_options()` / `preview()` (Again/Hard/Good/Easy for right or wrong answers, with the intervals they'd give; Again queues the question, the others unqueue it), `target_of()` (what an answer reviews: the flashcard or the question's subject), `review()` (one FSRS review, logged, row-locked), `set_repeat()` (repeat queue), `set_explanation()` (own explanation; empty removes it), `pick()` / `next_question()` (unseen first, then outside the 2-day hold-back), study sessions: `start_session()`, `session_scope()`, `next_in_session()` (learning flashcards → repeat → due reviews with every 4th item new → new → least recent → learn ahead), `skip()`, `summarize()`, `end_session()`; `mastery()` |
+| `api.py` | Study router: answering (`POST /api/questions/{uid}/attempts`, returns correctness, the correct answer, the rating options with their intervals, the card if already reviewed), rating (`POST /api/attempts/{id}/rating`), the repeat queue (`PUT /api/questions/{uid}/repeat`), the user's own explanation (`PUT /api/questions/{uid}/explanation/mine`, empty text removes it), and study sessions (overview, start, detail, next, skip, end with summary) |
+| `admin.py` | Read-mostly admin screens for profiles, sessions, attempts, records, cards and review logs |
+| `apps.py` | App config |
+| `migrations/0001_initial.py` | Creates the `study_*` tables, constraints and indexes |
+
+## Ingest pipeline: `ingest/`
+
+Run as `python -m ingest <command>`; full usage in [ingest/README.md](../ingest/README.md).
+
+| file | contents |
+|---|---|
+| `__main__.py` | Entry point for `python -m ingest` |
+| `cli.py` | The commands: `exams`, `validate-taxonomy`, `extract`, `parse`, `label`, `evaluate`, `review`, `set-label`, `export-batch`, `import-labels`; `--exam` / `--edition` (ranges, lists) / `--all` handling |
+| `paths.py` | Data layout (`Paths`: `data/<exam>/raw|exams|labels|media|...`, shared `data/taxonomy.yaml`), `exam.yaml` overrides, edition list parsing, JSON read/write |
+| `model.py` | The exam JSON contract (documented in its docstring): question `KINDS`, key order (incl. the optional `explanation`), `question()` normalizer, `edition_year()` |
+| `core/text.py` | Text repairs: LaTeX accent artifacts, ligatures, private-use bullets, Unicode super/subscripts, unreadable-text detection |
+| `core/layout.py` | Row-based PDF reading (spans grouped by position, overlap dedupe), page furniture removal, question-header style detection, rendering to normalized markdown, inline-alternative splitting (ignores markers inside LaTeX), page transcription with a vision model |
+| `core/markitdown.py` | MarkItDown backend for PDFs it reads well, plus super/subscript repair from the PDF spans |
+| `core/figures.py` | Figures: base64 images, embedded raster images anchored in the text, `[FIGURA]` markers, crops from model-reported `[FIGURE: x0, y0, x1, y1]` boxes |
+| `core/equations.py` | The `--fix-equations` vision pass: flags questions with broken math, rewrites only the math as LaTeX, rejects replies that drop headings/figures or change prose |
+| `core/answer_keys.py` | Answer key PDFs → JSON: number/answer pairs read row by row, transposed grids, several keys per file, scanned pages via the vision model |
+| `core/llm.py` | The single OpenRouter client (`chat`, `vision`), default extraction model, API key lookup |
+| `core/clean.py` | Removes page furniture lines and section headings from markdown, detects repeated lines |
+| `core/split.py` | Splits markdown into questions, finds lettered alternatives, normalizes text, copies figures to `media/` |
+| `core/assemble.py` | Markdown + answer key → exam dict (`build_exam`): sections, answers, annulled, stats, groups, rights, warnings |
+| `core/taxonomy.py` | Loads and validates `taxonomy.yaml` (unique ids, `requires` DAG, study order, names in every language); prompt listing; field resolution across languages |
+| `core/label.py` | LLM labeling: prompt built from the exam's labeling context, reply validation and one retry, response cache, human labels protected, batch export/import for Claude Code sessions, `set-label` |
+| `core/evaluate.py` | Compares labels with a gold set (field/course/subject agreement, targets) |
+| `core/review.py` | Writes the review queue (`review/<edition>.md`) |
+| `sources/base.py` | The `ExamSource` interface every exam family implements, plus `LabelingContext`, `Rights` (copyright status) and `ExtractOptions` |
+| `sources/__init__.py` | Registry of exam families (`SOURCES`, `get()`) |
+| `sources/poscomp/config.py` | Everything POSCOMP-specific: header formats, page furniture, sections, legacy layout styles, transcription prompt, rights, labeling context |
+| `sources/poscomp/__init__.py` | `PoscompSource`: picks the extractor per year, answer keys, parsing with `build_exam` |
+| `sources/poscomp/modern.py` | 2016+ booklets: MarkItDown + optional equation pass |
+| `sources/poscomp/legacy.py` | 2002–2015 booklets: layout extraction, multi-booklet years, transcription of unreadable booklets |
+| `sources/gre_math/config.py` | GRE-specific: answer key rows with % correct, page selection, transcription prompt, shared-passage marker, rights, labeling context |
+| `sources/gre_math/__init__.py` | `GreMathSource`: page-by-page vision transcription with stored transcripts, figure crops, shared passages (`group`), parsing |
+| `sources/anki_cards/config.py` | Anki-specific: note field names (Matéria / Assertiva / Fundamentação), CERTO/ERRADO → A/B, sub-deck → taxonomy subject, rights, labeling context |
+| `sources/anki_cards/apkg.py` | Reads `.apkg` packages (notes with fields by name, deck per note, media; legacy collection formats) and converts the fields' HTML to Markdown (lines, bold/italic, numbered and bulleted lists, links, `<sup>` ordinals and captions, images, tables: GFM with each cell's lines joined by U+2028, an empty header row when the table has none, 1-column boxes as quotes) |
+| `sources/anki_cards/__init__.py` | `AnkiCardsSource`: extract → `cards.json` + images + `deck_labels.json` (subjects from sub-decks, for `import-labels --as-human`); parse → single choice Certo/Errado questions with the justification as `explanation` |
+
+## API endpoints
+
+| method | path | auth | what |
+|---|---|---|---|
+| GET | `/api/health` | none | liveness |
+| GET | `/api/auth/csrf` | none | sets the CSRF cookie |
+| POST | `/api/auth/login` | none (CSRF checked) | session login |
+| POST | `/api/auth/logout` | session | |
+| GET | `/api/auth/me` | session | current user (401 when logged out) |
+| GET | `/api/taxonomy` | session | fields > courses > subjects, with question counts (`?type=question` for exam questions only) |
+| GET | `/api/exams` | session | exams and editions (decks) the user can see, with their item type (question / flashcard) |
+| GET | `/api/questions` | session | paginated list with filters (`type`: question / flashcard, exam, edition, field, course, subject, status, q) |
+| GET | `/api/questions/{uid}` | session | one question (no answer) |
+| POST | `/api/questions/{uid}/attempts` | session | answer it: graded and recorded; returns the rating options when it counts |
+| POST | `/api/attempts/{id}/rating` | session | rate an answer (1 Again = repeat soon, 2 Hard, 3 Good, 4 Easy): reviews the subject, (un)queues the question |
+| PUT | `/api/questions/{uid}/repeat` | session | put a question in / out of the repeat queue |
+| GET | `/api/questions/{uid}/explanation` | session | the default explanation and the user's own (on demand) |
+| PUT | `/api/questions/{uid}/explanation` | owner | save the default explanation (403 otherwise) |
+| PUT | `/api/questions/{uid}/explanation/mine` | session | save the user's own explanation; empty text removes it |
+| GET | `/api/study/overview` | session | for given filters: questions, new, due subjects, repeat queue |
+| GET | `/api/study/decks` | session | the flashcard decks the user can study: cards, new, due, learning, next review |
+| POST | `/api/study/sessions` | session | start a study session with filters |
+| GET | `/api/study/sessions/{id}` | session | progress (answered, correct) |
+| GET | `/api/study/sessions/{id}/next` | session | the next question and why (repeat, due, new, review) |
+| POST | `/api/study/sessions/{id}/skip` | session | leave a question out of the session |
+| POST | `/api/study/sessions/{id}/end` | session | end it; returns the summary (per subject: right/answered, next review) |
+
+## Frontend: `frontend/`
+
+React + TypeScript + Vite, TanStack Query (server data), React Router, react-markdown + remark-math +
+rehype-katex (question rendering). In development Vite proxies `/api` and `/media` to Django, so the app and
+the API share one origin (session cookie + CSRF, as in production).
+
+| file | contents |
+|---|---|
+| `openapi.json`, `src/api/schema.d.ts` | The API schema exported from Django and the TypeScript types generated from it (`npm run gen:api`). `tests/test_api.py` fails when `openapi.json` is out of date |
+| `src/api/client.ts` | openapi-fetch client typed by `schema.d.ts`; middleware adding X-CSRFToken (fetching the cookie first if needed); `unwrap()` turning error responses into `ApiError` |
+| `src/api/hooks.ts` | TanStack Query hooks and query keys: `useMe`, `useLogin`, `useLogout`, `useTaxonomy`, `useExams`, `useQuestions`, `useQuestion`, `useAnswer` (invalidates lists and the question after answering), `useRate`, `useSetRepeat`, `useExplanation` (only fetched once enabled), `useSaveExplanation`, study sessions (`useOverview`, `useStartSession`, `useSession`, `useSessionNext`, `useSkip`, `useEndSession`) |
+| `src/main.tsx` | Query client (a 401 anywhere logs out), routes (`/login`; `/` = `Home`; the two sections `/exams` and `/flashcards`; `/questions/:uid` for one question or card; `/study/:id`; old `/questions` links go to `/exams`), providers |
+| `src/components/Layout.tsx` | `RequireAuth` (redirects to /login and back), `Home` (opens the section used last, or the only one the user has) and the app shell (a nav link per section the user has content in, EN/PT switch, logout) |
+| `src/components/QuestionList.tsx` | A page of questions or cards with their status, and the pager; used by both sections |
+| `src/lib/sections.ts` | The two sections (Exams = questions, Flashcards = decks): which ones a user has (from `/api/exams`), and the last one used (localStorage) |
+| `src/components/QuestionSolver.tsx` | Answering, shared by browsing and study sessions: alternatives (click or A–E, Enter), result, Repeat soon/Hard/Good/Easy with their intervals (keys 1–4; Enter = Good if right, Repeat soon if wrong), the 24 h note with a plain "Repeat soon" toggle when the answer can't be rated, continue |
+| `src/lib/time.ts` (+ `.test.ts`) | `interval()` ("10 min", "5 h", "3 d") and `formatDue()` for review dates |
+| `src/components/Explanation.tsx` | "Show explanation" (fetched only on click): the user's own or the default (toggle between them), editors for both (own: anyone; default: owner) with a live Markdown + KaTeX preview. The solver's keyboard shortcuts ignore it |
+| `src/components/Markdown.tsx` (+ `.test.tsx`) | Question renderer: Markdown, GFM tables (line breaks inside cells, empty header rows hidden), KaTeX math, lazy images |
+| `src/lib/markdown.ts` (+ `.test.tsx`) | `prepareMarkdown`: keeps indented PDF lines (pseudocode) as lines instead of code blocks, escapes `R$` so it isn't read as math. `withCellBreaks` (U+2028 in a table cell → `<br>`, written by the Anki ingest) and `isBlank` (drops an all-empty table header) |
+| `src/lib/theme.tsx` (+ `.test.ts`) | Light/dark/auto theme, remembered; the test keeps the two dark palettes in `styles.css` identical |
+| `src/lib/lang.tsx` | Display language for taxonomy names (EN/PT, remembered in localStorage) |
+| `src/lib/taxonomy.ts` | `useSubjectIndex`: subject id → names of subject, course, field |
+| `src/pages/LoginPage.tsx` | Login form |
+| `src/pages/ExamsPage.tsx` | The Exams section (exam questions only, `type=question`): filters (in the URL: exam, edition, field > course > subject, status, search), the study panel (what a session would draw from; **Start studying**), and the browse list (**Browse questions**) |
+| `src/pages/FlashcardsPage.tsx` | The Flashcards section: the deck list (due / new / cards per deck, next review; **Study**, **Study all decks**) and one deck's cards (**Browse**: status and search filters) |
+| `src/pages/QuestionPage.tsx` | One question while browsing: navigation (all questions, previous/next), header (`QuestionHeader`, also used by sessions), statement, `QuestionSolver`, `Explanation` |
+| `src/pages/StudyPage.tsx` | A study session (`/study/:id`): progress, Skip, End session, the served question with why it was picked (and its `Explanation`), and the summary |
+| `src/styles.css` | Styles: palette (#f1f1f1, tan #c4a77d, burgundy #8c1b28, wine #4c1c24, charcoal #2e2e2e) as CSS variables, light and complementary dark theme |
+| `vite.config.ts`, `tsconfig.json`, `package.json` | Build config; scripts `dev`, `build`, `test`, `typecheck`, `gen:api` |
+
+## Other files
+
+| file | contents |
+|---|---|
+| `manage.py` | Django's command-line entry point |
+| `scripts/pdf_to_md.py` | Ad-hoc conversion of any PDF to markdown with MarkItDown (not part of the pipeline) |
+| `tests/test_api.py` | API: login with CSRF, sessions required, licensing in lists/details (admin vs. student with/without access), filters and pagination, answer hidden in details, figure links, answering and rating, the repeat queue, study sessions, explanations (owner-only default, private override, re-import keeps them, writing one isn't "seen"), CSRF on answering, rating outside a test transaction (real autocommit), frontend schema up to date |
+| `tests/test_app.py` | Django side: custom user, `import_ingest` (counts, idempotence, app edits kept, figure files reused, dry run), licensing rules, API health/auth/schema |
+| `tests/test_ingest.py` | POSCOMP 2026 parsing, labeling validation, labeler retry/cache, rights |
+| `tests/test_extract_legacy.py` | POSCOMP 2002–2015 layout extraction |
+| `tests/test_gre_math.py` | GRE answer keys, page selection, transcription assembly, figure crops, shared passages |
+| `tests/test_access.py` | Roles and access (see [security.md](security.md)): role → flags, who sees what (grants, drafts, archived, expired/revoked, private, deactivated), API and media IDOR, owners in the admin (only their decks; give access but not revoke; no users), deck uploads (draft, new version, another owner's deck, bad files, zip bomb), login throttle, API docs for admins |
+| `tests/conftest.py` | Clears the cache before each test (login throttle counts) |
+| `tests/test_anki_cards.py` | Anki decks on a synthetic `.apkg`: package reading, HTML → Markdown (tables, sup, links, lists, escapes), media names, verdicts, extract/parse, deck labels imported as human, `import_ingest` explanation (figure links, app edits kept); the real decks (Criminologia, Legislação Penal Extravagante) when present |
+| `tests/test_study.py` | Study layer: grading, the rating flow (waits for a rating, right or wrong; previews = applied intervals; rate once), the 24 h rule, history changing intervals, lapses, the repeat queue (Repeat soon queues, counts within 24 h, Hard/Good/Easy unqueue), distinct sub-day intervals after many same-day reviews, flashcards (own card, learning steps, no 24 h rule, no queue; session steps and learn-ahead; every 4th item new; separate from the subject's card), due subjects, question picking (unseen, cool-down, licensing), sessions (order, skip, summary), mastery, protected history |
+| `tests/test_taxonomy.py` | Shared taxonomy: counts, POSCOMP v1 compatibility, names in both languages, GRE outline coverage, Anki sub-decks |
+| `pytest.ini` | Points pytest at `config.settings` (pytest-django) and `tests/` |

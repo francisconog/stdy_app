@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+# raw LLM responses; reproducible from the API (keyed by content, model, prompt and taxonomy version)
+data/*/cache/
+# superseded extraction outputs kept during the data/ reorganization; delete when no longer needed
+data/_stale/

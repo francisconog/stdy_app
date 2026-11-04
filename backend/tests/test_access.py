@@ -1,0 +1,324 @@
+"""Roles and access: who sees which questions (API, media, sessions), what content owners can do in the admin
+(their own decks only; give access, never revoke it), deck uploads, and the login throttle. Every "can't"
+here is an IDOR or privilege check: see docs/security.md."""
+import json
+import zipfile
+from datetime import timedelta
+from io import BytesIO
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client
+from django.utils import timezone
+
+from content.decks import UploadError, check_package
+from content.models import (AccessGrant, DeckStatus, Exam, ExamEdition, Figure, ItemType, License, Question)
+from tests.test_anki_cards import NOTES, PNG, make_apkg
+
+pytestmark = pytest.mark.django_db
+User = get_user_model()
+
+
+def deck(exam: Exam, name: str, owner=None, license=License.SELLABLE, status=DeckStatus.PUBLISHED, cards=2):
+    edition = ExamEdition.objects.create(exam=exam, edition=name, title=name.title(), owner=owner, license=license,
+                                         status=status)
+    for n in range(1, cards + 1):
+        Question.objects.create(uid=f"{exam.slug}-{name}-{n:03d}", edition=edition, number=n, stem=f"Card {n}",
+                                alternatives=[{"letter": "A", "text": "Certo"}, {"letter": "B", "text": "Errado"}],
+                                answer="A")
+    return edition
+
+
+@pytest.fixture
+def world(settings, tmp_path):
+    """Two owners with a deck each, a private exam of the platform, and a student."""
+    settings.MEDIA_ROOT = tmp_path / "media"
+    settings.INGEST_DATA_DIR = tmp_path / "data"
+    users = {"admin": User.objects.create_user("admin", password="pw", role="admin"),
+             "ana": User.objects.create_user("ana", password="pw", role="owner", email="ana@example.com"),
+             "bia": User.objects.create_user("bia", password="pw", role="owner"),
+             "stu": User.objects.create_user("stu", password="pw", email="stu@example.com")}
+    cards = Exam.objects.create(slug="anki_cards", title="Flashcards", language="pt", item_type=ItemType.FLASHCARD)
+    gre = Exam.objects.create(slug="gre_math", title="GRE", language="en")
+    decks = {"ana": deck(cards, "penal", users["ana"]), "bia": deck(cards, "civil", users["bia"]),
+             "gre": deck(gre, "gr0568", license=License.PRIVATE)}
+    q = decks["ana"].questions.first()
+    figure = Figure(question=q, ref="media/penal/fig.png")
+    figure.file.save("fig.png", ContentFile(PNG))
+    return users, decks, figure
+
+
+def visible(user) -> set[str]:
+    return set(Question.objects.visible_to(user).values_list("edition__edition", flat=True))
+
+
+def client_for(user) -> Client:
+    c = Client()
+    c.force_login(user)
+    return c
+
+
+# --- roles -------------------------------------------------------------------------------------------
+def test_role_decides_admin_access():
+    owner = User.objects.create_user("o", role="owner")
+    student = User.objects.create_user("s")
+    assert (owner.is_staff, owner.is_superuser, student.is_staff, student.is_superuser) == (True, False, False, False)
+    owner.role = "student"
+    owner.save(update_fields=["role"])
+    owner.refresh_from_db()
+    assert not owner.is_staff  # demoted: no admin access, even with update_fields
+    boss = User.objects.create_superuser("boss", "b@example.com", "pw")
+    assert boss.role == "admin" and boss.is_superuser and boss.is_staff
+    assert not User.objects.create_user("x", is_superuser=True, is_staff=True).is_superuser  # flags alone don't count
+
+
+# --- who sees what -----------------------------------------------------------------------------------
+def test_visibility(world):
+    users, decks, _ = world
+    assert visible(users["admin"]) == {"penal", "civil", "gr0568"}
+    assert visible(users["ana"]) == {"penal"}  # her own deck only
+    assert visible(users["stu"]) == set()  # nothing without access (not even shareable content)
+
+    grant = AccessGrant.objects.create(user=users["stu"], edition=decks["ana"])
+    assert visible(users["stu"]) == {"penal"}
+    ExamEdition.objects.filter(pk=decks["ana"].pk).update(status=DeckStatus.ARCHIVED)
+    assert visible(users["stu"]) == {"penal"}  # archived: who has access keeps it
+    ExamEdition.objects.filter(pk=decks["ana"].pk).update(status=DeckStatus.DRAFT)
+    assert visible(users["stu"]) == set()  # drafts: owner only
+    ExamEdition.objects.filter(pk=decks["ana"].pk).update(status=DeckStatus.PUBLISHED)
+
+    AccessGrant.objects.filter(pk=grant.pk).update(expires_at=timezone.now() - timedelta(minutes=1))
+    assert visible(users["stu"]) == set()  # expired
+    AccessGrant.objects.filter(pk=grant.pk).update(expires_at=None, revoked_at=timezone.now())
+    assert visible(users["stu"]) == set()  # revoked
+
+    AccessGrant.objects.create(user=users["stu"], edition=decks["gre"])
+    assert visible(users["stu"]) == set()  # a grant never unlocks private content
+    AccessGrant.objects.create(user=users["bia"], edition=decks["ana"])
+    assert visible(users["bia"]) == {"civil", "penal"}  # an owner can be a student of another deck
+
+    users["ana"].is_active = False
+    users["ana"].save()
+    assert visible(users["ana"]) == set()  # deactivated: nothing
+
+
+def test_api_hides_other_decks(world):
+    users, decks, _ = world
+    ana, stu = client_for(users["ana"]), client_for(users["stu"])
+    civil = decks["bia"].questions.first().uid
+    assert ana.get(f"/api/questions/{civil}").status_code == 404
+    assert ana.get(f"/api/questions/{civil}/explanation").status_code == 404
+    assert stu.get("/api/questions").json()["count"] == 0
+    assert [e["slug"] for e in ana.get("/api/exams").json()] == ["anki_cards"]
+    assert ana.get("/api/exams").json()[0]["editions"][0]["title"] == "Penal"
+
+
+def test_default_explanation_is_edited_by_the_decks_owner(world):
+    users, decks, _ = world
+    penal = decks["ana"].questions.first()
+    assert penal.can_edit_explanation(users["ana"]) and penal.can_edit_explanation(users["admin"])
+    assert not penal.can_edit_explanation(users["bia"]) and not penal.can_edit_explanation(users["stu"])
+    AccessGrant.objects.create(user=users["stu"], edition=decks["ana"])
+    r = client_for(users["stu"]).put(f"/api/questions/{penal.uid}/explanation", json.dumps({"text": "x"}),
+                                     content_type="application/json")
+    assert r.status_code == 403
+
+
+def test_media_needs_access_to_its_question(world):
+    users, decks, figure = world
+    url = figure.file.url
+    assert url == "/media/questions/anki_cards/penal/fig.png"
+    assert Client().get(url).status_code == 404  # logged out
+    assert client_for(users["stu"]).get(url).status_code == 404  # no access
+    assert client_for(users["bia"]).get(url).status_code == 404  # another owner
+    r = client_for(users["ana"]).get(url)
+    assert r.status_code == 200 and b"".join(r.streaming_content) == PNG
+    assert "sandbox" in r["Content-Security-Policy"] and r["Cache-Control"].startswith("private")
+    AccessGrant.objects.create(user=users["stu"], edition=decks["ana"])
+    assert client_for(users["stu"]).get(url).status_code == 200
+    admin = client_for(users["admin"])
+    for path in ("/media/questions/anki_cards/penal/other.png", "/media/../config/settings.py",
+                 "/media/%2e%2e/%2e%2e/.env"):
+        assert admin.get(path).status_code == 404  # only files stored on a figure are served
+
+
+# --- the admin, as a content owner ---------------------------------------------------------------------
+def test_owner_admin_shows_only_their_decks(world):
+    users, decks, _ = world
+    ana = client_for(users["ana"])
+    index = ana.get("/admin/").content.decode()
+    assert "Exam editions" in index and "Users" not in index and "Subjects" not in index
+    assert ana.get("/admin/accounts/user/").status_code == 403  # can't touch accounts (yours included)
+    assert ana.get(f"/admin/accounts/user/{users['admin'].pk}/change/").status_code == 403
+    assert ana.get("/admin/study/attempt/").status_code == 403
+
+    listing = ana.get("/admin/content/examedition/").content.decode()
+    assert "Penal" in listing and "Civil" not in listing and "gr0568" not in listing
+    other = ana.get(f"/admin/content/examedition/{decks['bia'].pk}/change/")
+    assert other.status_code == 302  # "doesn't exist": redirected to the admin index
+    assert ana.get(f"/admin/content/question/{decks['bia'].questions.first().pk}/change/").status_code == 302
+    assert ana.get(f"/admin/content/examedition/{decks['bia'].pk}/delete/").status_code in (302, 403)
+    assert ana.get(f"/admin/content/examedition/{decks['ana'].pk}/delete/").status_code == 403
+
+    # her deck: title and status only; owner and license stay
+    r = ana.post(f"/admin/content/examedition/{decks['ana'].pk}/change/",
+                 {"title": "Direito Penal", "status": "archived", "owner": users["bia"].pk, "license": "private"})
+    assert r.status_code == 302
+    decks["ana"].refresh_from_db()
+    assert (decks["ana"].title, decks["ana"].status) == ("Direito Penal", "archived")
+    assert (decks["ana"].owner, decks["ana"].license) == (users["ana"], License.SELLABLE)
+
+
+def test_owner_can_give_access_but_not_revoke_it(world):
+    users, decks, _ = world
+    ana = client_for(users["ana"])
+    r = ana.post("/admin/content/accessgrant/add/", {"student": "stu@example.com", "edition": decks["ana"].pk})
+    assert r.status_code == 302
+    grant = AccessGrant.objects.get()
+    assert (grant.user, grant.edition, grant.granted_by) == (users["stu"], decks["ana"], users["ana"])
+
+    # not for another owner's deck, not for unknown people
+    r = ana.post("/admin/content/accessgrant/add/", {"student": "stu", "edition": decks["bia"].pk})
+    assert r.status_code == 200 and AccessGrant.objects.count() == 1  # form error: not one of her decks
+    r = ana.post("/admin/content/accessgrant/add/", {"student": "nobody", "edition": decks["ana"].pk})
+    assert "No active account" in r.content.decode()
+
+    # revoking, editing or deleting a grant: admins only
+    assert ana.post(f"/admin/content/accessgrant/{grant.pk}/change/", {"revoked_at_0": "2026-01-01"}).status_code == 403
+    assert ana.post(f"/admin/content/accessgrant/{grant.pk}/delete/", {"post": "yes"}).status_code == 403
+    r = ana.post("/admin/content/accessgrant/", {"action": "revoke", "_selected_action": [grant.pk]})
+    grant.refresh_from_db()
+    assert grant.revoked_at is None
+    # a deck with students can't go back to draft (it would cut them off)
+    r = ana.post(f"/admin/content/examedition/{decks['ana'].pk}/change/", {"title": "Penal", "status": "draft"})
+    assert r.status_code == 200 and "archive it instead" in r.content.decode()
+
+    admin = client_for(users["admin"])
+    admin.post("/admin/content/accessgrant/", {"action": "revoke", "_selected_action": [grant.pk]})
+    grant.refresh_from_db()
+    assert grant.revoked_at is not None and grant.revoked_by == users["admin"]
+    assert visible(users["stu"]) == set()
+
+
+def test_students_have_no_admin(world):
+    users, _, _ = world
+    stu = client_for(users["stu"])
+    assert stu.get("/admin/").status_code == 302  # to the admin login
+    assert stu.get("/admin/content/examedition/upload/").status_code == 302
+
+
+# --- uploading a deck --------------------------------------------------------------------------------
+def apkg(tmp_path, notes=NOTES) -> SimpleUploadedFile:
+    path = make_apkg(tmp_path / "upload.apkg", notes, {"nova defesa.png": PNG})
+    return SimpleUploadedFile("Criminologia.apkg", path.read_bytes())
+
+
+def test_owner_uploads_a_deck(world, tmp_path):
+    users, decks, _ = world
+    ana = client_for(users["ana"])
+    r = ana.post("/admin/content/examedition/upload/",
+                 {"title": "Criminologia", "file": apkg(tmp_path), "rights": "on"})
+    assert r.status_code == 302, r.content.decode()[:2000]
+    new = ExamEdition.objects.get(exam_id="anki_cards", title="Criminologia")
+    assert (new.edition, new.owner, new.status, new.license) == ("criminologia", users["ana"], DeckStatus.DRAFT,
+                                                                 License.SELLABLE)
+    assert new.questions.count() == 3 and not new.questions.filter(label__isnull=False).exists()  # no subjects
+    assert Exam.objects.get(slug="anki_cards").item_type == ItemType.FLASHCARD
+    card = new.questions.get(number=3)
+    assert client_for(users["ana"]).get(card.figures.get().file.url).status_code == 200
+    AccessGrant.objects.create(user=users["stu"], edition=new)
+    assert "criminologia" not in visible(users["stu"])  # a draft until she publishes it
+
+    # a new version of the same deck: same edition, numbers kept
+    first_uid = new.questions.get(number=1).uid
+    r = ana.post("/admin/content/examedition/upload/", {"deck": new.pk, "file": apkg(tmp_path), "rights": "on"})
+    assert r.status_code == 302
+    assert ExamEdition.objects.filter(exam_id="anki_cards", title="Criminologia").count() == 1
+    assert new.questions.get(number=1).uid == first_uid
+
+    # not into another owner's deck
+    r = ana.post("/admin/content/examedition/upload/", {"deck": decks["bia"].pk, "file": apkg(tmp_path),
+                                                        "rights": "on"})
+    assert r.status_code == 200 and decks["bia"].questions.count() == 2
+    # the rights box is required
+    r = ana.post("/admin/content/examedition/upload/", {"title": "X", "file": apkg(tmp_path)})
+    assert r.status_code == 200 and not ExamEdition.objects.filter(title="X").exists()
+
+
+def test_upload_rejects_bad_files(world, tmp_path):
+    users, _, _ = world
+    ana = client_for(users["ana"])
+    r = ana.post("/admin/content/examedition/upload/",
+                 {"title": "T", "file": SimpleUploadedFile("deck.apkg", b"not a zip"), "rights": "on"})
+    assert r.status_code == 200 and "not an Anki package" in r.content.decode()
+    r = ana.post("/admin/content/examedition/upload/",
+                 {"title": "T", "file": SimpleUploadedFile("deck.exe", b"MZ"), "rights": "on"})
+    assert "upload an Anki package" in r.content.decode()
+
+    bomb = BytesIO()
+    with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("collection.anki21", b"\0" * 50_000_000)
+    path = tmp_path / "bomb.apkg"
+    path.write_bytes(bomb.getvalue())
+    with pytest.raises(UploadError, match="suspiciously compressed"):
+        check_package(path)
+
+
+# --- login and API docs ------------------------------------------------------------------------------
+def test_login_is_throttled(settings):
+    User.objects.create_user("u", password="right-password")
+    c = Client()
+    statuses = [c.post("/api/auth/login", json.dumps({"username": "u", "password": "wrong"}),
+                       content_type="application/json").status_code for _ in range(12)]
+    assert statuses[:10] == [400] * 10 and statuses[10:] == [429, 429]
+
+
+def test_api_docs_are_for_admins(world):
+    users, _, _ = world
+    for path in ("/api/docs", "/api/openapi.json"):
+        assert Client().get(path).status_code == 302
+        assert client_for(users["ana"]).get(path).status_code == 302
+        assert client_for(users["admin"]).get(path).status_code == 200
+
+
+# --- the two sections: Exams and Flashcards --------------------------------------------------------------
+def test_sections_split_by_item_type(world):
+    users, decks, _ = world
+    admin = client_for(users["admin"])
+    assert {e["slug"]: e["item_type"] for e in admin.get("/api/exams").json()} == {"anki_cards": "flashcard",
+                                                                                   "gre_math": "question"}
+    assert admin.get("/api/questions?type=flashcard").json()["count"] == 4
+    assert admin.get("/api/questions?type=question").json()["count"] == 2
+    session = admin.post("/api/study/sessions", json.dumps({"filters": {"type": "flashcard"}}),
+                         content_type="application/json").json()
+    assert session["filters"] == {"type": "flashcard"}
+    assert admin.get(f"/api/study/sessions/{session['id']}/next").json()["uid"].startswith("anki_cards-")
+    assert [e["slug"] for e in client_for(users["ana"]).get("/api/exams").json()] == ["anki_cards"]  # no Exams section
+
+
+def test_decks_show_what_is_due(world):
+    import fsrs
+
+    from study import services
+
+    users, decks, _ = world
+    assert services.decks(users["stu"]) == []  # no access, no decks
+    [penal] = services.decks(users["ana"])
+    assert (penal.title, penal.cards, penal.new, penal.due, penal.next_due) == ("Penal", 2, 2, 0, None)
+    t = timezone.now()
+    card = decks["ana"].questions.first()
+    services.record_attempt(users["ana"], card, "A", now=t, rating=fsrs.Rating.Good)  # back in 10 minutes
+    [penal] = services.decks(users["ana"], now=t + timedelta(minutes=1))
+    assert (penal.new, penal.due, penal.next_due) == (1, 0, t + timedelta(minutes=10))
+    [penal] = services.decks(users["ana"], now=t + timedelta(minutes=11))
+    assert (penal.due, penal.learning) == (1, 1)
+    assert [d["title"] for d in client_for(users["ana"]).get("/api/study/decks").json()] == ["Penal"]
+
+
+def test_upload_without_a_title_uses_the_decks_name(world, tmp_path):
+    users, _, _ = world
+    r = client_for(users["ana"]).post("/admin/content/examedition/upload/", {"file": apkg(tmp_path), "rights": "on"})
+    assert r.status_code == 302
+    assert ExamEdition.objects.filter(exam_id="anki_cards", title="Criminologia", edition="criminologia").exists()

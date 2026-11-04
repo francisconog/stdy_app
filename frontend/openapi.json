@@ -1,0 +1,2638 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "stdy API",
+    "version": "0.2.0",
+    "description": ""
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "config_api_health",
+        "summary": "Health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "meta"
+        ]
+      }
+    },
+    "/api/auth/csrf": {
+      "get": {
+        "operationId": "accounts_api_csrf",
+        "summary": "Csrf",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "description": "Sets the `csrftoken` cookie (get_token makes the CSRF middleware send it). The SPA calls it once, then\nsends the cookie value in X-CSRFToken.",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "accounts_api_login_view",
+        "summary": "Login View",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "accounts_api_logout_view",
+        "summary": "Logout View",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "operationId": "accounts_api_me",
+        "summary": "Me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/taxonomy": {
+      "get": {
+        "operationId": "content_api_taxonomy",
+        "summary": "Taxonomy",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ItemType"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FieldNode"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The whole taxonomy with the number of questions the user can see per subject (of one item type: the\nExams section counts exam questions only).",
+        "tags": [
+          "content"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/exams": {
+      "get": {
+        "operationId": "content_api_exams",
+        "summary": "Exams",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExamOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Exams and editions with at least one question the user can see.",
+        "tags": [
+          "content"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/questions": {
+      "get": {
+        "operationId": "content_api_questions",
+        "summary": "Questions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ItemType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "question | flashcard"
+            },
+            "required": false,
+            "description": "question | flashcard"
+          },
+          {
+            "in": "query",
+            "name": "exam",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exam"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "edition",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Edition"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "field",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Field"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Course"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "unseen | seen | wrong (last attempt wrong) | flagged",
+              "title": "Status"
+            },
+            "required": false,
+            "description": "unseen | seen | wrong (last attempt wrong) | flagged"
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text search in the statement",
+              "title": "Q"
+            },
+            "required": false,
+            "description": "Text search in the statement"
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Size"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedQuestionSummary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "content"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/questions/{uid}": {
+      "get": {
+        "operationId": "content_api_question_detail",
+        "summary": "Question Detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionDetail"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "content"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/questions/{uid}/explanation": {
+      "get": {
+        "operationId": "content_api_explanation",
+        "summary": "Explanation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "content"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "content_api_save_default_explanation",
+        "summary": "Save Default Explanation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "The default explanation, shown to everyone without their own. Only the question's owner may edit it.",
+        "tags": [
+          "content"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplanationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/questions/{uid}/attempts": {
+      "post": {
+        "operationId": "study_api_answer",
+        "summary": "Answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "study"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttemptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/attempts/{attempt_id}/rating": {
+      "post": {
+        "operationId": "study_api_rate",
+        "summary": "Rate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "schema": {
+              "title": "Attempt Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "study"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/questions/{uid}/repeat": {
+      "put": {
+        "operationId": "study_api_repeat",
+        "summary": "Repeat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepeatOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Put the question in (or take it out of) the user's repeat queue.",
+        "tags": [
+          "study"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepeatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/questions/{uid}/explanation/mine": {
+      "put": {
+        "operationId": "study_api_save_my_explanation",
+        "summary": "Save My Explanation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "The user's own explanation, shown to them instead of the default. Empty text removes it.",
+        "tags": [
+          "study"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplanationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/study/overview": {
+      "get": {
+        "operationId": "study_api_overview",
+        "summary": "Overview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ItemType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "question | flashcard"
+            },
+            "required": false,
+            "description": "question | flashcard"
+          },
+          {
+            "in": "query",
+            "name": "exam",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exam"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "edition",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Edition"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "field",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Field"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Course"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "unseen | seen | wrong (last attempt wrong) | flagged",
+              "title": "Status"
+            },
+            "required": false,
+            "description": "unseen | seen | wrong (last attempt wrong) | flagged"
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Text search in the statement",
+              "title": "Q"
+            },
+            "required": false,
+            "description": "Text search in the statement"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          }
+        },
+        "description": "What a study session with these filters would draw from.",
+        "tags": [
+          "study"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/study/decks": {
+      "get": {
+        "operationId": "study_api_decks",
+        "summary": "Decks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeckOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The flashcard decks the user can study, with what's waiting in each.",
+        "tags": [
+          "study"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/study/sessions": {
+      "post": {
+        "operationId": "study_api_start",
+        "summary": "Start",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "study"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/study/sessions/{session_id}": {
+      "get": {
+        "operationId": "study_api_session_detail",
+        "summary": "Session Detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "study"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/study/sessions/{session_id}/next": {
+      "get": {
+        "operationId": "study_api_session_next",
+        "summary": "Session Next",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "study"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/study/sessions/{session_id}/skip": {
+      "post": {
+        "operationId": "study_api_session_skip",
+        "summary": "Session Skip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "study"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/study/sessions/{session_id}/end": {
+      "post": {
+        "operationId": "study_api_session_end",
+        "summary": "Session End",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "study"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Health": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "Me": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "role": {
+            "description": "admin | owner | student",
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "email",
+          "role"
+        ],
+        "title": "Me",
+        "type": "object"
+      },
+      "Error": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "Error",
+        "type": "object"
+      },
+      "LoginIn": {
+        "properties": {
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginIn",
+        "type": "object"
+      },
+      "ItemType": {
+        "description": "What an exam's items are, which decides how they're scheduled (study.services). Declared by the ingest\nsource, never chosen by users.",
+        "enum": [
+          "question",
+          "flashcard"
+        ],
+        "title": "ItemType",
+        "type": "string"
+      },
+      "CourseNode": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "object"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectNode"
+            },
+            "title": "Subjects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "names",
+          "subjects"
+        ],
+        "title": "CourseNode",
+        "type": "object"
+      },
+      "FieldNode": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "object"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/CourseNode"
+            },
+            "title": "Courses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "names",
+          "courses"
+        ],
+        "title": "FieldNode",
+        "type": "object"
+      },
+      "SubjectNode": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "object"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "names",
+          "question_count"
+        ],
+        "title": "SubjectNode",
+        "type": "object"
+      },
+      "EditionOut": {
+        "properties": {
+          "edition": {
+            "title": "Edition",
+            "type": "string"
+          },
+          "title": {
+            "description": "Display name (decks); empty for exam editions",
+            "title": "Title",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "edition",
+          "title",
+          "year",
+          "question_count"
+        ],
+        "title": "EditionOut",
+        "type": "object"
+      },
+      "ExamOut": {
+        "properties": {
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "item_type": {
+            "$ref": "#/components/schemas/ItemType",
+            "description": "question (the Exams section) | flashcard (the Flashcards section)"
+          },
+          "editions": {
+            "items": {
+              "$ref": "#/components/schemas/EditionOut"
+            },
+            "title": "Editions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "language",
+          "item_type",
+          "editions"
+        ],
+        "title": "ExamOut",
+        "type": "object"
+      },
+      "Input": {
+        "properties": {
+          "page": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Size"
+          }
+        },
+        "title": "Input",
+        "type": "object"
+      },
+      "QuestionFilters": {
+        "properties": {
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "question | flashcard"
+          },
+          "exam": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam"
+          },
+          "edition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "course": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "unseen | seen | wrong (last attempt wrong) | flagged",
+            "title": "Status"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Text search in the statement",
+            "title": "Q"
+          }
+        },
+        "title": "QuestionFilters",
+        "type": "object"
+      },
+      "PagedQuestionSummary": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "count"
+        ],
+        "title": "PagedQuestionSummary",
+        "type": "object"
+      },
+      "QuestionSummary": {
+        "description": "Built from the annotated queryset of `_visible_questions`; only the requested page is loaded.",
+        "properties": {
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          },
+          "exam": {
+            "title": "Exam",
+            "type": "string"
+          },
+          "exam_title": {
+            "title": "Exam Title",
+            "type": "string"
+          },
+          "edition": {
+            "title": "Edition",
+            "type": "string"
+          },
+          "edition_title": {
+            "description": "The deck's title (empty for exam editions)",
+            "title": "Edition Title",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "has_figures": {
+            "title": "Has Figures",
+            "type": "boolean"
+          },
+          "annulled": {
+            "title": "Annulled",
+            "type": "boolean"
+          },
+          "times_seen": {
+            "title": "Times Seen",
+            "type": "integer"
+          },
+          "last_correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Correct"
+          }
+        },
+        "required": [
+          "uid",
+          "exam",
+          "exam_title",
+          "edition",
+          "edition_title",
+          "number",
+          "kind",
+          "subject_id",
+          "excerpt",
+          "has_figures",
+          "annulled",
+          "times_seen",
+          "last_correct"
+        ],
+        "title": "QuestionSummary",
+        "type": "object"
+      },
+      "Alternative": {
+        "properties": {
+          "letter": {
+            "title": "Letter",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "letter",
+          "text"
+        ],
+        "title": "Alternative",
+        "type": "object"
+      },
+      "Item": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "Item",
+        "type": "object"
+      },
+      "QuestionDetail": {
+        "properties": {
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          },
+          "exam": {
+            "title": "Exam",
+            "type": "string"
+          },
+          "exam_title": {
+            "title": "Exam Title",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "edition": {
+            "title": "Edition",
+            "type": "string"
+          },
+          "edition_title": {
+            "description": "The deck's title (empty for exam editions)",
+            "title": "Edition Title",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "exam_section": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Section"
+          },
+          "stem": {
+            "description": "Markdown with LaTeX; figure links point to /media/... URLs",
+            "title": "Stem",
+            "type": "string"
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/Alternative"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "annulled": {
+            "title": "Annulled",
+            "type": "boolean"
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stats"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubjectRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "secondary_subjects": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectRef"
+            },
+            "title": "Secondary Subjects",
+            "type": "array"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flashcard": {
+            "description": "A flashcard (scheduled on its own) rather than an exam question (scheduled through its subject)",
+            "title": "Flashcard",
+            "type": "boolean"
+          },
+          "has_explanation": {
+            "description": "A default explanation exists (fetch it from .../explanation)",
+            "title": "Has Explanation",
+            "type": "boolean"
+          },
+          "has_my_explanation": {
+            "description": "The user wrote their own explanation",
+            "title": "Has My Explanation",
+            "type": "boolean"
+          },
+          "previous_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Previous visible question of the same edition",
+            "title": "Previous Uid"
+          },
+          "next_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Uid"
+          }
+        },
+        "required": [
+          "uid",
+          "exam",
+          "exam_title",
+          "language",
+          "edition",
+          "edition_title",
+          "number",
+          "kind",
+          "group",
+          "exam_section",
+          "stem",
+          "alternatives",
+          "items",
+          "annulled",
+          "stats",
+          "subject",
+          "secondary_subjects",
+          "record",
+          "flashcard",
+          "has_explanation",
+          "has_my_explanation",
+          "previous_uid",
+          "next_uid"
+        ],
+        "title": "QuestionDetail",
+        "type": "object"
+      },
+      "RecordOut": {
+        "properties": {
+          "times_seen": {
+            "description": "0 when the record exists only for the repeat queue / own explanation",
+            "title": "Times Seen",
+            "type": "integer"
+          },
+          "times_correct": {
+            "title": "Times Correct",
+            "type": "integer"
+          },
+          "last_correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Correct"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "boolean"
+          },
+          "repeat": {
+            "description": "In the user's repeat queue",
+            "title": "Repeat",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "times_seen",
+          "times_correct",
+          "last_correct",
+          "flagged",
+          "repeat"
+        ],
+        "title": "RecordOut",
+        "type": "object"
+      },
+      "SubjectRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "object"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "string"
+          },
+          "course_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Course Names",
+            "type": "object"
+          },
+          "field_id": {
+            "title": "Field Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "names",
+          "course_id",
+          "course_names",
+          "field_id"
+        ],
+        "title": "SubjectRef",
+        "type": "object"
+      },
+      "ExplanationOut": {
+        "description": "Fetched on demand (the user chooses to see it), never part of the question payload.",
+        "properties": {
+          "default": {
+            "type": "string",
+            "description": "The question's explanation, by its owner (Markdown + LaTeX)",
+            "title": "Default"
+          },
+          "default_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Updated At"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user's own explanation, shown instead of the default",
+            "title": "Mine"
+          },
+          "mine_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mine Updated At"
+          },
+          "can_edit_default": {
+            "title": "Can Edit Default",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "default",
+          "default_updated_at",
+          "mine",
+          "mine_updated_at",
+          "can_edit_default"
+        ],
+        "title": "ExplanationOut",
+        "type": "object"
+      },
+      "ExplanationIn": {
+        "properties": {
+          "text": {
+            "description": "Markdown + LaTeX; empty to clear",
+            "maxLength": 20000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ExplanationIn",
+        "type": "object"
+      },
+      "AttemptOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the question can't be graded (annulled)",
+            "title": "Is Correct"
+          },
+          "correct_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "type": "boolean"
+                },
+                "type": "array"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct Answer"
+          },
+          "annulled": {
+            "title": "Annulled",
+            "type": "boolean"
+          },
+          "times_seen": {
+            "title": "Times Seen",
+            "type": "integer"
+          },
+          "counts_for_schedule": {
+            "description": "False when ungradable, unlabeled, or the same question was answered in the previous 24 h",
+            "title": "Counts For Schedule",
+            "type": "boolean"
+          },
+          "rating_options": {
+            "description": "Ratings still to choose (Again = repeat soon, Hard, Good, Easy; right or wrong answers); empty once rated or when it doesn't count",
+            "items": {
+              "$ref": "#/components/schemas/RatingOption"
+            },
+            "title": "Rating Options",
+            "type": "array"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The subject's FSRS state if already reviewed"
+          },
+          "repeat": {
+            "description": "The question is in the user's repeat queue",
+            "title": "Repeat",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "is_correct",
+          "correct_answer",
+          "annulled",
+          "times_seen",
+          "counts_for_schedule",
+          "rating_options",
+          "card",
+          "repeat"
+        ],
+        "title": "AttemptOut",
+        "type": "object"
+      },
+      "CardOut": {
+        "properties": {
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The subject this card schedules (exam questions)",
+            "title": "Subject Id"
+          },
+          "question_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The flashcard this card schedules",
+            "title": "Question Uid"
+          },
+          "due": {
+            "format": "date-time",
+            "title": "Due",
+            "type": "string"
+          },
+          "stability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stability"
+          },
+          "reps": {
+            "title": "Reps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "subject_id",
+          "question_uid",
+          "due",
+          "stability",
+          "reps"
+        ],
+        "title": "CardOut",
+        "type": "object"
+      },
+      "RatingOption": {
+        "properties": {
+          "rating": {
+            "description": "1 Again, 2 Hard, 3 Good, 4 Easy",
+            "title": "Rating",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "due": {
+            "description": "Next review (of the subject, or of the flashcard) if this rating is chosen",
+            "format": "date-time",
+            "title": "Due",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rating",
+          "name",
+          "due"
+        ],
+        "title": "RatingOption",
+        "type": "object"
+      },
+      "AttemptIn": {
+        "properties": {
+          "response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "type": "boolean"
+                },
+                "type": "array"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'B' for single choice; ['A','C'] multiple select; ...",
+            "title": "Response"
+          },
+          "time_spent_ms": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Spent Ms"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The study session this answer belongs to",
+            "title": "Session Id"
+          }
+        },
+        "required": [
+          "response"
+        ],
+        "title": "AttemptIn",
+        "type": "object"
+      },
+      "RatingIn": {
+        "properties": {
+          "rating": {
+            "description": "1 Again (also queues the question: repeat soon), 2 Hard, 3 Good, 4 Easy",
+            "maximum": 4,
+            "minimum": 1,
+            "title": "Rating",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "title": "RatingIn",
+        "type": "object"
+      },
+      "RepeatOut": {
+        "properties": {
+          "repeat": {
+            "title": "Repeat",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "repeat"
+        ],
+        "title": "RepeatOut",
+        "type": "object"
+      },
+      "RepeatIn": {
+        "properties": {
+          "repeat": {
+            "title": "Repeat",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "repeat"
+        ],
+        "title": "RepeatIn",
+        "type": "object"
+      },
+      "Overview": {
+        "properties": {
+          "questions": {
+            "description": "Gradable questions and flashcards matching the filters",
+            "title": "Questions",
+            "type": "integer"
+          },
+          "new": {
+            "description": "Of those, never answered",
+            "title": "New",
+            "type": "integer"
+          },
+          "due_subjects": {
+            "description": "Subjects of those questions whose FSRS review is due",
+            "title": "Due Subjects",
+            "type": "integer"
+          },
+          "due_flashcards": {
+            "description": "Of those flashcards, due for review now",
+            "title": "Due Flashcards",
+            "type": "integer"
+          },
+          "repeat": {
+            "description": "Of those, in the repeat queue",
+            "title": "Repeat",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "questions",
+          "new",
+          "due_subjects",
+          "due_flashcards",
+          "repeat"
+        ],
+        "title": "Overview",
+        "type": "object"
+      },
+      "DeckOut": {
+        "properties": {
+          "exam": {
+            "title": "Exam",
+            "type": "string"
+          },
+          "edition": {
+            "title": "Edition",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "new": {
+            "description": "Never answered",
+            "title": "New",
+            "type": "integer"
+          },
+          "due": {
+            "description": "Due for review now (learning steps included)",
+            "title": "Due",
+            "type": "integer"
+          },
+          "learning": {
+            "description": "Of the due ones, in a learning step",
+            "title": "Learning",
+            "type": "integer"
+          },
+          "next_due": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deck's next review, due or not",
+            "title": "Next Due"
+          }
+        },
+        "required": [
+          "exam",
+          "edition",
+          "title",
+          "cards",
+          "new",
+          "due",
+          "learning",
+          "next_due"
+        ],
+        "title": "DeckOut",
+        "type": "object"
+      },
+      "SessionOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "filters": {
+            "additionalProperties": true,
+            "title": "Filters",
+            "type": "object"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "filters",
+          "started_at",
+          "ended_at",
+          "answered",
+          "correct"
+        ],
+        "title": "SessionOut",
+        "type": "object"
+      },
+      "SessionIn": {
+        "properties": {
+          "filters": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuestionFilters"
+              }
+            ]
+          }
+        },
+        "title": "SessionIn",
+        "type": "object"
+      },
+      "NextOut": {
+        "properties": {
+          "uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when nothing is left in the session",
+            "title": "Uid"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "learning (flashcard step) | repeat | due | new | review",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "uid",
+          "reason"
+        ],
+        "title": "NextOut",
+        "type": "object"
+      },
+      "SkipIn": {
+        "properties": {
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid"
+        ],
+        "title": "SkipIn",
+        "type": "object"
+      },
+      "SubjectResultOut": {
+        "properties": {
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          }
+        },
+        "required": [
+          "subject_id",
+          "answered",
+          "correct",
+          "due"
+        ],
+        "title": "SubjectResultOut",
+        "type": "object"
+      },
+      "SummaryOut": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "graded": {
+            "title": "Graded",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectResultOut"
+            },
+            "title": "Subjects",
+            "type": "array"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          }
+        },
+        "required": [
+          "answered",
+          "graded",
+          "correct",
+          "accuracy",
+          "subjects",
+          "ended_at"
+        ],
+        "title": "SummaryOut",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "SessionAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sessionid"
+      }
+    }
+  },
+  "servers": []
+}

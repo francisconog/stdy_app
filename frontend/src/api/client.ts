@@ -1,0 +1,56 @@
+/**
+ * Typed API client. Types come from the backend's OpenAPI schema (`npm run gen:api`), so a backend change
+ * that breaks the frontend shows up as a TypeScript error.
+ *
+ * Auth is Django's session cookie (same origin; Vite proxies /api in development). Unsafe requests carry the
+ * CSRF token from the `csrftoken` cookie in the X-CSRFToken header.
+ */
+import createClient, { type Middleware } from "openapi-fetch";
+import type { components, paths } from "./schema";
+
+export type Schemas = components["schemas"];
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function readCookie(name: string): string | undefined {
+  const entry = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
+  return entry ? decodeURIComponent(entry.slice(name.length + 1)) : undefined;
+}
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+const csrf: Middleware = {
+  async onRequest({ request }) {
+    if (SAFE_METHODS.has(request.method)) return request;
+    let token = readCookie("csrftoken");
+    if (!token) {
+      await fetch("/api/auth/csrf", { credentials: "same-origin" }); // sets the cookie
+      token = readCookie("csrftoken");
+    }
+    if (token) request.headers.set("X-CSRFToken", token);
+    return request;
+  },
+};
+
+export const api = createClient<paths>({ baseUrl: "", credentials: "same-origin" });
+api.use(csrf);
+
+/** Returns the data of a successful response, or throws an ApiError with the server's message. */
+export async function unwrap<T>(
+  call: Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<T> {
+  const { data, error, response } = await call;
+  if (error !== undefined || !response.ok) {
+    const detail = (error as { detail?: unknown } | undefined)?.detail;
+    const message = typeof detail === "string" ? detail : `${response.status} ${response.statusText}`;
+    throw new ApiError(response.status, message);
+  }
+  return data as T;
+}

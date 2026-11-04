@@ -1,0 +1,16 @@
+.env
+__pycache__/
+.pytest_cache/
+node_modules/
+backend/db.sqlite3
+backend/media/
+backend/staticfiles/
+frontend/dist/
+*.tsbuildinfo
+
+# Exam content is copyrighted (GRE practice books, POSCOMP booklets) or a paid product (Anki decks), and the
+# ingest outputs hold paid LLM work: never in git (see backend/docs/security.md). Back backend/data/ up separately.
+Provas-POSCOMP/
+backend/data/*
+!backend/data/taxonomy.yaml
+!backend/data/LABELING_PIPELINE.md

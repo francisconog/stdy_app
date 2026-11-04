@@ -1,0 +1,29 @@
+"""The JSON API, mounted at /api. OpenAPI schema at /api/openapi.json (input for openapi-typescript in the
+frontend), interactive docs at /api/docs; both for admins only (they list every endpoint).
+
+Every endpoint requires a logged-in session (`django_auth`) unless it says `auth=None`. Session auth also
+enforces CSRF on unsafe methods: the SPA sends the `csrftoken` cookie back in the X-CSRFToken header.
+Routers live next to their app: accounts/api.py, content/api.py, study/api.py.
+"""
+from django.contrib.auth.decorators import user_passes_test
+from ninja import NinjaAPI, Schema
+from ninja.security import django_auth
+
+from accounts.api import router as auth_router
+from content.api import router as content_router
+from study.api import router as study_router
+
+admins_only = user_passes_test(lambda u: u.is_active and u.is_superuser, login_url="/admin/login/")
+api = NinjaAPI(title="stdy API", version="0.2.0", auth=django_auth, docs_decorator=admins_only)
+api.add_router("/auth", auth_router)
+api.add_router("/", content_router)
+api.add_router("/", study_router)
+
+
+class Health(Schema):
+    status: str
+
+
+@api.get("/health", response=Health, auth=None, tags=["meta"])
+def health(request):
+    return {"status": "ok"}

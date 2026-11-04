@@ -1,0 +1,17 @@
+# Added on top of ../docker-compose.yml by devcontainer.json: the `app` service you work in, next to `db`.
+# Relative paths resolve from the FIRST compose file's folder (the repo root), not from .devcontainer/.
+services:
+  app:
+    build:
+      context: .devcontainer
+      dockerfile: Dockerfile
+    command: sleep infinity
+    volumes:
+      - .:/workspace:cached
+    environment:
+      # inside the container Postgres is the `db` service, not localhost (wins over the value in .env)
+      DATABASE_URL: postgres://${POSTGRES_USER:-stdy}:${POSTGRES_PASSWORD:-stdy}@db:5432/${POSTGRES_DB:-stdy}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,0.0.0.0
+    depends_on:
+      db:
+        condition: service_healthy

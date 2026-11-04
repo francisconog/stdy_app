@@ -1,0 +1,313 @@
+"""Content shared by all users: the taxonomy, exams and their questions, figures and subject labels.
+
+Loaded from the ingest pipeline's outputs by `manage.py import_ingest` (see ingest/model.py for the source
+format). Per-user data (attempts, FSRS state, mastery) lives in other apps and points at Question/Subject.
+"""
+from django.conf import settings
+from django.db import models
+from django.db.models import Exists, F, OuterRef, Q
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+
+from ingest.model import KINDS
+
+
+class License(models.TextChoices):
+    """Who may see a question and what it may be used for. When in doubt: PRIVATE."""
+    PRIVATE = "private", "Private (owner only: copyrighted or rights unknown)"
+    PUBLIC_DOMAIN = "public_domain", "Public domain / openly licensed"
+    OWNED = "owned", "Owned (written by us; shareable, not cleared for sale)"
+    SELLABLE = "sellable", "Sellable (owned and cleared for paid decks)"
+
+    @classmethod
+    def shareable(cls) -> list[str]:
+        """May be shown to users other than the owner."""
+        return [cls.PUBLIC_DOMAIN, cls.OWNED, cls.SELLABLE]
+
+    @classmethod
+    def for_paid_decks(cls) -> list[str]:
+        """May be included in anything sold. Never PRIVATE (e.g. GRE practice books) or OWNED."""
+        return [cls.PUBLIC_DOMAIN, cls.SELLABLE]
+
+    @classmethod
+    def from_rights(cls, status: str | None) -> str:
+        """Ingest `rights.status` -> license. Anything unknown or missing is PRIVATE (fail closed)."""
+        return cls.PUBLIC_DOMAIN if status == "redistributable" else cls.PRIVATE
+
+
+def _names_help() -> str:
+    return 'Names per language, e.g. {"en": "Linear Algebra", "pt": "Álgebra Linear"}'
+
+
+class TaxonomyNode(models.Model):
+    id = models.CharField(primary_key=True, max_length=100)
+    names = models.JSONField(help_text=_names_help())
+    position = models.PositiveIntegerField(default=0, help_text="Order in the taxonomy file (study order).")
+
+    class Meta:
+        abstract = True
+        ordering = ["position"]
+
+    def name(self, lang: str = "en") -> str:
+        return self.names.get(lang) or self.names.get("en") or self.id
+
+    def __str__(self) -> str:
+        return f"{self.id} — {self.name()}"
+
+
+class Field(TaxonomyNode):
+    exam_section = models.PositiveSmallIntegerField(null=True, blank=True,
+                                                    help_text="POSCOMP block where this field usually appears.")
+
+
+class Course(TaxonomyNode):
+    field = models.ForeignKey(Field, on_delete=models.PROTECT, related_name="courses")
+    note = models.TextField(blank=True)
+
+
+class Subject(TaxonomyNode):
+    course = models.ForeignKey(Course, on_delete=models.PROTECT, related_name="subjects")
+    syllabus = models.JSONField(default=dict, blank=True, help_text="Official syllabus phrases per exam.")
+    also_in = models.JSONField(default=list, blank=True)
+    requires = models.ManyToManyField("self", symmetrical=False, related_name="required_by", blank=True,
+                                      help_text="Subjects to master before this one.")
+
+    @property
+    def field(self) -> Field:
+        return self.course.field
+
+
+class ItemType(models.TextChoices):
+    """What an exam's items are, which decides how they're scheduled (study.services). Declared by the ingest
+    source, never chosen by users."""
+    QUESTION = "question", "Exam questions: scheduled per subject (learn the skill, not the answer)"
+    FLASHCARD = "flashcard", "Flashcards: each card scheduled on its own (recall is the point)"
+
+
+class Exam(models.Model):
+    """An exam family: POSCOMP, GRE Mathematics, ... or a flashcard deck."""
+    slug = models.SlugField(primary_key=True)
+    title = models.CharField(max_length=200)
+    language = models.CharField(max_length=10, help_text="Language of the questions, e.g. pt, en.")
+    item_type = models.CharField(max_length=20, choices=ItemType.choices, default=ItemType.QUESTION,
+                                 help_text="Set by the importer from the ingest source.")
+
+    def __str__(self) -> str:
+        return self.title
+
+
+class DeckStatus(models.TextChoices):
+    """Draft: only its owner (and admins) see it. Published: students with access see it. Archived: retired by
+    its owner; students who already have access keep it, nobody new gets it. Nothing is ever deleted."""
+    DRAFT = "draft", "Draft"
+    PUBLISHED = "published", "Published"
+    ARCHIVED = "archived", "Archived"
+
+    @classmethod
+    def visible(cls) -> list[str]:
+        """Statuses in which students with access see a deck."""
+        return [cls.PUBLISHED, cls.ARCHIVED]
+
+
+class ExamEdition(models.Model):
+    """One sitting of an exam (a POSCOMP year, a GRE practice form) or one flashcard deck: the unit that is
+    owned, and that students are given access to (AccessGrant)."""
+    exam = models.ForeignKey(Exam, on_delete=models.PROTECT, related_name="editions")
+    edition = models.CharField(max_length=50)
+    title = models.CharField(max_length=200, blank=True, help_text="Display name, e.g. a deck's \"Criminologia\".")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                              related_name="decks", help_text="The content owner; empty = the platform (admins).")
+    status = models.CharField(max_length=20, choices=DeckStatus.choices, default=DeckStatus.PUBLISHED)
+    year = models.PositiveSmallIntegerField(null=True, blank=True)
+    license = models.CharField(max_length=20, choices=License.choices, default=License.PRIVATE,
+                               help_text="Default for its questions. Set from the ingest rights on first import; "
+                                         "kept on re-imports, so changes made here stick.")
+    rights = models.JSONField(default=dict, blank=True,
+                              help_text="Copyright metadata from ingest: status, holder, basis, notice, url.")
+    source = models.CharField(max_length=300, blank=True)
+    n_questions = models.PositiveSmallIntegerField(default=0)
+    n_alternatives = models.PositiveSmallIntegerField(default=0)
+    sections = models.JSONField(default=dict, blank=True)
+    parser_version = models.PositiveSmallIntegerField(null=True, blank=True)
+    warnings = models.JSONField(default=list, blank=True)
+    imported_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["exam", "edition"], name="unique_exam_edition")]
+        ordering = ["exam", "edition"]
+
+    def __str__(self) -> str:
+        return self.title or f"{self.exam.title} {self.edition}"
+
+
+class QuestionQuerySet(models.QuerySet):
+    def with_effective_license(self):
+        """Annotates `resolved_license`: the question's own license, else its edition's. (Not named
+        `effective_license`, which is the per-instance property and can't be overwritten by an annotation.)"""
+        return self.annotate(resolved_license=Coalesce(F("license"), F("edition__license")))
+
+    def shareable(self):
+        """Questions other users may see."""
+        return self.with_effective_license().filter(resolved_license__in=License.shareable())
+
+    def for_paid_decks(self):
+        """The only entry point for anything that is sold."""
+        return self.with_effective_license().filter(resolved_license__in=License.for_paid_decks())
+
+    def visible_to(self, user):
+        """The only way to choose which questions a user may see (API, media files, sessions). Fails closed:
+        - admins: everything;
+        - a deck's owner: their whole deck, whatever its license or status;
+        - anyone else: decks they have an active AccessGrant for, unless the deck is a draft, and only questions
+          whose license may be shown to others (a grant never unlocks PRIVATE content)."""
+        if not (user and user.is_authenticated and user.is_active):
+            return self.none()
+        if user.is_superuser:
+            return self
+        granted = AccessGrant.objects.active().filter(user=user, edition=OuterRef("edition"))
+        return self.with_effective_license().filter(
+            Q(edition__owner=user)
+            | Q(Exists(granted), resolved_license__in=License.shareable(), edition__status__in=DeckStatus.visible()))
+
+
+class Question(models.Model):
+    uid = models.CharField(max_length=100, unique=True, help_text="exam-edition-number, from ingest.")
+    edition = models.ForeignKey(ExamEdition, on_delete=models.CASCADE, related_name="questions")
+    number = models.PositiveSmallIntegerField()
+    kind = models.CharField(max_length=30, choices=[(k, k) for k in KINDS], default="single_choice")
+    group = models.CharField(max_length=100, blank=True, default="",
+                             help_text="Questions sharing a passage share a group id.")
+    exam_section = models.PositiveSmallIntegerField(null=True, blank=True)
+    stem = models.TextField(help_text="Markdown with LaTeX; figures referenced by their ingest path.")
+    alternatives = models.JSONField(default=list, blank=True, help_text='[{"letter": "A", "text": "..."}]')
+    items = models.JSONField(default=list, blank=True)
+    answer = models.JSONField(null=True, blank=True, help_text="Shape depends on kind; null when annulled.")
+    annulled = models.BooleanField(default=False)
+    source_field = models.CharField(max_length=200, blank=True, default="")
+    stats = models.JSONField(null=True, blank=True, help_text='e.g. {"p_correct": 84}')
+    answers_by_key = models.JSONField(null=True, blank=True)
+    content_hash = models.CharField(max_length=64, blank=True)
+    warnings = models.JSONField(default=list, blank=True)
+    license = models.CharField(max_length=20, choices=License.choices, null=True, blank=True,
+                               help_text="Overrides the edition's license for this question.")
+    locked = models.BooleanField(default=False, help_text="Edited here; re-imports leave its content alone.")
+    explanation = models.TextField(
+        blank=True, default="", help_text="Default explanation of how to solve it (Markdown + LaTeX), written by the "
+                                          "question's owner. Users may override it with their own (QuestionRecord).")
+    explanation_updated_at = models.DateTimeField(null=True, blank=True)
+    explanation_updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                               blank=True, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = QuestionQuerySet.as_manager()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["edition", "number"], name="unique_edition_number")]
+        ordering = ["edition", "number"]
+
+    def __str__(self) -> str:
+        return self.uid
+
+    @property
+    def is_flashcard(self) -> bool:
+        return self.edition.exam.item_type == ItemType.FLASHCARD
+
+    @property
+    def effective_license(self) -> str:
+        return self.license or self.edition.license
+
+    def can_edit_explanation(self, user) -> bool:
+        """Who may edit the default explanation: the deck's owner, or an admin."""
+        if not (user and user.is_authenticated and user.is_active):
+            return False
+        return user.is_superuser or (self.edition.owner_id is not None and self.edition.owner_id == user.pk)
+
+
+class AccessGrantQuerySet(models.QuerySet):
+    def active(self, now=None):
+        now = now or timezone.now()
+        return self.filter(revoked_at__isnull=True).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
+
+
+class AccessGrant(models.Model):
+    """A student's access to a deck. Given by an admin or by the deck's owner (owners can't revoke: only admins
+    can); later, by payments (subscriptions: `expires_at`). Never deleted, so the history stays."""
+
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Given by hand"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="access_grants")
+    edition = models.ForeignKey(ExamEdition, on_delete=models.PROTECT, related_name="grants",
+                                verbose_name="deck")
+    source = models.CharField(max_length=20, choices=Source.choices, default=Source.MANUAL)
+    granted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True, help_text="Empty: doesn't expire.")
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+
+    objects = AccessGrantQuerySet.as_manager()
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "edition"])]
+
+    def __str__(self) -> str:
+        return f"{self.user} → {self.edition}"
+
+    @property
+    def is_active(self) -> bool:
+        return self.revoked_at is None and (self.expires_at is None or self.expires_at > timezone.now())
+
+
+def figure_path(figure: "Figure", filename: str) -> str:
+    edition = figure.question.edition
+    return f"questions/{edition.exam_id}/{edition.edition}/{filename}"
+
+
+class Figure(models.Model):
+    question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="figures")
+    ref = models.CharField(max_length=300, help_text="Path as written in the markdown, e.g. media/2026/x.png.")
+    file = models.FileField(upload_to=figure_path)
+    caption = models.CharField(max_length=300, blank=True)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["question", "ref"], name="unique_question_figure")]
+        ordering = ["question", "position"]
+
+
+class Label(models.Model):
+    """The subject a question tests. Field and course derive from the subject."""
+
+    class Confidence(models.TextChoices):
+        HIGH = "high"
+        MEDIUM = "medium"
+        LOW = "low"
+
+    class Source(models.TextChoices):
+        INGEST = "ingest", "Imported from the ingest pipeline"
+        APP = "app", "Edited in the app (never overwritten by imports)"
+
+    question = models.OneToOneField(Question, on_delete=models.CASCADE, related_name="label")
+    subject = models.ForeignKey(Subject, on_delete=models.PROTECT, null=True, blank=True, related_name="labels")
+    secondary_subjects = models.ManyToManyField(Subject, blank=True, related_name="secondary_labels")
+    confidence = models.CharField(max_length=10, choices=Confidence.choices, default=Confidence.LOW)
+    labeled_by = models.CharField(max_length=100, help_text='"model:<id>", "human", "claude-code"')
+    source = models.CharField(max_length=10, choices=Source.choices, default=Source.INGEST)
+    prompt_version = models.PositiveSmallIntegerField(null=True, blank=True)
+    taxonomy_version = models.PositiveSmallIntegerField(null=True, blank=True)
+    note = models.TextField(blank=True, default="")
+    rationale = models.TextField(blank=True, default="")
+    gap = models.TextField(blank=True, default="")
+    content_hash = models.CharField(max_length=64, blank=True, help_text="Question content when labeled.")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"{self.question_id}: {self.subject_id}"
+
+    @property
+    def is_stale(self) -> bool:
+        """The question changed after it was labeled."""
+        return bool(self.content_hash) and self.content_hash != self.question.content_hash

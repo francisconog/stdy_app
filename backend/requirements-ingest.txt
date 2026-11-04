@@ -1,0 +1,6 @@
+# python -m ingest (and scripts/pdf_to_md.py)
+markitdown[pdf]
+pymupdf
+pillow
+pyyaml
+pytest

@@ -1,0 +1,9 @@
+# Django app (API, admin, importer). The ingest pipeline has its own list: requirements-ingest.txt
+Django>=6.1,<6.2
+django-ninja>=1.7
+django-environ>=0.14
+psycopg[binary]>=3.3
+pyyaml
+pytest
+pytest-django
+fsrs>=6.3,<7

@@ -1,0 +1,430 @@
+# Data layer
+
+Postgres 17 (Docker, `docker-compose.yml`); SQLite works too when `DATABASE_URL` is unset. The schema is
+defined by Django models in three apps, `accounts` (users), `content` (shared content) and `study`
+(per-user study data), plus Django's built-in apps. Content tables are filled by
+`python manage.py import_ingest` from the ingest pipeline's files (`backend/data/`); study tables are written
+only through `study/services.py`.
+
+Row counts below are from the current import (POSCOMP 2002–2026 and five GRE Mathematics forms).
+
+## Overview
+
+```mermaid
+erDiagram
+    content_field ||--o{ content_course : "has"
+    content_course ||--o{ content_subject : "has"
+    content_subject }o--o{ content_subject : "requires (content_subject_requires)"
+    content_exam ||--o{ content_examedition : "has"
+    content_examedition ||--o{ content_question : "has"
+    content_question ||--o{ content_figure : "has"
+    content_question ||--o| content_label : "labeled by"
+    content_label }o--o| content_subject : "subject"
+    content_label }o--o{ content_subject : "secondary (content_label_secondary_subjects)"
+    accounts_user }o--o{ auth_group : "member of"
+    accounts_user ||--o| study_fsrsprofile : "FSRS settings"
+    accounts_user ||--o{ study_attempt : "answers"
+    content_question ||--o{ study_attempt : "answered in"
+    study_studysession ||--o{ study_attempt : "groups"
+    accounts_user ||--o{ study_questionrecord : "per question"
+    content_question ||--o{ study_questionrecord : ""
+    accounts_user ||--o{ study_card : "per subject or flashcard"
+    content_subject ||--o{ study_card : "questions"
+    content_question ||--o{ study_card : "flashcards"
+    study_card ||--o{ study_reviewlog : "reviews"
+    study_attempt ||--o| study_reviewlog : "triggered"
+```
+
+| table | rows | stores |
+|---|---|---|
+| **Taxonomy** | | |
+| `content_field` | 3 | Top level of the taxonomy: mat, fund, tec |
+| `content_course` | 34 | Courses inside a field (Linear Algebra, Real Analysis, ...) |
+| `content_subject` | 213 | Subjects: the unit questions are labeled with and users study |
+| `content_subject_requires` | 263 | Prerequisite edges between subjects (a DAG) |
+| **Exams** | | |
+| `content_exam` | 3 | Exam families (POSCOMP, GRE Mathematics) and flashcard decks (Anki), with their item type |
+| `content_examedition` | 28 | One sitting of an exam (a POSCOMP year, a GRE form) or one flashcard deck: license, owner, status |
+| `content_accessgrant` | per user | A student's access to a deck (given by an admin or the deck's owner) |
+| `content_question` | 1870 | Questions: statement, alternatives, answer, license override |
+| `content_figure` | 247 | Figure image files used by questions |
+| `content_label` | 1860 | The subject each question tests (one label per question) |
+| `content_label_secondary_subjects` | 750 | Extra subjects a question also needs |
+| **Study (per user)** | | |
+| `study_fsrsprofile` | per user | FSRS settings: parameters, desired retention, maximum interval |
+| `study_studysession` | per user | A sitting (review session, mock exam, practice run) grouping attempts |
+| `study_attempt` | per user | Every answer to every question (append-only history) |
+| `study_questionrecord` | per user | Summary per user × question: times seen/correct, last seen, flag, repeat queue, own explanation |
+| `study_card` | per user | FSRS memory state per user × subject (exam questions) or × flashcard (what is scheduled) |
+| `study_reviewlog` | per user | Every FSRS review of a subject card (append-only) |
+| **Users** | | |
+| `accounts_user` | – | Users (custom model; all per-user data points here) |
+| `accounts_user_groups`, `accounts_user_user_permissions` | – | Django auth links (unused for now) |
+| **Django internals** | | |
+| `auth_group`, `auth_group_permissions`, `auth_permission` | 56 perms | Django permission system |
+| `django_session` | – | Login sessions (session-cookie auth) |
+| `django_admin_log` | – | History of changes made in the admin |
+| `django_content_type`, `django_migrations` | – | Model registry, applied migrations |
+
+Mastery has no table: it is computed from `study_attempt` and `study_card`
+(`study.services.mastery`); a cached table can be added if that gets slow.
+
+## Taxonomy
+
+The shared taxonomy from `backend/data/taxonomy.yaml`: field > course > subject. Ids are stable strings
+(`mat.al.autovalores`) that labels and future user data reference, so they are primary keys.
+
+### `content_field`
+
+| column | type | notes |
+|---|---|---|
+| `id` | varchar PK | `mat`, `fund`, `tec` |
+| `names` | json | `{"en": "Mathematics", "pt": "Matemática"}` |
+| `position` | int | Order in the taxonomy file |
+| `exam_section` | smallint, null | POSCOMP block where the field usually appears (1–3) |
+
+### `content_course`
+
+| column | type | notes |
+|---|---|---|
+| `id` | varchar PK | `mat.al` |
+| `field_id` | FK → `content_field` | PROTECT: a field with courses can't be deleted |
+| `names` | json | per language |
+| `position` | int | Order in the taxonomy file |
+| `note` | text | Editorial note (e.g. how it overlaps another course) |
+
+### `content_subject`
+
+| column | type | notes |
+|---|---|---|
+| `id` | varchar PK | `mat.al.autovalores` |
+| `course_id` | FK → `content_course` | PROTECT |
+| `names` | json | per language |
+| `position` | int | Order in the file = suggested study order inside its course |
+| `syllabus` | json | Official syllabus phrases per exam, in that exam's language: `{"poscomp": [...], "gre_math": [...]}`. A key means the exam covers the subject |
+| `also_in` | json | Course ids where the same syllabus item also appears |
+
+### `content_subject_requires`
+
+Many-to-many `Subject.requires`: row (`from_subject_id`, `to_subject_id`) means *from* requires *to*.
+The graph is acyclic (checked when the taxonomy is loaded). Reverse access: `subject.required_by`.
+
+## Exams and questions
+
+### `content_exam`
+
+| column | type | notes |
+|---|---|---|
+| `slug` | varchar PK | `poscomp`, `gre_math` (same as the ingest source name and `data/<exam>/`) |
+| `title` | varchar | `POSCOMP`, `GRE Mathematics` |
+| `language` | varchar | Language of the questions (`pt`, `en`); taxonomy names are shown in it |
+| `item_type` | varchar | `question` or `flashcard`: decides how its items are scheduled (below). Declared by the ingest source (`ExamSource.item_type`; Anki decks are flashcards), set by the importer, never a user setting |
+
+### `content_examedition`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `exam_id` | FK → `content_exam` | PROTECT |
+| `edition` | varchar | `2026`, `GR0568`, `criminologia`; unique together with `exam_id` |
+| `title` | varchar | Display name of a deck ("Criminologia"): the Anki deck's name on import (`edition_title`, without the author's handle, title-cased if all capitals) unless one was set in the admin or at upload; empty for exam editions |
+| `owner_id` | FK → `accounts_user`, null | The content owner (PROTECT); empty = the platform (admins) |
+| `status` | varchar | `draft` (owner only), `published`, `archived` (students with access keep it; no new access) |
+| `year` | smallint, null | Null for editions without a year (GRE forms) |
+| `license` | varchar | Default license of its questions (see [Licensing](#licensing-and-visibility)) |
+| `rights` | json | Copyright metadata from ingest: `{"status", "holder", "basis", "notice", "url"}` |
+| `source` | varchar | Ingest file the questions came from (`raw/2026/caderno_2026.md`) |
+| `n_questions`, `n_alternatives` | smallint | As parsed |
+| `sections` | json | Exam section → question range: `{"1": [1, 20], ...}` |
+| `parser_version` | smallint, null | Ingest parser version |
+| `warnings` | json | Parse warnings for the whole edition |
+| `imported_at` | timestamp | Last import |
+
+### `content_question`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `uid` | varchar unique | `poscomp-2026-01`: stable id from ingest, used by the importer |
+| `edition_id` | FK → `content_examedition` | CASCADE; (`edition_id`, `number`) is unique |
+| `number` | smallint | Number in the exam |
+| `kind` | varchar | `single_choice` (all current questions), `multiple_select`, `true_false_items`, `numeric`, `open` |
+| `group` | varchar | Shared-passage id: questions with the same value share a context (e.g. `GR8767-q28-30`); empty otherwise |
+| `exam_section` | smallint, null | Section of the exam it appears in |
+| `stem` | text | Markdown with LaTeX (`$...$`, `$$...$$`); figures as `![caption](media/<edition>/x.png)` |
+| `alternatives` | json | `[{"letter": "A", "text": "markdown"}, ...]` |
+| `items` | json | For `true_false_items`: `[{"label": "0", "text": "..."}]`; `[]` otherwise |
+| `answer` | json, null | Shape by kind: `"D"`, `["A", "C"]`, `[true, false]`, `42`; null when annulled |
+| `annulled` | bool | Annulled by the exam board: keep for study, exclude from scoring |
+| `source_field` | varchar | Area as printed in the answer key (old POSCOMP keys), if any |
+| `stats` | json, null | From the answer key, e.g. GRE `{"p_correct": 84}` (% of examinees right) |
+| `explanation` | text | Default explanation (Markdown + LaTeX) by the deck's owner or an admin (`can_edit_explanation`). Written in the app, or imported when the source has one (Anki: the card's justification); the importer never replaces one saved in the app (`explanation_updated_by_id` set) |
+| `explanation_updated_at`, `explanation_updated_by_id` | timestamp / FK → user, null | Last edit of the default explanation |
+| `answers_by_key` | json, null | When an edition has several different answer keys: `{"TIPO 1": "B", ...}` |
+| `content_hash` | varchar | sha256 of stem + alternatives; tells when a label is stale |
+| `warnings` | json | Parse warnings for this question |
+| `license` | varchar, null | Overrides the edition's license for this question |
+| `locked` | bool | Edited in the admin: re-imports leave its content alone |
+| `updated_at` | timestamp | |
+
+### `content_figure`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `question_id` | FK → `content_question` | CASCADE |
+| `ref` | varchar | Path as written in the question markdown (`media/2026/page_08_fig_001.png`); unique per question |
+| `file` | varchar (file path) | Stored file, under `MEDIA_ROOT/questions/<exam>/<edition>/` |
+| `caption` | varchar | |
+| `position` | smallint | Order in the question |
+
+The question markdown keeps `ref`; the API maps it to `file.url` when serving a question.
+
+### `content_label`
+
+One per question: the subject it tests. Field and course come from the subject; they are not stored.
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `question_id` | FK unique → `content_question` | CASCADE |
+| `subject_id` | FK → `content_subject`, null | PROTECT; null when labeling failed |
+| `confidence` | varchar | `high`, `medium`, `low` |
+| `labeled_by` | varchar | `model:<openrouter id>`, `human`, `claude-code` |
+| `source` | varchar | `ingest` (from files) or `app` (edited in the admin; never overwritten) |
+| `prompt_version`, `taxonomy_version` | smallint, null | What the label was produced with |
+| `note`, `rationale`, `gap` | text | Labeler output: notes, one-sentence reason, missing taxonomy topic |
+| `content_hash` | varchar | Question hash when labeled (`label.is_stale` if it differs now) |
+| `updated_at` | timestamp | |
+
+### `content_label_secondary_subjects`
+
+Many-to-many `Label.secondary_subjects`: up to two extra subjects the question also needs.
+
+## Study (per user)
+
+Every study table has a `user_id` foreign key to `accounts_user` (CASCADE: deleting a user deletes their
+study data). They are written only by `study/services.py`, which keeps them consistent with each other.
+
+**Scheduling model: FSRS per subject or per flashcard**, decided by the exam's `item_type`, never by the user.
+FSRS (Free Spaced Repetition Scheduler, library `fsrs`) works on `study_card` rows:
+
+| | exam questions (`question`) | flashcards (`flashcard`) |
+|---|---|---|
+| a card schedules | the *subject*: answering any question of e.g. `mat.al.autovalores` reviews it | the flashcard itself |
+| same item within 24 h | doesn't count, unless it's in the repeat queue | counts (FSRS handles same-day reviews) |
+| when it comes back | a *different* question is preferred (never-seen, then the least recently seen outside a 2-day hold-back) | the same card, when due |
+| learning steps | none | 1 min, 10 min; 10 min after a lapse (Anki's defaults) |
+| Repeat soon (Again) | lapses the subject and queues the question | the card's own 10-minute step brings it back |
+
+So for questions what's learned is the skill, not "question X is (a)"; for flashcards recall is the point. A
+subject with both keeps them apart: its subject card moves only with question answers. FSRS runs without
+fuzzing; review intervals follow the card's stability rounded to the minute (at least 10 minutes:
+`study.models.Scheduler` lifts py-fsrs's whole-day minimum, which made every option read "1 day" after several
+same-day reviews), and the intervals previewed on the rating buttons are the ones applied.
+
+How one answer flows (`study.services`), the same whether browsing or in a study session:
+
+1. `record_attempt` writes a `study_attempt` row, graded against `content_question.answer`, and updates the
+   user's `study_questionrecord` for that question;
+2. the attempt **counts for the schedule** (`counts_for_schedule`) when it's gradable and either it's a
+   flashcard, or the question has a subject and the user didn't answer that same question in the previous
+   24 h (re-answering a question whose answer you just saw isn't learning) unless it was in the user's repeat
+   queue. Attempts that don't count are still stored and appear in statistics;
+3. an answer that counts, right or wrong, waits for the user's rating (`rate_attempt`): **Repeat soon**
+   (FSRS Again) / **Hard / Good / Easy**, offered with the next review each would give (`rating_options`).
+   A wrong answer may be rated Good (misread, or easy once explained). Each review writes a
+   `study_reviewlog` row. An answer that is never rated leaves the schedule alone.
+
+**Repeat queue** (questions only). The user can ask to see a specific question again soon: rating it Repeat soon (Again) sets
+`study_questionrecord.repeat_requested_at`; Hard/Good/Easy clear it, and so does a right answer that doesn't
+count (`set_repeat` toggles it directly, for answers that can't be rated). It is never set automatically (that
+would train answer memorization).
+
+**Explanations.** Each question has a default explanation (`content_question.explanation`) written by its
+owner. A user may write their own (`study_questionrecord.explanation`), which only they see, in place of the
+default; empty means "use the default", so only users who override pay for a row. Neither is part of the
+question payload: the app loads them only when the user chooses to see them (`GET .../explanation`), before or
+after answering.
+
+A `study_questionrecord` row can exist for a question the user never answered (repeat queue, own
+explanation): "seen" always means `times_seen > 0`, never "has a record".
+
+**Study sessions** (`study_studysession`, mode `study`) serve items within the session's filters
+(`next_in_session`), in this order:
+
+1. flashcards in a learning step, once due (the steps are minutes apart);
+2. questions in the repeat queue (after at least 3 other items);
+3. due reviews, most overdue first: flashcards and questions of due subjects. While reviews remain, every 4th
+   item is a new one (an item is new when it's the user's first answer to it), so new items don't starve;
+4. never-seen items: flashcards in deck order, questions at random;
+5. questions seen before, longest ago first (outside the 2-day hold-back when possible);
+6. with nothing else left, flashcards in a learning step up to 20 minutes early (Anki's "learn ahead").
+
+A question isn't served twice in a session (except from the repeat queue); a flashcard comes back whenever
+it's due. There's no daily limit on new items. Skipped items are kept in the session's `settings` and not
+served again in it.
+
+### `study_fsrsprofile`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `user_id` | FK unique → `accounts_user` | One per user, created on first use |
+| `parameters` | json, null | The 21 FSRS weights; null = library defaults. Can be fitted to the user's `study_reviewlog` later |
+| `desired_retention` | float | Target recall probability at review time (default 0.9) |
+| `maximum_interval_days` | int | Longest interval between reviews (default 365) |
+| `optimized_at` | timestamp, null | When `parameters` were last fitted |
+
+### `study_studysession`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `user_id` | FK → `accounts_user` | |
+| `mode` | varchar | `study` (served questions), `review`, `mock_exam`; browsing has no session |
+| `edition_id` | FK → `content_examedition`, null | The edition of a mock exam (SET NULL) |
+| `started_at`, `ended_at` | timestamp | `ended_at` null while open |
+| `settings` | json | `{"filters": {exam, edition, field, course, subject, status, q}, "skipped": [uid, ...]}` |
+
+### `study_attempt`
+
+Append-only: the source of truth for statistics and mastery.
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `user_id` | FK → `accounts_user` | |
+| `question_id` | FK → `content_question` | PROTECT: a question with attempts can't be deleted |
+| `session_id` | FK → `study_studysession`, null | SET NULL |
+| `mode` | varchar | `practice` (browsing), `study`, `review`, `mock_exam` |
+| `response` | json, null | The answer given; shape follows `question.kind` (`"B"`, `["A","C"]`, `42`) |
+| `is_correct` | bool, null | Null when it can't be graded (annulled or open questions) |
+| `time_spent_ms` | int, null | |
+| `subject_id` | FK → `content_subject`, null | The question's subject at the time (labels may change later) |
+| `counts_for_schedule` | bool | Gradable, has a subject, and the same question wasn't answered in the previous 24 h (or it was in the repeat queue) |
+| `created_at` | timestamp | |
+
+Indexes: (`user`, `question`), (`user`, `-created_at`), (`user`, `subject`).
+
+### `study_questionrecord`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `user_id`, `question_id` | FK | Unique together |
+| `times_seen`, `times_correct` | int | Counters kept in step with `study_attempt` |
+| `first_seen_at`, `last_seen_at` | timestamp, null | `last_seen_at` drives the 2-day hold-back |
+| `last_correct` | bool, null | |
+| `flagged` | bool | The user marked it (doubt, error, revisit) |
+| `explanation` | text | The user's own explanation, shown to them instead of the default; empty = none |
+| `explanation_updated_at` | timestamp, null | Set while there is one |
+| `repeat_requested_at` | timestamp, null | In the user's repeat queue since then; set by the user (rating Repeat soon, or the toggle), cleared by Hard/Good/Easy or a right answer |
+
+### `study_card`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `user_id` | FK | |
+| `subject_id` | FK, null | The subject (exam questions); PROTECT. Unique with `user` when set |
+| `question_id` | FK, null | The flashcard; PROTECT. Unique with `user` when set. Exactly one of `subject` / `question` is set |
+| `state` | smallint | FSRS state: 1 learning, 2 review, 3 relearning |
+| `step` | smallint, null | FSRS learning step (flashcards only: subjects have no steps) |
+| `stability` | float, null | Days until recall probability drops to 90% |
+| `difficulty` | float, null | 1 (easy) to 10 (hard) |
+| `due` | timestamp | Next review; index (`user`, `due`) serves "what's due" |
+| `last_review` | timestamp, null | |
+| `reps`, `lapses` | int | Reviews, and times forgotten after being learned |
+| `suspended` | bool | Excluded from review sessions |
+| `created_at` | timestamp | |
+
+### `study_reviewlog`
+
+Append-only: the history FSRS needs to fit a user's parameters.
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `user_id` | FK → `accounts_user` | |
+| `card_id` | FK → `study_card` | CASCADE |
+| `attempt_id` | FK unique → `study_attempt`, null | The answer that caused the review (one review per answer) |
+| `rating` | smallint | 1 Again ("Repeat soon"), 2 Hard, 3 Good, 4 Easy: chosen by the user, for right or wrong answers |
+| `reviewed_at` | timestamp | |
+| `review_duration_ms` | int, null | |
+| `state_before` | smallint | Card state before the review |
+| `stability_after`, `difficulty_after`, `due_after` | | Card state after the review |
+
+## Licensing and visibility
+
+Every edition has a `license`; a question can override it (`question.license`). The effective license is
+`question.license` if set, else `edition.license`.
+
+| license | meaning | other users see it | allowed in paid decks |
+|---|---|---|---|
+| `private` | copyrighted or rights unknown; owner only | no | no |
+| `public_domain` | public domain or openly licensed | yes | yes |
+| `owned` | written by us | yes | no |
+| `sellable` | written by us and cleared for sale | yes | yes |
+
+- On first import, `rights.status` sets the edition license: `redistributable` → `public_domain`, anything
+  else (`restricted`, `unknown`, missing) → `private`. Later imports keep whatever license the edition has.
+- Today every edition is `private` (POSCOMP: rights `unknown`; GRE: `restricted`).
+- Code must go through the queryset methods, never filter on `license` by hand (they annotate the
+  effective license as `resolved_license`):
+  - `Question.objects.shareable()`: what users other than the owner may see;
+  - `Question.objects.for_paid_decks()`: the only source for anything sold;
+  - `Question.objects.visible_to(user)`: who sees what (below and in [security.md](security.md)).
+
+## Roles and access
+
+The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` / `is_superuser` follow from it.
+
+| role | can do |
+|---|---|
+| anonymous | `GET /api/health`, `GET /api/auth/csrf`, `POST /api/auth/login`; nothing else |
+| `student` (default) | Studies decks with an active access grant; owns their study data |
+| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view cards, edit default explanations, give students access (not revoke it), in the admin limited to their rows |
+| `admin` | Everything (superuser), including users, revoking access, and all content |
+
+Who sees which question (`Question.objects.visible_to`, the single gate for the API, media files and study
+sessions; fails closed):
+
+- admins: everything;
+- a deck's owner: their whole deck, whatever its license or status;
+- anyone else: decks they have an active `content_accessgrant` for (not revoked, not expired) unless the deck
+  is a draft, and only questions whose license is shareable: a grant never unlocks `private` content.
+
+Students no longer see shareable content by default (e.g. POSCOMP): only what they've been given access to.
+
+### `content_accessgrant`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `user_id` | FK → `accounts_user` | CASCADE; the student |
+| `edition_id` | FK → `content_examedition` | PROTECT; the deck |
+| `source` | varchar | `manual` (given by hand); payments will add theirs |
+| `granted_by_id` | FK → `accounts_user`, null | Who gave it |
+| `created_at` | timestamp | |
+| `expires_at` | timestamp, null | Null = doesn't expire (subscriptions will set it) |
+| `revoked_at`, `revoked_by_id` | timestamp / FK, null | Set by an admin; never deleted, so the history stays |
+
+Index (`user`, `edition`). Several grants may exist for one pair (history); one active grant is enough.
+
+## How the data gets there
+
+`python manage.py import_ingest` (see [code-map.md](code-map.md)) reads:
+
+| file | becomes |
+|---|---|
+| `data/taxonomy.yaml` | `content_field`, `content_course`, `content_subject`, `content_subject_requires` |
+| `data/<exam>/exams/<edition>.json` | `content_exam`, `content_examedition`, `content_question` |
+| `data/<exam>/media/<edition>/*.png` | `content_figure` + files in `MEDIA_ROOT` |
+| `data/<exam>/labels/<edition>.json` | `content_label`, `content_label_secondary_subjects` |
+
+Re-running it is safe: rows are upserted by their stable ids (subject id, exam slug, edition, question
+`uid`) and nothing is deleted. Edits made in the app win: a `locked` question keeps its content, a label
+with `source = app` is kept, an explanation saved in the app is kept (the importer fills `explanation` only
+from a question's optional `explanation` key, Anki decks so far), and an edition's license is only set when
+the edition is created.

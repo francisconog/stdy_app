@@ -1,0 +1,151 @@
+# ingest — exam extraction and labeling pipeline
+
+Turns past exams (PDFs) into structured, labeled questions. Independent of Django: a later management
+command imports `data/<exam>/exams/*.json` and `data/<exam>/labels/*.json`.
+
+```
+python -m ingest exams                                   # registered exam families
+python -m ingest extract  --exam poscomp --edition 2002-2015 [--llm] [--fix-equations] [--force]
+python -m ingest parse    --exam poscomp --all
+python -m ingest label    --exam poscomp --edition 2026 --model <openrouter-id> [--vision] [--force]
+python -m ingest evaluate --exam poscomp --edition 2026
+python -m ingest review   --exam poscomp --edition 2026
+python -m ingest set-label --exam poscomp --edition 2026 --question 12 --subject mat.ga.vetores
+```
+
+`--exam` is required (`exams` lists them); set `INGEST_EXAM=poscomp` to preset it. `--edition` (alias `--year`) takes `2026`,
+`2002-2015`, `2004,2010-2012` or literal ids like `2017-tipo1`; editions without the needed input are skipped.
+
+## Pipeline
+
+| step | command | input -> output | LLM? |
+|---|---|---|---|
+| 1 | `extract` | `raw/<edition>/*.pdf` -> markdown, figures, answer key JSON (same folder) | only with `--llm` / `--fix-equations` |
+| 2 | `parse` | extracted files -> `exams/<edition>.json` (format: `model.py`) | no |
+| 3 | `label` | exams -> `labels/<edition>.json`, raw replies cached in `cache/labels/` | yes |
+| 4 | `evaluate` | labels vs `gold/labels_<edition>.json` | no |
+| 5 | `review` | -> `review/<edition>.md`; corrections via `set-label` (`labeled_by: human`) | no |
+
+`extract` is slow and may cost money, so it never overwrites existing outputs without `--force`.
+`parse` is cheap and deterministic: re-run it freely. Labels are joined back to questions by number and
+`content_hash`, and human labels are never overwritten.
+
+## Processing an exam
+
+The same sequence works for a new edition of a known exam and for a whole new exam family (once its source
+exists, see [Adding an exam family](#adding-an-exam-family)). Every step is incremental: re-running it only
+does what is missing, so `--all` is safe and nothing already paid for is redone unless you pass `--force`.
+
+```bash
+cd backend
+export OPENROUTER_API_KEY=sk-or-...            # extract --llm/--fix-equations and label call OpenRouter
+
+# 0. New exam family only: the shared taxonomy covers it (syllabus phrases / new subjects added)
+python -m ingest validate-taxonomy --exam <exam>
+
+# 1. PDFs -> markdown, figures and answer key JSON in raw/<edition>/
+python -m ingest extract --exam <exam> --all                     # free dry run: says which pages/files need --llm
+python -m ingest extract --exam <exam> --all --llm [--fix-equations]
+
+# 2. -> exams/<edition>.json. Read the warnings it prints before labeling
+python -m ingest parse --exam <exam> --all
+
+# 3. Label (cached per question; prints tokens and cost at the end)
+python -m ingest label --exam <exam> --all --model z-ai/glm-5.3-flash [--vision]
+
+# 4. Optional, if data/<exam>/gold/labels_<edition>.json exists: measure label quality
+python -m ingest evaluate --exam <exam> --edition <edition>
+
+# 5. Review doubtful labels and correct them (a corrected label becomes labeled_by: human)
+python -m ingest review --exam <exam> --all
+python -m ingest set-label --exam <exam> --edition <edition> --question <n> --subject <subject-id>
+```
+
+Which LLM options step 1 needs depends on the exam:
+
+| option | what it does | POSCOMP | GRE Mathematics | Anki decks |
+|---|---|---|---|---|
+| `--llm` | vision transcription of pages with no usable text (scans, garbled fonts) | only scanned booklets/answer keys (2002/2003 fundamentos, 2025 key) | required: every question page is transcribed | ignored (cards are text) |
+| `--fix-equations` | vision rewrite of math in questions flagged as broken, text otherwise kept | recommended (text comes from the PDF) | ignored (transcriptions already have LaTeX) | ignored |
+| `--vision` (label) | also sends figures to the labeling model; otherwise their confidence is capped at medium | optional | optional | not needed: no `label` run, subjects come from the sub-decks |
+
+Things to check between steps:
+
+- **After `extract`**: for GRE, the page transcriptions are kept in `raw/<form>/transcripts/page_NN.md`;
+  fix a page by hand (or add a missing `[FIGURE: x0, y0, x1, y1]` box) and run `extract` again without
+  `--llm` to rebuild for free.
+- **After `parse`**: warnings like `3 alternatives; most questions have 5` or `no alternatives found` usually
+  mean an extraction problem; fix it before labeling, since a label built on a broken question is wasted.
+- **Before a big `label` run** with a new model or prompt: label one edition, `evaluate` it against the gold
+  set, then the rest. The cache is keyed by model, prompt and taxonomy version, so changing any of them
+  makes earlier replies useless.
+
+## Layout
+
+```
+data/taxonomy.yaml               ONE taxonomy for all exams: field > course > subject, `requires` DAG,
+                                 names in en/pt, official syllabus phrases per exam (see its header)
+data/<exam>/                     one folder per exam family
+  raw/<edition>/                 source PDFs + extracted artifacts + optional exam.yaml overrides
+  exams/  labels/  gold/  media/  review/  batches/  cache/
+
+ingest/
+  cli.py  paths.py  model.py     commands, data layout, the exam JSON contract (question kinds)
+  core/                          exam-agnostic building blocks
+    text.py        LaTeX accents, ligatures, bullets, super/subscripts, unreadable-text detection
+    layout.py      row-based PDF reading, header-style detection, rendering (older/odd PDFs)
+    markitdown.py  MarkItDown backend + super/subscript repair (PDFs it reads well)
+    figures.py     embedded images -> PNG, anchored in the text
+    equations.py   vision pass rewriting flagged math as LaTeX, with safety checks
+    answer_keys.py answer key PDFs -> JSON (row-based pair parsing)
+    llm.py         the one OpenRouter client
+    clean.py  split.py  assemble.py   markdown with question headers -> exam JSON
+    taxonomy.py  label.py  evaluate.py  review.py
+  sources/                       one package per exam family
+    base.py        the ExamSource interface
+    poscomp/       config.py (everything POSCOMP-specific), modern.py (2016+), legacy.py (2002-2015)
+    gre_math/      config.py, __init__.py (vision transcription per page, figure boxes, shared passages)
+    anki_cards/    config.py, apkg.py (.apkg reading, HTML -> Markdown incl. tables), __init__.py (CERTO/ERRADO cards,
+                   justification as explanation, subjects from sub-decks via import-labels --as-human)
+```
+
+Exam metadata carries `rights` (`redistributable` / `restricted` / `unknown`, with holder and basis; set per
+source in its config, overridable per edition in `exam.yaml`). The app must not share anything that isn't
+`redistributable`. Questions may carry `stats` from the answer key (GRE: `p_correct`, % of examinees right)
+and an `explanation` (Anki: the card's justification), which `import_ingest` uses as the default explanation.
+
+Anki decks need no LLM at all: `extract` reads the `.apkg`, `parse` builds the questions, and the subjects come
+from the sub-decks: `python -m ingest import-labels --exam anki_cards --edition 1 --file
+data/anki_cards/raw/1/deck_labels.json --as-human` instead of `label`.
+
+## Adding an exam family
+
+The full runbook (diagnosis, strategy choice, rights, taxonomy, tests, hand-off of the commands to run) is
+[backend/docs/adding-an-exam.md](../docs/adding-an-exam.md); in Claude Code, `/add-exam <exam>` loads it.
+Summary:
+
+1. **Data.** Create `data/<name>/raw/<edition>/` with the PDFs. Extend the shared `data/taxonomy.yaml`:
+   add the exam's official phrases under `syllabus: {<name>: [...]}` of the subjects it covers, and new
+   courses/subjects (names in every language) for what is missing. Never rename or remove an existing id;
+   `validate-taxonomy` and `tests/test_taxonomy.py` check structure and POSCOMP compatibility.
+2. **Source.** Create `ingest/sources/<name>/` with a class implementing `ExamSource` (`sources/base.py`):
+   - `name`, `title`, `rights` (copyright status), `item_type` (`"question"`, the default, or `"flashcard"`
+     for decks to recall: it decides how the app schedules them), and a `LabelingContext` (exam description, question
+     language, section names, prompt examples, answer-key area aliases);
+   - `extract(edition, paths, opts)`: PDFs -> artifacts in `raw/<edition>/`. Reuse the core:
+     `markitdown.convert` for clean PDFs, `layout.document_rows` / `find_headers` / `render` for messy ones
+     (pass your own header styles and header format), `layout.transcribe_pages` for unreadable pages,
+     `equations.fix_equations` with your question-header regex and crop regions,
+     `answer_keys.extract` for answer keys;
+   - `parse(edition, paths, media_dir)`: artifacts -> exam dict. If your extraction writes markdown with
+     one header line per question and lettered alternatives, `assemble.build_exam` does it all
+     (give it a `MarkdownExamConfig`); otherwise build the questions yourself with `model.question(...)`.
+3. **Register** it in `sources/__init__.py`.
+4. **Tests.** Add a fixture edition to `tests/` (question count, alternatives, answers, figures).
+5. **Run** the sequence in [Processing an exam](#processing-an-exam).
+
+Question formats other than single choice (`model.KINDS`): `multiple_select` (GRE), `true_false_items`
+with `items` (ANPEC), `numeric` (ANPEC 0-99, GRE numeric entry), `open` (ENADE discursive). Questions that
+share a passage get the same `group`. The labeler already handles items and non-letter answers; the
+markdown splitter (`split.py`) only knows lettered alternatives, so a source with other formats builds
+those questions itself.

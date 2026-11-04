@@ -1,0 +1,4 @@
+# Only the requirements files are needed to build the image; the source is mounted at runtime.
+*
+!requirements.txt
+!requirements-ingest.txt

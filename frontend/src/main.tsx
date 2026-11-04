@@ -1,0 +1,77 @@
+import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { createBrowserRouter, Link, Navigate, useLocation } from "react-router";
+import { RouterProvider } from "react-router/dom";
+import { ApiError } from "./api/client";
+import { keys } from "./api/hooks";
+import { Home, Layout, RequireAuth } from "./components/Layout";
+import { LangProvider } from "./lib/lang";
+import { ThemeProvider } from "./lib/theme";
+import { LoginPage } from "./pages/LoginPage";
+import { ExamsPage } from "./pages/ExamsPage";
+import { FlashcardsPage } from "./pages/FlashcardsPage";
+import { QuestionPage } from "./pages/QuestionPage";
+import { StudyPage } from "./pages/StudyPage";
+import "./styles.css";
+
+const queryClient = new QueryClient({
+  // a 401 anywhere means the session ended: forget the user, RequireAuth sends them to /login
+  queryCache: new QueryCache({
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 401) queryClient.setQueryData(keys.me, null);
+    },
+  }),
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+    },
+  },
+});
+
+const router = createBrowserRouter([
+  { path: "/login", element: <LoginPage /> },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <Layout />,
+        children: [
+          { index: true, element: <Home /> },
+          { path: "exams", element: <ExamsPage /> },
+          { path: "flashcards", element: <FlashcardsPage /> },
+          { path: "questions", element: <OldQuestionsLink /> },
+          { path: "questions/:uid", element: <QuestionPage /> },
+          { path: "study/:sessionId", element: <StudyPage /> },
+        ],
+      },
+    ],
+  },
+  {
+    path: "*",
+    element: (
+      <p className="center">
+        Page not found. <Link to="/">Go to the start page</Link>
+      </p>
+    ),
+  },
+]);
+
+/** /questions was the only list before the Exams and Flashcards sections: keep old links (and their filters). */
+function OldQuestionsLink() {
+  const { search } = useLocation();
+  return <Navigate to={`/exams${search}`} replace />;
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <LangProvider>
+          <RouterProvider router={router} />
+        </LangProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
+  </StrictMode>,
+);

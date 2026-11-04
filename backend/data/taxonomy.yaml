@@ -1,0 +1,1484 @@
+# Shared taxonomy for all exams (POSCOMP, GRE Mathematics, ...) — field > course > subject
+#
+# Semantics
+# - IDs are language-neutral and stable: labels store only IDs. POSCOMP v1 IDs are all kept
+#   (tests/fixtures/taxonomy_v1_subject_ids.txt); new subjects only add.
+# - `name` has one entry per language in `languages`, for display and selection in the app.
+# - `syllabus` keeps the official phrases each subject covers, per exam and in the exam's own
+#   language (poscomp: POSCOMP syllabus, Portuguese; gre_math: ETS content outline, English).
+#   An exam key also tells which exams cover the subject.
+# - List order of subjects inside a course is the suggested study order
+#   (used by the Sequential mode). It is consistent with `requires` inside the course.
+# - `requires` lists the subjects that should be mastered before this one.
+#   Edges may cross courses and fields. Together they form a DAG; the app
+#   should validate acyclicity and compute a global topological order.
+# - `also_in` marks syllabus items duplicated in another course; they are
+#   mapped to one canonical subject instead of creating two.
+# - `exam_section` is the POSCOMP block where the field's courses usually appear
+#   (1 = Matemática, 2 = Fundamentos, 3 = Tecnologia). Questions keep their own
+#   section from the exam, because the two do not always match (POSCOMP 2026 Q17).
+# - GRE outline: https://www.ets.org/gre/test-takers/subject-tests/about/content-structure.html
+
+version: 2
+languages: [en, pt]
+fields:
+
+  # ======================================================================
+  - id: mat
+    name: {en: Mathematics, pt: Matemática}
+    exam_section: 1
+    courses:
+
+      - id: mat.pre
+        name: {en: Precalculus and Elementary Algebra, pt: Pré-cálculo e Álgebra Elementar}
+        note: Basic techniques used throughout the GRE (and implicitly by POSCOMP).
+        subjects:
+          - id: mat.pre.algebra
+            name: {en: "Elementary algebra (polynomials, equations, inequalities, absolute value)", pt: "Álgebra elementar (polinômios, equações, inequações, módulo)"}
+            syllabus:
+              gre_math: [elementary algebra]
+            requires: []
+          - id: mat.pre.funcoes_elementares
+            name: {en: "Elementary functions (polynomial, rational, exponential, logarithmic) and their graphs", pt: "Funções elementares (polinomiais, racionais, exponenciais, logarítmicas) e seus gráficos"}
+            syllabus:
+              gre_math: [elementary algebra]
+            requires: [mat.pre.algebra, mat.md.funcoes]
+          - id: mat.pre.trigonometria
+            name: {en: "Trigonometry (trigonometric functions, identities and equations)", pt: "Trigonometria (funções trigonométricas, identidades e equações)"}
+            syllabus:
+              gre_math: [trigonometry]
+            requires: [mat.pre.funcoes_elementares]
+
+      - id: mat.log
+        name: {en: Mathematical Logic, pt: Lógica Matemática}
+        subjects:
+          - id: mat.log.proposicional
+            name: {en: Propositional logic and truth tables, pt: Lógica proposicional e tabelas-verdade}
+            syllabus:
+              poscomp: [Lógica Proposicional, Linguagem Proposicional, Tabelas Verdade]
+              gre_math: [logic]
+            requires: []
+          - id: mat.log.predicados
+            name: {en: Predicate logic and first-order structures, pt: Lógica de predicados e estruturas de primeira ordem}
+            syllabus:
+              poscomp: [Lógica de Predicados, Linguagem de Primeira Ordem, Estruturas de Primeira Ordem]
+            requires: [mat.log.proposicional]
+          - id: mat.log.deducao
+            name: {en: Deductive systems and consequence relations, pt: Sistemas dedutivos e relação de consequência}
+            syllabus:
+              poscomp: [Sistemas Dedutivos, Relações de Consequência]
+            requires: [mat.log.predicados]
+          - id: mat.log.metateoremas
+            name: {en: "Soundness, completeness, compactness, Löwenheim-Skolem and decidability", pt: "Corretude, completude, compacidade, Löwenheim-Skolem e decidibilidade"}
+            syllabus:
+              poscomp: [Corretude, Completude, Compacidade, Lowemhein-Skolem, Decidibilidade]
+            requires: [mat.log.deducao]
+          - id: mat.log.prova_automatica
+            name: {en: Automated theorem proving (resolution), pt: Prova automática de teoremas (resolução)}
+            syllabus:
+              poscomp: [Prova Automática de Teoremas]
+            requires: [mat.log.predicados]
+          - id: mat.log.nao_classicas
+            name: {en: Non-classical logics, pt: Lógicas não clássicas}
+            syllabus:
+              poscomp: [Lógicas não clássicas]
+            requires: [mat.log.proposicional]
+
+      - id: mat.md
+        name: {en: Discrete Mathematics, pt: Matemática Discreta}
+        subjects:
+          - id: mat.md.conjuntos
+            name: {en: "Sets, set algebra and ordered pairs", pt: "Conjuntos, álgebra de conjuntos e par ordenado"}
+            syllabus:
+              poscomp: [Conjuntos e Álgebra de Conjuntos como uma Teoria Axiomática, Par Ordenado]
+              gre_math: [set theory]
+            requires: []
+          - id: mat.md.funcoes
+            name: {en: Functions, pt: Funções}
+            syllabus:
+              poscomp: [Funções]
+              gre_math: [elementary algebra]
+            requires: [mat.md.conjuntos]
+          - id: mat.md.inducao
+            name: {en: "Iteration, induction and recursion", pt: "Iteração, indução e recursão"}
+            syllabus:
+              poscomp: [Iteração, Indução e Recursão]
+            requires: [mat.md.funcoes]
+          - id: mat.md.relacoes
+            name: {en: Equivalence and order relations, pt: Relações de equivalência e de ordem}
+            syllabus:
+              poscomp: [Relações sobre Conjuntos, Relações de Equivalência e Ordem]
+            requires: [mat.md.conjuntos]
+          - id: mat.md.booleana
+            name: {en: Boolean algebra and minimization of Boolean functions, pt: Álgebra booleana e minimização de funções booleanas}
+            syllabus:
+              poscomp: [Funções e Formas Booleanas, Álgebra Booleana, Minimização de Funções Booleanas]
+            also_in: [fund.cd]
+            requires: [mat.md.conjuntos, mat.log.proposicional]
+          - id: mat.md.estruturas_algebricas
+            name: {en: "Lattices, monoids, groups and rings", pt: "Reticulados, monoides, grupos e anéis"}
+            syllabus:
+              poscomp: [Reticulados, Monóides, Grupos, Anéis]
+            requires: [mat.md.relacoes, mat.md.funcoes]
+          - id: mat.md.codigos
+            name: {en: "Coding theory (binary channel, block codes, Hamming)", pt: "Teoria dos códigos (canal binário, códigos de bloco, Hamming)"}
+            syllabus:
+              poscomp: [Teoria dos Códigos, Canal Binário, Canal Simétrico, Código de Blocos, Matrizes Geradoras e Verificadoras, Códigos de Grupo, Códigos de Hamming]
+            requires: [mat.md.estruturas_algebricas, mat.ga.matrizes]
+          - id: mat.md.dominios
+            name: {en: "Domain theory (complete partial orders, fixed points)", pt: "Teoria dos domínios (ordens parciais completas, ponto fixo)"}
+            syllabus:
+              poscomp: [Teoria dos Domínios, Ordens Parciais Completas, Continuidade, Ponto Fixo, Domínios, Espaço das Funções]
+            requires: [mat.md.relacoes, mat.md.funcoes]
+
+      - id: mat.ga
+        name: {en: Analytic Geometry, pt: Geometria Analítica}
+        subjects:
+          - id: mat.ga.matrizes
+            name: {en: "Matrices, determinants and linear systems", pt: "Matrizes, determinantes e sistemas lineares"}
+            syllabus:
+              poscomp: [Matrizes, Sistemas de Equações Lineares]
+              gre_math: [matrix algebra]
+            also_in: [mat.al]
+            requires: []
+          - id: mat.ga.vetores
+            name: {en: Vectors and vector algebra, pt: Vetores e álgebra vetorial}
+            syllabus:
+              poscomp: [Vetores, Álgebra Vetorial]
+            requires: []
+          - id: mat.ga.produtos
+            name: {en: "Dot, cross and triple products", pt: "Produtos escalar, vetorial e misto"}
+            syllabus:
+              poscomp: ["Produtos: escalar, vetorial e misto"]
+            requires: [mat.ga.vetores]
+          - id: mat.ga.retas_planos
+            name: {en: Lines and planes, pt: Retas e planos}
+            syllabus:
+              poscomp: [Reta no plano e no espaço, Planos]
+              gre_math: [coordinate geometry]
+            requires: [mat.ga.produtos]
+          - id: mat.ga.posicoes
+            name: {en: "Relative positions, intersections, distances and angles", pt: "Posições relativas, interseções, distâncias e ângulos"}
+            syllabus:
+              poscomp: [Posições Relativas, Interseções, Distâncias e Ângulos]
+            requires: [mat.ga.retas_planos]
+          - id: mat.ga.circulo_esfera
+            name: {en: Circle and sphere, pt: Círculo e esfera}
+            syllabus:
+              poscomp: [Círculo e Esfera]
+            requires: [mat.ga.retas_planos]
+          - id: mat.ga.coordenadas
+            name: {en: "Polar, cylindrical and spherical coordinates", pt: "Coordenadas polares, cilíndricas e esféricas"}
+            syllabus:
+              poscomp: [Coordenadas Polares, Cilíndricas e Esféricas]
+            requires: [mat.ga.vetores]
+
+      - id: mat.al
+        name: {en: Linear Algebra, pt: Álgebra Linear}
+        subjects:
+          - id: mat.al.sistemas
+            name: {en: Linear systems and Gaussian elimination, pt: Sistemas lineares e eliminação de Gauss}
+            syllabus:
+              poscomp: ["Sistemas de Equações Lineares: método de eliminação de Gauss"]
+              gre_math: [systems of linear equations]
+            requires: [mat.ga.matrizes]
+          - id: mat.al.espacos
+            name: {en: Vector spaces and subspaces, pt: Espaços vetoriais e subespaços}
+            syllabus:
+              poscomp: [Espaços vetoriais, Subespaços]
+              gre_math: [vector spaces]
+            requires: [mat.al.sistemas, mat.ga.vetores]
+          - id: mat.al.bases
+            name: {en: "Bases, dimension and direct sums", pt: "Bases, dimensão e somas diretas"}
+            syllabus:
+              poscomp: [Bases, Somas Diretas]
+            requires: [mat.al.espacos]
+          - id: mat.al.transformacoes
+            name: {en: Linear transformations and matrices, pt: Transformações lineares e matrizes}
+            syllabus:
+              poscomp: [Transformações Lineares e Matrizes]
+              gre_math: [linear transformations]
+            requires: [mat.al.bases]
+          - id: mat.al.autovalores
+            name: {en: Eigenvalues and eigenvectors, pt: Autovalores e autovetores}
+            syllabus:
+              poscomp: [Autovalores e Autovetores]
+              gre_math: [characteristic polynomials, eigenvalues and eigenvectors]
+            requires: [mat.al.transformacoes]
+          - id: mat.al.diagonalizacao
+            name: {en: Diagonalization, pt: Diagonalização}
+            syllabus:
+              poscomp: [Diagonalização]
+            requires: [mat.al.autovalores]
+          - id: mat.al.produto_interno
+            name: {en: Inner product spaces and orthonormal bases, pt: Espaços com produto interno e bases ortonormais}
+            syllabus:
+              poscomp: [Espaços com Produto Interno, Bases Ortonormais]
+            requires: [mat.al.bases, mat.ga.produtos]
+          - id: mat.al.projecoes
+            name: {en: Orthogonal projections and least squares, pt: Projeções ortogonais e mínimos quadrados}
+            syllabus:
+              poscomp: [Projeções Ortogonais, Método dos Mínimos Quadrados]
+            requires: [mat.al.produto_interno]
+          - id: mat.al.movimentos_rigidos
+            name: {en: Rigid motions, pt: Movimentos rígidos}
+            syllabus:
+              poscomp: [Movimentos Rígidos]
+            requires: [mat.al.produto_interno, mat.al.transformacoes]
+          - id: mat.al.operadores
+            name: {en: "Adjoint; symmetric, unitary, orthogonal and normal operators", pt: "Adjunta e operadores simétricos, unitários, ortogonais e normais"}
+            syllabus:
+              poscomp: [Transformações em Espaços com Produto Interno, O Teorema da Representação para Funções Lineares, Adjunta de uma Transformação Linear, "Operadores Simétricos, Unitários, Ortogonais e Normais"]
+            requires: [mat.al.produto_interno, mat.al.transformacoes]
+          - id: mat.al.espectral
+            name: {en: Spectral theorem and canonical forms, pt: Teorema espectral e formas canônicas}
+            syllabus:
+              poscomp: [O Teorema Espectral, Formas Canônicas]
+            requires: [mat.al.operadores, mat.al.diagonalizacao]
+          - id: mat.al.prog_linear
+            name: {en: Introduction to linear programming, pt: Introdução à programação linear}
+            syllabus:
+              poscomp: [Introdução à Programação Linear]
+            requires: [mat.al.sistemas]
+
+      - id: mat.calc
+        name: {en: Differential and Integral Calculus, pt: Cálculo Diferencial e Integral}
+        subjects:
+          - id: mat.calc.limites
+            name: {en: Limits of functions and sequences, pt: Limites de funções e de sequências}
+            syllabus:
+              poscomp: [Limites de Funções e de Sequências]
+              gre_math: [differential calculus of one variable]
+            requires: [mat.md.funcoes]
+          - id: mat.calc.derivadas
+            name: {en: Continuity and differentiability (one variable), pt: Continuidade e diferenciabilidade (uma variável)}
+            syllabus:
+              poscomp: ["Funções Reais de uma Variável: Continuidade e Diferenciabilidade"]
+              gre_math: [differential calculus of one variable]
+            requires: [mat.calc.limites]
+          - id: mat.calc.max_min
+            name: {en: Maxima and minima (one variable), pt: Máximos e mínimos (uma variável)}
+            syllabus:
+              poscomp: [Máximos e Mínimos]
+              gre_math: [differential calculus of one variable]
+            requires: [mat.calc.derivadas]
+          - id: mat.calc.taylor
+            name: {en: Taylor's formula and approximation of functions, pt: Fórmula de Taylor e aproximação de funções}
+            syllabus:
+              poscomp: [Fórmula de Taylor e Aproximação de Funções]
+              gre_math: [differential calculus of one variable]
+            requires: [mat.calc.derivadas]
+          - id: mat.calc.newton
+            name: {en: "Newton's method (roots, maxima and minima)", pt: "Método de Newton (raízes, máximos e mínimos)"}
+            syllabus:
+              poscomp: [Método de Newton para o Cálculo de Raízes e de Máximos e Mínimos]
+              gre_math: [numerical analysis]
+            requires: [mat.calc.max_min]
+          - id: mat.calc.integracao
+            name: {en: Integration and integration techniques (one variable), pt: Integração e métodos de integração (uma variável)}
+            syllabus:
+              poscomp: [Integração de Funções Reais de uma Variável, Métodos de Integração]
+              gre_math: [integral calculus of one variable]
+            requires: [mat.calc.derivadas]
+          - id: mat.calc.integracao_numerica
+            name: {en: Numerical integration (trapezoidal and Simpson's rules), pt: "Integração aproximada (trapézios, Simpson)"}
+            syllabus:
+              poscomp: [Integração Aproximada, "Regras dos Trapézios, de Simpson e Generalizadas"]
+              gre_math: [numerical analysis]
+            requires: [mat.calc.integracao]
+          - id: mat.calc.aplicacoes
+            name: {en: "Applications of derivatives and integrals (related rates, areas, volumes, arc length)", pt: "Aplicações de derivadas e integrais (taxas relacionadas, áreas, volumes, comprimento de arco)"}
+            syllabus:
+              gre_math: [calculus-based applications]
+            requires: [mat.calc.integracao, mat.calc.max_min]
+          - id: mat.calc.varias_variaveis
+            name: {en: "Several variables: continuity, differentiability and gradient", pt: "Várias variáveis — continuidade, diferenciabilidade e gradiente"}
+            syllabus:
+              poscomp: ["Funções de Várias Variáveis: Continuidade e Diferenciabilidade", Gradiente]
+              gre_math: [differential calculus of several variables]
+            requires: [mat.calc.derivadas, mat.ga.vetores]
+          - id: mat.calc.otimizacao_multi
+            name: {en: Maxima and minima in several variables and Lagrange multipliers, pt: Máximos e mínimos em várias variáveis e multiplicadores de Lagrange}
+            syllabus:
+              poscomp: [Máximos e Mínimos, Multiplicadores de Lagrange]
+              gre_math: [differential calculus of several variables]
+            requires: [mat.calc.varias_variaveis]
+          - id: mat.calc.jacobiana
+            name: {en: "Transformations, Jacobian matrix, inverse function theorem and implicit differentiation", pt: "Transformações, matriz jacobiana, função inversa e diferenciação implícita"}
+            syllabus:
+              poscomp: [Transformações, Matrizes Jacobianas, Teorema da Função Inversa, Diferenciação Implícita]
+              gre_math: [differential calculus of several variables]
+            requires: [mat.calc.varias_variaveis, mat.ga.matrizes]
+          - id: mat.calc.integracao_multipla
+            name: {en: Multiple integrals and change of variables, pt: Integrais múltiplas e mudança de coordenadas}
+            syllabus:
+              poscomp: [Integração de Funções de Várias Variáveis, Mudanças de Coordenadas em Integrais]
+              gre_math: [integral calculus of several variables]
+            requires: [mat.calc.integracao, mat.calc.jacobiana, mat.ga.coordenadas]
+          - id: mat.calc.integral_linha
+            name: {en: Line integrals, pt: Integral de linha}
+            syllabus:
+              poscomp: [Integral de Linha]
+              gre_math: [integral calculus of several variables]
+            requires: [mat.calc.integracao_multipla]
+          - id: mat.calc.teoremas_integrais
+            name: {en: "Vector calculus theorems (Green, Stokes, divergence)", pt: "Teoremas do cálculo vetorial (Green, Stokes, divergência)"}
+            syllabus:
+              gre_math: [integral calculus of several variables]
+            requires: [mat.calc.integral_linha, mat.calc.integracao_multipla]
+
+      - id: mat.edo
+        name: {en: Differential Equations, pt: Equações Diferenciais}
+        subjects:
+          - id: mat.edo.primeira_ordem
+            name: {en: "First-order ODEs (separable, linear, exact)", pt: "EDOs de primeira ordem (separáveis, lineares, exatas)"}
+            syllabus:
+              gre_math: [differential equations]
+            requires: [mat.calc.integracao]
+          - id: mat.edo.lineares
+            name: {en: Higher-order linear ODEs with constant coefficients, pt: EDOs lineares de ordem superior com coeficientes constantes}
+            syllabus:
+              gre_math: [differential equations]
+            requires: [mat.edo.primeira_ordem, mat.cplx.numeros]
+          - id: mat.edo.sistemas
+            name: {en: Systems of linear ODEs, pt: Sistemas de EDOs lineares}
+            syllabus:
+              gre_math: [differential equations]
+            requires: [mat.edo.lineares, mat.al.autovalores]
+
+      - id: mat.ar
+        name: {en: Real Analysis, pt: Análise Real}
+        subjects:
+          - id: mat.ar.reais
+            name: {en: "Real numbers: completeness, supremum and infimum", pt: "Números reais: completude, supremo e ínfimo"}
+            syllabus:
+              gre_math: [introductory real analysis]
+            requires: [mat.md.conjuntos]
+          - id: mat.ar.sequencias
+            name: {en: "Sequences of real numbers (convergence, monotone and Cauchy sequences)", pt: "Sequências de números reais (convergência, sequências monótonas e de Cauchy)"}
+            syllabus:
+              gre_math: [sequences and series of numbers]
+            requires: [mat.ar.reais, mat.calc.limites]
+          - id: mat.ar.series
+            name: {en: Series of real numbers and convergence tests, pt: Séries numéricas e critérios de convergência}
+            syllabus:
+              gre_math: [sequences and series of numbers]
+            requires: [mat.ar.sequencias]
+          - id: mat.ar.continuidade
+            name: {en: "Continuity, uniform continuity and differentiability (rigorous)", pt: "Continuidade, continuidade uniforme e diferenciabilidade (rigorosas)"}
+            syllabus:
+              gre_math: ["continuity, differentiability"]
+            requires: [mat.ar.sequencias, mat.calc.derivadas]
+          - id: mat.ar.integrabilidade
+            name: {en: Riemann integrability, pt: Integrabilidade de Riemann}
+            syllabus:
+              gre_math: [integrability]
+            requires: [mat.ar.continuidade, mat.calc.integracao]
+          - id: mat.ar.series_funcoes
+            name: {en: "Sequences and series of functions, uniform convergence and power series", pt: "Sequências e séries de funções, convergência uniforme e séries de potências"}
+            syllabus:
+              gre_math: [sequences and series of functions]
+            requires: [mat.ar.series, mat.ar.continuidade]
+          - id: mat.ar.topologia_rn
+            name: {en: "Elementary topology of R and Rⁿ (open, closed, compact and connected sets)", pt: "Topologia elementar de R e Rⁿ (conjuntos abertos, fechados, compactos e conexos)"}
+            syllabus:
+              gre_math: [elementary topology of R and R^n]
+            requires: [mat.ar.sequencias]
+
+      - id: mat.alg
+        name: {en: Abstract Algebra, pt: Álgebra Abstrata}
+        note: mat.md.estruturas_algebricas keeps the definitions of the structures (POSCOMP); results about them live here.
+        subjects:
+          - id: mat.alg.grupos
+            name: {en: "Groups, subgroups, cyclic and permutation groups, Lagrange's theorem", pt: "Grupos, subgrupos, grupos cíclicos e de permutações, teorema de Lagrange"}
+            syllabus:
+              gre_math: [group theory]
+            requires: [mat.md.estruturas_algebricas]
+          - id: mat.alg.homomorfismos
+            name: {en: "Group homomorphisms, normal subgroups and quotient groups", pt: "Homomorfismos de grupos, subgrupos normais e grupos quocientes"}
+            syllabus:
+              gre_math: [group theory]
+            requires: [mat.alg.grupos]
+          - id: mat.alg.aneis
+            name: {en: "Rings, ideals, integral domains and polynomial rings", pt: "Anéis, ideais, domínios de integridade e anéis de polinômios"}
+            syllabus:
+              gre_math: [theory of rings]
+            requires: [mat.alg.grupos]
+          - id: mat.alg.corpos
+            name: {en: "Fields, field extensions and finite fields", pt: "Corpos, extensões de corpos e corpos finitos"}
+            syllabus:
+              gre_math: [field theory]
+            requires: [mat.alg.aneis]
+          - id: mat.alg.modulos
+            name: {en: Modules, pt: Módulos}
+            syllabus:
+              gre_math: [theory of modules]
+            requires: [mat.alg.aneis, mat.al.espacos]
+
+      - id: mat.tn
+        name: {en: Number Theory, pt: Teoria dos Números}
+        subjects:
+          - id: mat.tn.divisibilidade
+            name: {en: "Divisibility, gcd, the Euclidean algorithm and primes", pt: "Divisibilidade, mdc, algoritmo de Euclides e números primos"}
+            syllabus:
+              gre_math: [number theory]
+            requires: [mat.md.inducao]
+          - id: mat.tn.congruencias
+            name: {en: "Congruences and modular arithmetic (Chinese remainder, Fermat, Euler)", pt: "Congruências e aritmética modular (resto chinês, Fermat, Euler)"}
+            syllabus:
+              gre_math: [number theory]
+            requires: [mat.tn.divisibilidade]
+
+      - id: mat.top
+        name: {en: General Topology, pt: Topologia Geral}
+        subjects:
+          - id: mat.top.metricos
+            name: {en: Metric spaces, pt: Espaços métricos}
+            syllabus:
+              gre_math: [general topology]
+            requires: [mat.ar.topologia_rn]
+          - id: mat.top.espacos
+            name: {en: "Topological spaces, bases, continuous maps and homeomorphisms", pt: "Espaços topológicos, bases, funções contínuas e homeomorfismos"}
+            syllabus:
+              gre_math: [general topology]
+            requires: [mat.top.metricos, mat.md.funcoes]
+          - id: mat.top.propriedades
+            name: {en: "Compactness, connectedness, separation axioms, subspace and product topologies", pt: "Compacidade, conexidade, axiomas de separação, topologias de subespaço e produto"}
+            syllabus:
+              gre_math: [general topology]
+            requires: [mat.top.espacos]
+
+      - id: mat.geo
+        name: {en: Euclidean Geometry, pt: Geometria Euclidiana}
+        note: Synthetic geometry; coordinates and vectors are in mat.ga.
+        subjects:
+          - id: mat.geo.plana
+            name: {en: "Plane geometry (triangles, polygons, circles, areas)", pt: "Geometria plana (triângulos, polígonos, círculos, áreas)"}
+            syllabus:
+              gre_math: [geometry]
+            requires: []
+          - id: mat.geo.espacial
+            name: {en: "Solid geometry (polyhedra, solids of revolution, volumes)", pt: "Geometria espacial (poliedros, sólidos de revolução, volumes)"}
+            syllabus:
+              gre_math: [geometry]
+            requires: [mat.geo.plana]
+
+      - id: mat.cplx
+        name: {en: Complex Variables, pt: Variáveis Complexas}
+        subjects:
+          - id: mat.cplx.numeros
+            name: {en: "Complex numbers (algebraic and polar forms, De Moivre, roots of unity)", pt: "Números complexos (formas algébrica e polar, De Moivre, raízes da unidade)"}
+            syllabus:
+              gre_math: [complex variables]
+            requires: [mat.pre.algebra]
+          - id: mat.cplx.analiticas
+            name: {en: Analytic functions and the Cauchy-Riemann equations, pt: Funções analíticas e equações de Cauchy-Riemann}
+            syllabus:
+              gre_math: [complex variables]
+            requires: [mat.cplx.numeros, mat.calc.varias_variaveis]
+          - id: mat.cplx.integracao
+            name: {en: "Contour integrals, Cauchy's theorem and integral formula", pt: "Integrais de contorno, teorema e fórmula integral de Cauchy"}
+            syllabus:
+              gre_math: [complex variables]
+            requires: [mat.cplx.analiticas, mat.calc.integral_linha]
+          - id: mat.cplx.residuos
+            name: {en: "Laurent series, singularities and residues", pt: "Séries de Laurent, singularidades e resíduos"}
+            syllabus:
+              gre_math: [complex variables]
+            requires: [mat.cplx.integracao, mat.ar.series_funcoes]
+
+      - id: mat.num
+        name: {en: Numerical Analysis, pt: Análise Numérica}
+        note: "Newton's method and numerical integration stay in mat.calc (mat.calc.newton, mat.calc.integracao_numerica)."
+        subjects:
+          - id: mat.num.erros
+            name: {en: "Floating-point arithmetic, errors and order of convergence", pt: "Aritmética de ponto flutuante, erros e ordem de convergência"}
+            syllabus:
+              gre_math: [numerical analysis]
+            requires: [mat.calc.taylor]
+          - id: mat.num.interpolacao
+            name: {en: Polynomial interpolation, pt: Interpolação polinomial}
+            syllabus:
+              gre_math: [numerical analysis]
+            requires: [mat.num.erros, mat.al.sistemas]
+          - id: mat.num.sistemas
+            name: {en: Iterative methods for linear systems, pt: Métodos iterativos para sistemas lineares}
+            syllabus:
+              gre_math: [numerical analysis]
+            requires: [mat.num.erros, mat.al.sistemas]
+          - id: mat.num.edo
+            name: {en: "Numerical methods for ODEs (Euler, Runge-Kutta)", pt: "Métodos numéricos para EDOs (Euler, Runge-Kutta)"}
+            syllabus:
+              gre_math: [numerical analysis]
+            requires: [mat.num.erros, mat.edo.primeira_ordem]
+
+      - id: mat.comb
+        name: {en: Combinatorics, pt: Análise Combinatória}
+        subjects:
+          - id: mat.comb.contagem
+            name: {en: "Counting principles, permutations and combinations", pt: "Princípios de contagem, permutações e combinações"}
+            syllabus:
+              poscomp: [Permutações, Combinações]
+              gre_math: [combinatorics]
+            requires: [mat.md.conjuntos]
+          - id: mat.comb.distribuicao
+            name: {en: Distributions (objects into boxes), pt: Distribuição (objetos em caixas)}
+            syllabus:
+              poscomp: [Distribuição]
+            requires: [mat.comb.contagem]
+          - id: mat.comb.inclusao_exclusao
+            name: {en: Inclusion-exclusion and permutations with restricted positions, pt: Inclusão-exclusão e permutações com posições restritas}
+            syllabus:
+              poscomp: [Princípio de Inclusão e Exclusão, Permutações com Posições Restritas]
+            requires: [mat.comb.contagem]
+          - id: mat.comb.recursao
+            name: {en: Enumeration by recursion (recurrence relations), pt: Enumeração por recursão (relações de recorrência)}
+            syllabus:
+              poscomp: [Enumeração por Recursão]
+            requires: [mat.comb.contagem, mat.md.inducao]
+          - id: mat.comb.geradoras
+            name: {en: Ordinary and exponential generating functions, pt: Funções geradoras ordinárias e exponenciais}
+            syllabus:
+              poscomp: [Funções Geradoras Ordinárias e Exponenciais]
+            requires: [mat.comb.recursao]
+          - id: mat.comb.particoes
+            name: {en: "Enumeration of partitions, graphs, trees and networks", pt: "Enumeração de partições, grafos, árvores e redes"}
+            syllabus:
+              poscomp: ["Enumeração de Partições, Grafos, Árvores e Redes"]
+            requires: [mat.comb.distribuicao, mat.comb.recursao]
+
+      - id: mat.prob
+        name: {en: Probability and Statistics, pt: Probabilidade e Estatística}
+        subjects:
+          - id: mat.prob.descritiva
+            name: {en: Exploratory data analysis and descriptive statistics, pt: Análise exploratória e descrição estatística dos dados}
+            syllabus:
+              poscomp: [Análise Exploratória de Dados, Descrição Estatística dos Dados]
+              gre_math: [statistics]
+            requires: []
+          - id: mat.prob.espacos_amostrais
+            name: {en: "Random experiments, events and sample spaces", pt: "Experimentos aleatórios, eventos e espaços amostrais"}
+            syllabus:
+              poscomp: [Eventos, Experimentos Aleatórios, Espaços Amostrais]
+            requires: [mat.md.conjuntos]
+          - id: mat.prob.discreta
+            name: {en: Probability in discrete sample spaces, pt: Probabilidade em espaços amostrais discretos}
+            syllabus:
+              poscomp: [Probabilidades em Espaços Amostrais Discretos]
+              gre_math: [probability]
+            requires: [mat.prob.espacos_amostrais, mat.comb.contagem]
+          - id: mat.prob.variaveis_aleatorias
+            name: {en: Distributions of one- and two-dimensional random variables, pt: Distribuições de variáveis aleatórias uni e bidimensionais}
+            syllabus:
+              poscomp: [Distribuições de Probabilidades de Variáveis Aleatórias Unidimensionais e Bidimensionais]
+              gre_math: [probability]
+            requires: [mat.prob.discreta, mat.calc.integracao]
+          - id: mat.prob.esperanca
+            name: {en: "Expectation, variance and correlation", pt: "Esperança, variância e correlação"}
+            syllabus:
+              poscomp: [Esperança Matemática, Variância e Coeficientes de Correlação]
+              gre_math: [probability]
+            requires: [mat.prob.variaveis_aleatorias]
+          - id: mat.prob.normal
+            name: {en: Normal approximation, pt: Aproximação normal}
+            syllabus:
+              poscomp: [Aproximação Normal]
+            requires: [mat.prob.esperanca]
+          - id: mat.prob.estimacao
+            name: {en: Point and interval estimation, pt: Estimação pontual e por intervalo}
+            syllabus:
+              poscomp: [Estimação Pontual e por Intervalo]
+            requires: [mat.prob.normal, mat.prob.descritiva]
+          - id: mat.prob.testes
+            name: {en: "Hypothesis tests (means, chi-square, comparison of means)", pt: "Testes de hipóteses (médias, qui-quadrado, comparação de médias)"}
+            syllabus:
+              poscomp: [Teste de Hipóteses para Médias, Testes do Qui-Quadrado, Testes de Comparações de Médias]
+            requires: [mat.prob.estimacao]
+          - id: mat.prob.regressao
+            name: {en: Regression and correlation, pt: Regressão e correlação}
+            syllabus:
+              poscomp: [Regressão e Correlação]
+            requires: [mat.prob.esperanca, mat.prob.descritiva]
+
+  # ======================================================================
+  - id: fund
+    name: {en: Foundations of Computing, pt: Fundamentos da Computação}
+    exam_section: 2
+    courses:
+
+      - id: fund.tp
+        name: {en: Programming Techniques, pt: Técnicas de Programação}
+        note: Shares most items with Algoritmos e Estrutura de Dados; the shared ones live here.
+        subjects:
+          - id: fund.tp.tipos_dados
+            name: {en: Basic and structured data types, pt: Tipos de dados básicos e estruturados}
+            syllabus:
+              poscomp: [Tipos de dados básicos e estruturados]
+            also_in: [fund.aed]
+            requires: []
+          - id: fund.tp.comandos
+            name: {en: "Statements, expressions, selection and iteration", pt: "Comandos, expressões, seleção e repetição"}
+            syllabus:
+              poscomp: [Comandos de uma Linguagem de programação]
+            also_in: [fund.aed]
+            requires: [fund.tp.tipos_dados]
+          - id: fund.tp.metodologia
+            name: {en: Algorithm development and program design methodology, pt: Desenvolvimento de algoritmos e metodologia de programas}
+            syllabus:
+              poscomp: [Desenvolvimento de algoritmos, Metodologia de desenvolvimento de programas, Metodologia de Desenvolvimento de Algoritmos]
+              gre_math: [algorithms]
+            also_in: [fund.aed]
+            requires: [fund.tp.comandos]
+          - id: fund.tp.modularidade
+            name: {en: Modularity and abstraction, pt: Modularidade e abstração}
+            syllabus:
+              poscomp: [Modularidade e abstração]
+            also_in: [fund.aed]
+            requires: [fund.tp.metodologia]
+
+      - id: fund.aed
+        name: {en: Algorithms and Data Structures, pt: Algoritmos e Estrutura de Dados}
+        subjects:
+          - id: fund.aed.recursividade
+            name: {en: "Recursion: concept and implementation", pt: Recursividade — conceito e implementação}
+            syllabus:
+              poscomp: ["Recursividade: Conceito e Implementação"]
+            requires: [fund.tp.modularidade]
+          - id: fund.aed.depuracao
+            name: {en: Debugging strategies, pt: Estratégias de depuração}
+            syllabus:
+              poscomp: [Estratégias de Depuração]
+            requires: [fund.tp.metodologia]
+          - id: fund.aed.cadeias
+            name: {en: Strings and string processing, pt: Cadeias e processamento de cadeias}
+            syllabus:
+              poscomp: [Cadeias e Processamento de Cadeias]
+            requires: [fund.tp.tipos_dados]
+          - id: fund.aed.lineares
+            name: {en: "Lists, stacks and queues", pt: "Listas, pilhas e filas"}
+            syllabus:
+              poscomp: ["Estruturas de Dados Lineares e suas Generalizações: Listas Ordenadas, Listas Encadeadas, Pilhas e Filas"]
+            requires: [fund.tp.tipos_dados]
+          - id: fund.aed.arvores
+            name: {en: "Binary, search and balanced trees", pt: "Árvores binárias, de busca e balanceadas"}
+            syllabus:
+              poscomp: ["Árvores e suas Generalizações: Árvores Binárias, Árvores de Busca e Árvores Balanceadas"]
+            requires: [fund.aed.lineares, fund.aed.recursividade]
+          - id: fund.aed.hash
+            name: {en: Hash tables, pt: Tabelas hash}
+            syllabus:
+              poscomp: [Tabelas Hash]
+            requires: [fund.aed.lineares]
+          - id: fund.aed.pesquisa_ordenacao
+            name: {en: Searching and sorting algorithms, pt: Algoritmos de pesquisa e ordenação}
+            syllabus:
+              poscomp: [Algoritmos para Pesquisa e Ordenação]
+            requires: [fund.aed.lineares, fund.aed.recursividade]
+          - id: fund.aed.garbage_collection
+            name: {en: Garbage collection algorithms, pt: Algoritmos de garbage collection}
+            syllabus:
+              poscomp: [Algoritmos para "Garbage Collection"]
+            requires: [fund.aed.lineares]
+          - id: fund.aed.tecnicas_projeto
+            name: {en: "Brute force, greedy, divide and conquer, backtracking and heuristics", pt: "Força bruta, guloso, divisão e conquista, backtracking e heurísticas"}
+            syllabus:
+              poscomp: ["Técnicas de Projeto de Algoritmos: Método da Força Bruta, Pesquisa Exaustiva, Algoritmo Guloso, Dividir e Conquistar, Backtracking e Heurísticas"]
+            requires: [fund.aed.recursividade, fund.aed.pesquisa_ordenacao]
+
+      - id: fund.aa
+        name: {en: Analysis of Algorithms, pt: Análise de Algoritmos}
+        subjects:
+          - id: fund.aa.assintotica
+            name: {en: "Asymptotic notation (O, o, Ω, Θ)", pt: "Notação assintótica (O, o, Ω, Θ)"}
+            syllabus:
+              poscomp: [Análise Assintótica de Limites de Complexidade, Notação Big O, Little o, Omega e Theta]
+            requires: [mat.calc.limites]
+          - id: fund.aa.iterativos
+            name: {en: Complexity measures and analysis of iterative algorithms, pt: Medidas de complexidade e análise de algoritmos iterativos}
+            syllabus:
+              poscomp: [Medidas de Complexidade, Análise de Algoritmos Iterativos]
+            requires: [fund.aa.assintotica, fund.tp.comandos]
+          - id: fund.aa.recorrencias
+            name: {en: Recurrences and analysis of recursive algorithms, pt: Recorrências e análise de algoritmos recursivos}
+            syllabus:
+              poscomp: [O Uso de Relações de Recorrência para Análise de Algoritmos Recursivos, Análise de Algoritmos Recursivos]
+            requires: [fund.aa.iterativos, fund.aed.recursividade]
+          - id: fund.aa.cotas_inferiores
+            name: {en: Lower-bound proof techniques, pt: Técnicas de prova de cotas inferiores}
+            syllabus:
+              poscomp: [Técnicas de Prova de Cotas Inferiores]
+            requires: [fund.aa.iterativos]
+          - id: fund.aa.empirica
+            name: {en: Empirical performance measurement, pt: Medidas empíricas de performance}
+            syllabus:
+              poscomp: [Medidas Empíricas de Performance]
+            requires: [fund.aa.iterativos]
+
+      - id: fund.grafos
+        name: {en: Graph Theory, pt: Teoria dos Grafos}
+        subjects:
+          - id: fund.grafos.conceitos
+            name: {en: "Directed and undirected graphs, paths", pt: "Grafos orientados e não orientados, caminhos"}
+            syllabus:
+              poscomp: [Grafos orientados e não-orientados, Caminhos]
+              gre_math: [graph theory]
+            requires: [mat.md.relacoes]
+          - id: fund.grafos.buscas
+            name: {en: Breadth-first and depth-first search, pt: Busca em largura e em profundidade}
+            syllabus:
+              poscomp: [Busca em Largura e Profundidade, Algoritmos em grafos]
+            requires: [fund.grafos.conceitos, fund.aed.lineares]
+          - id: fund.grafos.conectividade
+            name: {en: Connectivity and components (including strongly connected), pt: Conectividade e componentes (inclusive fortemente conexos)}
+            syllabus:
+              poscomp: [Conectividade]
+            requires: [fund.grafos.buscas]
+          - id: fund.grafos.ordenacao_topologica
+            name: {en: Topological sorting, pt: Ordenação topológica}
+            syllabus:
+              poscomp: [Ordenação Topológica]
+            requires: [fund.grafos.buscas]
+          - id: fund.grafos.caminho_minimo
+            name: {en: Shortest-path algorithms, pt: Algoritmos de menor caminho}
+            syllabus:
+              poscomp: [Algoritmos do Menor Caminho]
+            requires: [fund.grafos.buscas]
+          - id: fund.grafos.arvore_geradora
+            name: {en: (Minimum) spanning trees, pt: Árvore geradora (mínima)}
+            syllabus:
+              poscomp: [Árvore Geradora]
+            requires: [fund.grafos.buscas]
+          - id: fund.grafos.planaridade_coloracao
+            name: {en: Planarity and coloring, pt: Planaridade e coloração}
+            syllabus:
+              poscomp: [Planaridade, Coloração]
+            requires: [fund.grafos.conceitos]
+          - id: fund.grafos.intrataveis
+            name: {en: Intractable graph problems and infinite graphs, pt: Problemas intratáveis em grafos e grafos infinitos}
+            syllabus:
+              poscomp: [Problemas intratáveis, Grafos Infinitos]
+            requires: [fund.grafos.planaridade_coloracao, fund.lfa.complexidade]
+
+      - id: fund.cd
+        name: {en: Digital Circuits, pt: Circuitos Digitais}
+        subjects:
+          - id: fund.cd.numeracao
+            name: {en: Number systems and codes, pt: Sistemas de numeração e códigos}
+            syllabus:
+              poscomp: [Sistemas de Numeração e Códigos]
+            requires: []
+          - id: fund.cd.aritmetica
+            name: {en: Binary arithmetic and signed number representation, pt: Aritmética binária e representação de números com sinal}
+            syllabus:
+              poscomp: [Aritmética Binária]
+            requires: [fund.cd.numeracao]
+          - id: fund.cd.combinacionais
+            name: {en: Representation and design of combinational circuits, pt: Representação e projeto de circuitos combinacionais}
+            syllabus:
+              poscomp: [Representação e Manipulação de Circuitos Combinatórios, Projeto de Circuitos Combinatórios]
+            requires: [mat.md.booleana]
+          - id: fund.cd.minimizacao
+            name: {en: Minimization and optimization of combinational functions, pt: Minimização e otimização de funções combinacionais}
+            syllabus:
+              poscomp: [Minimização e Otimização de Funções Combinatórias]
+            requires: [fund.cd.combinacionais]
+          - id: fund.cd.sequenciais
+            name: {en: "Sequential, memory and storage components", pt: "Componentes sequenciais, de memória e de armazenamento"}
+            syllabus:
+              poscomp: [Análise e Síntese de Componentes Sequenciais e de Memória, Componentes de Armazenamento]
+            requires: [fund.cd.combinacionais]
+          - id: fund.cd.fsm
+            name: {en: Finite state machines and sequential circuit design, pt: Máquinas de estado finito e projeto de circuitos sequenciais}
+            syllabus:
+              poscomp: [Projeto de Circuitos Sequenciais, Modelo de Máquinas de Estado Finito (FSM), Circuitos Sequenciais Síncronos e Assíncronos]
+            requires: [fund.cd.sequenciais]
+          - id: fund.cd.sistemas_digitais
+            name: {en: "Digital system design, control and timing", pt: "Projeto de sistemas digitais, controle e tempo"}
+            syllabus:
+              poscomp: ["Projeto de Sistemas Digitais: Hierárquico e Modular", Princípios e Técnicas de Projeto, Conceitos de Controle e de Tempo]
+            requires: [fund.cd.fsm]
+          - id: fund.cd.familias_pld
+            name: {en: Logic families and programmable logic devices, pt: Famílias lógicas e dispositivos lógicos programáveis}
+            syllabus:
+              poscomp: [Famílias Lógicas, Dispositivos Lógicos Programáveis (PLD)]
+            requires: [fund.cd.combinacionais]
+
+      - id: fund.arq
+        name: {en: Computer Architecture and Organization, pt: Arquitetura e Organização de Computadores}
+        subjects:
+          - id: fund.arq.organizacao
+            name: {en: "Computer organization: CPU, memory and I/O", pt: "Organização de computadores — CPU, memória e E/S"}
+            syllabus:
+              poscomp: ["Organização de Computadores: Memórias, Unidades Centrais de Processamento, Entrada e Saída"]
+            requires: [fund.cd.aritmetica, fund.cd.sequenciais]
+          - id: fund.arq.isa
+            name: {en: "Assembly language, addressing modes and instruction sets", pt: "Linguagem de montagem, modos de endereçamento e conjunto de instruções"}
+            syllabus:
+              poscomp: [Linguagens de Montagem, Modos de Endereçamento, Conjunto de Instruções]
+            requires: [fund.arq.organizacao]
+          - id: fund.arq.interrupcoes
+            name: {en: Interrupt and exception mechanisms, pt: Mecanismos de interrupção e de exceção}
+            syllabus:
+              poscomp: [Mecanismos de Interrupção e de Exceção]
+            requires: [fund.arq.organizacao]
+          - id: fund.arq.barramento_es
+            name: {en: "Buses, communication, interfaces and peripherals", pt: "Barramentos, comunicações, interfaces e periféricos"}
+            syllabus:
+              poscomp: [Barramento, Comunicações, Interfaces e Periféricos]
+            requires: [fund.arq.organizacao]
+          - id: fund.arq.memoria
+            name: {en: "Memory organization and hierarchy, cache and secondary memory", pt: "Organização e hierarquia de memória, cache e memória auxiliar"}
+            syllabus:
+              poscomp: [Organização de Memória, Memória Auxiliar]
+            requires: [fund.arq.organizacao]
+          - id: fund.arq.risc_cisc
+            name: {en: RISC and CISC architectures, pt: Arquiteturas RISC e CISC}
+            syllabus:
+              poscomp: [Arquiteturas RISC e CISC]
+            requires: [fund.arq.isa]
+          - id: fund.arq.pipeline
+            name: {en: "Pipelining, superscalar and superpipelined processors", pt: "Pipeline, superescalares e superpipeline"}
+            syllabus:
+              poscomp: [Pipeline, Paralelismo de Baixa Granularidade, Processadores Superescalares e Superpipeline]
+            requires: [fund.arq.isa]
+          - id: fund.arq.paralelas
+            name: {en: "Multiprocessors, multicomputers and parallel architectures", pt: "Multiprocessadores, multicomputadores e arquiteturas paralelas"}
+            syllabus:
+              poscomp: [Multiprocessadores, Multicomputadores, Arquiteturas Paralelas e não Convencionais]
+            requires: [fund.arq.pipeline, fund.arq.memoria]
+
+      - id: fund.so
+        name: {en: Operating Systems, pt: Sistemas Operacionais}
+        subjects:
+          - id: fund.so.processos
+            name: {en: Processes and scheduling, pt: Processos e escalonamento}
+            syllabus:
+              poscomp: [Conceito de Processo, Gerência de Processos/Processador]
+            requires: [fund.arq.interrupcoes]
+          - id: fund.so.concorrencia
+            name: {en: "Process communication, concurrency and synchronization", pt: "Comunicação, concorrência e sincronização de processos"}
+            syllabus:
+              poscomp: [Comunicação, Concorrência e Sincronização de Processos]
+            requires: [fund.so.processos]
+          - id: fund.so.memoria_virtual
+            name: {en: "Virtual memory, paging, segmentation and swapping", pt: "Memória virtual, paginação, segmentação e swap"}
+            syllabus:
+              poscomp: ["Gerenciamento de Memória: Memória Virtual, Paginação, Segmentação e Swap"]
+            requires: [fund.so.processos, fund.arq.memoria]
+          - id: fund.so.arquivos
+            name: {en: File management, pt: Gerenciamento de arquivos}
+            syllabus:
+              poscomp: [Gerenciamento de Arquivos]
+            requires: [fund.so.processos]
+          - id: fund.so.es
+            name: {en: I/O device management, pt: Gerenciamento de dispositivos de E/S}
+            syllabus:
+              poscomp: [Gerenciamento de Dispositivos de Entrada/Saída]
+            requires: [fund.so.processos, fund.arq.barramento_es]
+          - id: fund.so.recursos
+            name: {en: Resource allocation and deadlock, pt: Alocação de recursos e deadlock}
+            syllabus:
+              poscomp: [Alocação de Recursos]
+            requires: [fund.so.concorrencia]
+
+      - id: fund.oad
+        name: {en: File and Data Organization, pt: Organização de Arquivos e Dados}
+        subjects:
+          - id: fund.oad.arquivos
+            name: {en: "File organization, structure and operations", pt: "Organização, estrutura e operação de arquivos"}
+            syllabus:
+              poscomp: ["Organização, Estrutura e Operação de Arquivos"]
+            requires: [fund.tp.tipos_dados]
+          - id: fund.oad.sistemas_arquivos
+            name: {en: "Directories, file systems and VFS", pt: "Diretórios, sistemas de arquivos e VFS"}
+            syllabus:
+              poscomp: ["Diretórios: Conteúdo e Estrutura", Arquivos do Sistema e Sistema de Arquivos Virtuais]
+            requires: [fund.oad.arquivos]
+          - id: fund.oad.pesquisa
+            name: {en: File search techniques, pt: Técnicas de pesquisa em arquivos}
+            syllabus:
+              poscomp: [Técnicas de Pesquisa]
+            requires: [fund.oad.arquivos, fund.aed.arvores]
+          - id: fund.oad.representacao
+            name: {en: "Data, metadata and digital/analog representation", pt: "Dados, metadados e representação digital e analógica"}
+            syllabus:
+              poscomp: [Dados e Metadados, Representação Digital e Analógica]
+            requires: [fund.cd.numeracao]
+          - id: fund.oad.compressao
+            name: {en: "Encoding and compression of data, audio, images and video", pt: "Codificação e compressão de dados, áudio, imagem e vídeo"}
+            syllabus:
+              poscomp: [Algoritmos de Codificação e Decodificação, "Compressão de Dados, Áudio, Imagem e Vídeo"]
+            requires: [fund.oad.representacao]
+
+      - id: fund.lp
+        name: {en: Programming Languages, pt: Linguagens de Programação}
+        subjects:
+          - id: fund.lp.paradigmas
+            name: {en: Concepts and paradigms, pt: Conceitos e paradigmas}
+            syllabus:
+              poscomp: [Conceitos, Paradigmas de Linguagens de Programação]
+            requires: [fund.tp.modularidade]
+          - id: fund.lp.semantica
+            name: {en: Formal semantics, pt: Semântica formal}
+            syllabus:
+              poscomp: [Semântica Formal]
+            requires: [fund.lp.paradigmas, mat.log.predicados]
+          - id: fund.lp.tipos
+            name: {en: Type systems and polymorphism, pt: Sistemas de tipos e polimorfismo}
+            syllabus:
+              poscomp: ["Teoria dos Tipos: Sistemas de Tipos, Polimorfismo"]
+            requires: [fund.lp.paradigmas]
+          - id: fund.lp.inferencia
+            name: {en: "Type checking and inference (unification, Hindley-Milner)", pt: "Verificação e inferência de tipos (unificação, Hindley-Milner)"}
+            syllabus:
+              poscomp: [Verificação e Inferência de Tipos]
+            requires: [fund.lp.tipos]
+
+      - id: fund.lfa
+        name: {en: "Formal Languages, Automata and Computability", pt: "Linguagens Formais, Autômatos e Computabilidade"}
+        subjects:
+          - id: fund.lfa.regulares
+            name: {en: "Regular languages, DFA, NFA and regular expressions", pt: "Linguagens regulares, AFD, AFN e expressões regulares"}
+            syllabus:
+              poscomp: [Linguagens Regulares, Autômatos de Estados Finitos Determinístico e não Determinístico, Tipos de Reconhecedores]
+            requires: [mat.md.conjuntos]
+          - id: fund.lfa.gramaticas
+            name: {en: Grammars and the Chomsky hierarchy, pt: Gramáticas e hierarquia de Chomsky}
+            syllabus:
+              poscomp: [Gramáticas, Hierarquia de Chomsky]
+            requires: [fund.lfa.regulares]
+          - id: fund.lfa.livres_contexto
+            name: {en: Context-free languages and pushdown automata, pt: Linguagens livres de contexto e autômatos de pilha}
+            syllabus:
+              poscomp: [Linguagens Livres-de-Contexto, Autômatos de Pilha]
+            requires: [fund.lfa.gramaticas]
+          - id: fund.lfa.propriedades
+            name: {en: Operations on and properties of languages, pt: Operações e propriedades das linguagens}
+            syllabus:
+              poscomp: [Operações com Linguagens, Propriedades das Linguagens]
+            requires: [fund.lfa.livres_contexto]
+          - id: fund.lfa.turing
+            name: {en: Turing machines and context-sensitive languages, pt: Máquinas de Turing e linguagens sensíveis ao contexto}
+            syllabus:
+              poscomp: [Máquina de Turing, Linguagens Sensíveis-ao-Contexto]
+            requires: [fund.lfa.livres_contexto]
+          - id: fund.lfa.computabilidade
+            name: {en: "Recursive functions, Church's thesis, undecidability and Gödel", pt: "Funções recursivas, tese de Church, indecidibilidade e Gödel"}
+            syllabus:
+              poscomp: [Funções Recursivas, Tese de Church, Problemas Indecidíveis, Teorema da Incompletude de Godel]
+            requires: [fund.lfa.turing]
+          - id: fund.lfa.complexidade
+            name: {en: "P, NP, NP-complete, NP-hard and reductions", pt: "P, NP, NP-completo, NP-difícil e reduções"}
+            syllabus:
+              poscomp: ["Classes de Problemas P, NP, NP Completo e NP-Difícil", Métodos de Redução de Problemas]
+            requires: [fund.lfa.turing, fund.aa.assintotica]
+
+  # ======================================================================
+  - id: tec
+    name: {en: Computing Technology, pt: Tecnologia da Computação}
+    exam_section: 3
+    courses:
+
+      - id: tec.bd
+        name: {en: Databases, pt: Banco de Dados}
+        subjects:
+          - id: tec.bd.modelos
+            name: {en: Data models and conceptual modeling, pt: Modelos de dados e modelagem conceitual}
+            syllabus:
+              poscomp: [Modelo de Dados, Modelagem e Projeto de Banco de Dados]
+            requires: []
+          - id: tec.bd.consultas
+            name: {en: Relational algebra and query languages, pt: Álgebra relacional e linguagens de consulta}
+            syllabus:
+              poscomp: [Linguagens de Consulta]
+            requires: [tec.bd.modelos, mat.md.conjuntos]
+          - id: tec.bd.normalizacao
+            name: {en: Functional dependencies and normalization, pt: Dependências funcionais e normalização}
+            syllabus:
+              poscomp: [Modelagem e Projeto de Banco de Dados]
+            requires: [tec.bd.consultas]
+          - id: tec.bd.sgbd
+            name: {en: "DBMS architecture, security and integrity", pt: "Arquitetura de SGBD, segurança e integridade"}
+            syllabus:
+              poscomp: ["Sistemas de Gerenciamento de Bancos de Dados (SGBD): Arquitetura, Segurança, Integridade"]
+            requires: [tec.bd.modelos]
+          - id: tec.bd.transacoes
+            name: {en: "Transactions, concurrency and crash recovery", pt: "Transações, concorrência e recuperação após falha"}
+            syllabus:
+              poscomp: [Concorrência, Recuperação após Falha, Gerenciamento de Transações]
+            requires: [tec.bd.sgbd, fund.so.concorrencia]
+          - id: tec.bd.distribuidos
+            name: {en: Distributed databases, pt: Bancos de dados distribuídos}
+            syllabus:
+              poscomp: [Bancos de Dados Distribuídos]
+            requires: [tec.bd.transacoes]
+          - id: tec.bd.mineracao
+            name: {en: Data mining, pt: Mineração de dados}
+            syllabus:
+              poscomp: [Mineração de Dados]
+            requires: [tec.bd.consultas, mat.prob.descritiva]
+
+      - id: tec.comp
+        name: {en: Compilers, pt: Compiladores}
+        subjects:
+          - id: tec.comp.estrutura
+            name: {en: "Compilers, interpreters and compilation phases", pt: "Compiladores, interpretadores e fases de compilação"}
+            syllabus:
+              poscomp: [Compiladores e Interpretadores]
+            requires: [fund.lp.paradigmas]
+          - id: tec.comp.lexica
+            name: {en: Lexical analysis, pt: Análise léxica}
+            syllabus:
+              poscomp: [Análise Léxica]
+            requires: [tec.comp.estrutura, fund.lfa.regulares]
+          - id: tec.comp.sintatica
+            name: {en: Syntax analysis (parsing), pt: Análise sintática}
+            syllabus:
+              poscomp: [Análise Sintática]
+            requires: [tec.comp.lexica, fund.lfa.livres_contexto]
+          - id: tec.comp.semantica
+            name: {en: "Symbol tables, translation schemes and semantic analysis", pt: "Tabelas de símbolos, esquemas de tradução e análise semântica"}
+            syllabus:
+              poscomp: [Tabelas de Símbolos, Esquemas de Tradução, Análise Semântica]
+            requires: [tec.comp.sintatica]
+          - id: tec.comp.runtime
+            name: {en: Run-time environments, pt: Ambientes de tempo de execução}
+            syllabus:
+              poscomp: [Ambientes de Tempo de Execução]
+            requires: [tec.comp.estrutura, fund.aed.recursividade]
+          - id: tec.comp.geracao
+            name: {en: Intermediate representation and code generation, pt: Representação intermediária e geração de código}
+            syllabus:
+              poscomp: [Representação Intermediária, Geração de Código]
+            requires: [tec.comp.semantica, fund.arq.isa]
+          - id: tec.comp.otimizacao
+            name: {en: Code optimization, pt: Otimização de código}
+            syllabus:
+              poscomp: [Otimização de Código]
+            requires: [tec.comp.geracao]
+          - id: tec.comp.bibliotecas
+            name: {en: Libraries and separate compilation, pt: Bibliotecas e compilação em separado}
+            syllabus:
+              poscomp: [Bibliotecas e Compilação em Separado]
+            requires: [tec.comp.estrutura]
+
+      - id: tec.cg
+        name: {en: Computer Graphics, pt: Computação Gráfica}
+        subjects:
+          - id: tec.cg.transformacoes
+            name: {en: 2D/3D transformations and homogeneous coordinates, pt: Transformações 2D/3D e coordenadas homogêneas}
+            syllabus:
+              poscomp: ["Transformações Geométricas em Duas e Três Dimensões: Coordenadas Homogêneas e Matrizes de Transformação"]
+            requires: [mat.al.transformacoes]
+          - id: tec.cg.coordenadas_recorte
+            name: {en: Coordinate system changes and clipping, pt: Mudança de sistemas de coordenadas e recorte}
+            syllabus:
+              poscomp: [Transformação entre Sistemas de Coordenadas 2D e Recorte, Transformação entre Sistemas de Coordenadas 3D]
+            requires: [tec.cg.transformacoes]
+          - id: tec.cg.projecoes
+            name: {en: "Parallel and perspective projection, virtual camera", pt: "Projeção paralela e perspectiva, câmera virtual"}
+            syllabus:
+              poscomp: [Transformações de Projeção Paralela e Perspectiva, Câmera Virtual]
+            requires: [tec.cg.coordenadas_recorte]
+          - id: tec.cg.modelagem
+            name: {en: Polyhedral models and polygon meshes, pt: Modelos poliédricos e malhas de polígonos}
+            syllabus:
+              poscomp: ["Definição de Objetos e Cenas Tridimensionais: Modelos Poliedrais e Malhas de Polígonos"]
+            requires: [tec.cg.transformacoes]
+          - id: tec.cg.rendering
+            name: {en: "Rendering: lighting, hidden surfaces and shading", pt: "Rendering — iluminação, superfícies ocultas e shading"}
+            syllabus:
+              poscomp: ["O Processo de Rendering: Fontes de Luz, Remoção de Linhas e Superfícies Ocultas, Modelos de Tonalização (Shading)"]
+            requires: [tec.cg.projecoes, tec.cg.modelagem]
+          - id: tec.cg.texturas_aliasing
+            name: {en: "Textures, aliasing and antialiasing", pt: "Texturas, aliasing e antialiasing"}
+            syllabus:
+              poscomp: [Aplicação de Texturas, O problema do Serrilhado (Aliasing) e Técnicas de Anti-Serrilhado (Antialiasing)]
+            requires: [tec.cg.rendering]
+          - id: tec.cg.visualizacao
+            name: {en: Visualization, pt: Visualização}
+            syllabus:
+              poscomp: [Visualização]
+            requires: [tec.cg.rendering]
+
+      - id: tec.es
+        name: {en: Software Engineering, pt: Engenharia de Software}
+        subjects:
+          - id: tec.es.processos
+            name: {en: Development processes and life cycles, pt: Processos e ciclo de vida de desenvolvimento}
+            syllabus:
+              poscomp: [Processo de Desenvolvimento de Software, Ciclo de Vida de Desenvolvimento de Software]
+            requires: []
+          - id: tec.es.requisitos
+            name: {en: Requirements engineering, pt: Engenharia de requisitos}
+            syllabus:
+              poscomp: [Engenharia de Requisitos]
+            requires: [tec.es.processos]
+          - id: tec.es.analise_projeto
+            name: {en: "Analysis and design methods, design patterns", pt: "Métodos de análise e projeto, padrões de desenvolvimento"}
+            syllabus:
+              poscomp: [Métodos de Análise e de Projeto de Software, Padrões de Desenvolvimento]
+            requires: [tec.es.requisitos, fund.tp.modularidade]
+          - id: tec.es.qualidade
+            name: {en: Software quality and quality assurance, pt: Qualidade e garantia de qualidade de software}
+            syllabus:
+              poscomp: [Qualidade de Software, Garantia de Qualidade de Software]
+            requires: [tec.es.processos]
+          - id: tec.es.vv_teste
+            name: {en: "Verification, validation and testing", pt: "Verificação, validação e teste"}
+            syllabus:
+              poscomp: [Verificação, Validação e Teste]
+            requires: [tec.es.analise_projeto]
+          - id: tec.es.gestao
+            name: {en: "Planning, management and configuration management", pt: "Planejamento, gerenciamento e gerência de configuração"}
+            syllabus:
+              poscomp: [Técnicas de Planejamento e Gerenciamento de Software, Gerenciamento de Configuração de Software, Ambientes de Desenvolvimento de Software]
+            requires: [tec.es.processos]
+          - id: tec.es.manutencao
+            name: {en: "Maintenance, documentation, reuse, reverse engineering and reengineering", pt: "Manutenção, documentação, reuso, engenharia reversa e reengenharia"}
+            syllabus:
+              poscomp: [Manutenção, Documentação, Reuso, Engenharia Reversa, Reengenharia]
+            requires: [tec.es.analise_projeto]
+
+      - id: tec.ia
+        name: {en: Artificial Intelligence, pt: Inteligência Artificial}
+        subjects:
+          - id: tec.ia.busca_cega
+            name: {en: Problem solving as search and uninformed search, pt: Resolução de problemas como busca e busca cega}
+            syllabus:
+              poscomp: [Resolução de Problemas como Busca, Estratégias de Busca, Busca Cega]
+            requires: [fund.grafos.buscas]
+          - id: tec.ia.busca_heuristica
+            name: {en: "Heuristic search, A*, hill climbing, simulated annealing and AND/OR graphs", pt: "Busca heurística, A*, hill climbing, simulated annealing e grafos AND/OR"}
+            syllabus:
+              poscomp: [Busca Heurística, "Hill climbing, best first, simulated annealing e Algoritmo A*", Busca como Maximização de Função, Grafos And/Or]
+            requires: [tec.ia.busca_cega]
+          - id: tec.ia.representacao
+            name: {en: Knowledge representation and logic programming, pt: Representação do conhecimento e programação em lógica}
+            syllabus:
+              poscomp: [Linguagens Simbólicas, Programação em Lógica, "Esquemas para Representação do Conhecimento: Lógicos, em Rede, Estruturados, Procedurais"]
+            requires: [mat.log.predicados]
+          - id: tec.ia.sistemas_producao
+            name: {en: "Production systems, chaining, non-monotonic reasoning and expert systems", pt: "Sistemas de produção, encadeamento, raciocínio não monotônico e sistemas especialistas"}
+            syllabus:
+              poscomp: [Sistemas de Produção com Encadeamento para a Frente e Encadeamento para trás, Raciocínio NãoMonotônico, Sistemas Especialistas]
+            requires: [tec.ia.representacao]
+          - id: tec.ia.incerteza
+            name: {en: Uncertain knowledge and Bayes' rule, pt: Conhecimento incerto e regra de Bayes}
+            syllabus:
+              poscomp: [Formalismos para a Representação de Conhecimento Incerto, A Regra de Bayes]
+            requires: [mat.prob.discreta]
+          - id: tec.ia.fuzzy
+            name: {en: Fuzzy sets and fuzzy logic, pt: Conjuntos e lógica fuzzy}
+            syllabus:
+              poscomp: [Conjuntos e Lógica Fuzzy]
+            requires: [mat.md.conjuntos]
+          - id: tec.ia.aprendizado
+            name: {en: "Machine learning: decision trees, neural networks, genetic algorithms", pt: "Aprendizado de máquina — árvores de decisão, redes neurais, algoritmos genéticos"}
+            syllabus:
+              poscomp: [Aprendizado de Máquina, Aprendizado Indutivo, "Árvores de Decisão, Redes Neurais e Algoritmos Genéticos"]
+            requires: [tec.ia.incerteza]
+          - id: tec.ia.pln_agentes
+            name: {en: "NLP, intelligent agents and robotics", pt: "PLN, agentes inteligentes e robótica"}
+            syllabus:
+              poscomp: [Processamento de Linguagem Natural, Agentes Inteligentes, Robótica]
+            requires: [tec.ia.busca_cega]
+
+      - id: tec.pi
+        name: {en: Image Processing, pt: Processamento de Imagens}
+        subjects:
+          - id: tec.pi.fundamentos
+            name: {en: "Visual perception, sampling and quantization", pt: "Percepção visual, amostragem e quantização"}
+            syllabus:
+              poscomp: [Noções de Percepção Visual Humana, Amostragem e Quantização de Imagens]
+            requires: []
+          - id: tec.pi.filtros
+            name: {en: "Digital filters, enhancement, filtering and restoration", pt: "Filtros digitais, realce, filtragem e restauração"}
+            syllabus:
+              poscomp: [Introdução aos Filtros Digitais, Métodos de Espaço de Estados, Realce, Filtragem e Restauração]
+            requires: [tec.pi.fundamentos]
+          - id: tec.pi.transformadas
+            name: {en: Image transforms, pt: Transformadas de imagens}
+            syllabus:
+              poscomp: [Transformadas de Imagens]
+            requires: [tec.pi.fundamentos, mat.calc.integracao]
+          - id: tec.pi.reconstrucao_codificacao
+            name: {en: Tomographic reconstruction and image coding, pt: Reconstrução tomográfica e codificação de imagens}
+            syllabus:
+              poscomp: [Reconstrução Tomográfica de Imagens, Codificação]
+            requires: [tec.pi.transformadas]
+          - id: tec.pi.analise_visao
+            name: {en: "Image analysis, computer vision and pattern recognition", pt: "Análise de imagens, visão computacional e reconhecimento de padrões"}
+            syllabus:
+              poscomp: [Análise de Imagens e Noções de Visão Computacional, Reconhecimento de Padrões]
+            requires: [tec.pi.filtros]
+
+      - id: tec.redes
+        name: {en: Computer Networks, pt: Redes de Computadores}
+        subjects:
+          - id: tec.redes.arquitetura
+            name: {en: "Terminology, topologies and reference models (OSI, TCP/IP)", pt: "Terminologia, topologias e modelos de referência (OSI, TCP/IP)"}
+            syllabus:
+              poscomp: [Terminologia, Topologias, Modelos de Arquitetura e Aplicações]
+            requires: []
+          - id: tec.redes.transmissao
+            name: {en: "Links, codes, transmission modes and media; switching", pt: "Enlaces, códigos, modos e meios de transmissão; comutação"}
+            syllabus:
+              poscomp: [Tipos de Enlace, Códigos, Modos e Meios de Transmissão]
+            requires: [tec.redes.arquitetura]
+          - id: tec.redes.protocolos
+            name: {en: Communication protocols and services and their specification, pt: Protocolos e serviços de comunicação e sua especificação}
+            syllabus:
+              poscomp: [Protocolos e Serviços de Comunicação, Especificação de Protocolos]
+            requires: [tec.redes.arquitetura]
+          - id: tec.redes.internet
+            name: {en: "Internet, intranets and internetworking", pt: "Internet, intranets e interconexão de redes"}
+            syllabus:
+              poscomp: [Internet e Intranets, Interconexão de Redes]
+            requires: [tec.redes.protocolos]
+          - id: tec.redes.banda_larga
+            name: {en: Broadband networks, pt: Redes de banda larga}
+            syllabus:
+              poscomp: [Redes de Banda Larga]
+            requires: [tec.redes.transmissao]
+          - id: tec.redes.seguranca
+            name: {en: Security and authentication, pt: Segurança e autenticação}
+            syllabus:
+              poscomp: [Segurança e Autenticação]
+            requires: [tec.redes.internet]
+          - id: tec.redes.desempenho
+            name: {en: Performance evaluation, pt: Avaliação de desempenho}
+            syllabus:
+              poscomp: [Avaliação de Desempenho]
+            requires: [tec.redes.internet, mat.prob.variaveis_aleatorias]
+
+      - id: tec.sd
+        name: {en: Distributed Systems, pt: Sistemas Distribuídos}
+        subjects:
+          - id: tec.sd.comunicacao
+            name: {en: "Interprocess communication (synchronous, asynchronous, indirect)", pt: "Comunicação entre processos (síncrona, assíncrona, indireta)"}
+            syllabus:
+              poscomp: [Comunicação entre Processos]
+            requires: [fund.so.concorrencia, tec.redes.protocolos]
+          - id: tec.sd.coordenacao
+            name: {en: "Coordination, synchronization, mutual exclusion and multicast", pt: "Coordenação, sincronização, exclusão mútua e difusão"}
+            syllabus:
+              poscomp: [Coordenação e Sincronização de Processos, Exclusão Mútua, Difusão de Mensagens]
+            requires: [tec.sd.comunicacao]
+          - id: tec.sd.transacoes
+            name: {en: Concurrency control and distributed transactions, pt: Controle de concorrência e transações distribuídas}
+            syllabus:
+              poscomp: ["Compartilhamento de Informação: Controle de Concorrência, Transações Distribuídas"]
+            requires: [tec.sd.coordenacao, tec.bd.transacoes]
+          - id: tec.sd.tolerancia
+            name: {en: Fault tolerance, pt: Tolerância a falhas}
+            syllabus:
+              poscomp: [Tolerância a Falhas]
+            requires: [tec.sd.coordenacao]
+          - id: tec.sd.sod
+            name: {en: "Distributed operating systems and architectures (cluster, grid)", pt: "Sistemas operacionais distribuídos, arquiteturas (cluster, grade)"}
+            syllabus:
+              poscomp: ["Sistemas Operacionais Distribuídos: Sistemas de Arquivos, Servidores de Nomes, Memória Compartilhada, Segurança"]
+            requires: [tec.sd.comunicacao]
+
+  # ======================================================================
+  # Law: the courses of the Anki decks (exam anki_cards) "CRIMINOLOGIA" and "LEGISLAÇÃO PENAL EXTRAVAGANTE"
+  # (@amandapalaciomn); each subject is one of their sub-decks, and its syllabus phrase is the sub-deck name.
+  - id: dir
+    name: {en: Law, pt: Direito}
+    courses:
+
+      - id: dir.crim
+        name: {en: Criminology, pt: Criminologia}
+        subjects:
+          - id: dir.crim.conceito
+            name: {en: "Criminology: concept, method, objects and functions", pt: "Conceito - Método, Objetos, Funções"}
+            syllabus:
+              anki_cards: ["Conceito - Método, Objetos, Funções"]
+            requires: []
+          - id: dir.crim.escolas
+            name: {en: Theoretical models and schools of criminology, pt: Modelos Teóricos e Escolas da Criminologia}
+            syllabus:
+              anki_cards: [Modelos Teóricos e Escolas da Criminologia]
+            requires: []
+          - id: dir.crim.teorias
+            name: {en: Criminological theories, pt: Teorias Criminológicas}
+            syllabus:
+              anki_cards: [Teorias Criminológicas]
+            requires: []
+          - id: dir.crim.prevencao
+            name: {en: Crime prevention and social control, pt: Prevenção Criminal e Controle Social}
+            syllabus:
+              anki_cards: [Prevenção Criminal e Controle Social]
+            requires: []
+          - id: dir.crim.reacao
+            name: {en: Models of reaction to crime, pt: Modelos de Reação ao Crime}
+            syllabus:
+              anki_cards: [Modelos de Reação ao Crime]
+            requires: []
+          - id: dir.crim.ideologia
+            name: {en: Ideology and the penal system, pt: Ideologia e Sistema Penal}
+            syllabus:
+              anki_cards: [Ideologia e Sistema Penal]
+            requires: []
+
+      - id: dir.lpe
+        name: {en: Special Criminal Legislation, pt: Legislação Penal Extravagante}
+        note: The criminal laws outside the Penal Code, one subject per law (sub-decks of the Anki deck
+          "LEGISLAÇÃO PENAL EXTRAVAGANTE - @amandapalaciomn", exam anki_cards).
+        subjects:
+          - id: dir.lpe.transito
+            name: {en: "Traffic crimes (Traffic Code, Law 9.503/97)", pt: "Crimes de Trânsito (CTB) - Lei nº 9.503/97"}
+            syllabus:
+              anki_cards: ["Crimes de Trânsito (CTB) - Lei nº 9.503/97"]
+            requires: []
+          - id: dir.lpe.protecao_testemunhas
+            name: {en: "Victim and witness protection (Law 9.807/99)", pt: "Lei de Proteção a Vítimas e Testemunhas - Lei nº 9.807/99"}
+            syllabus:
+              anki_cards: ["Lei de Proteção a Vítimas e Testemunhas - Lei nº 9.807/99"]
+            requires: []
+          - id: dir.lpe.racismo
+            name: {en: "Crimes of race or color prejudice (Law 7.716/89)", pt: "Crimes Resultantes de Preconceito de Raça ou Cor - Lei 7.716/89"}
+            syllabus:
+              anki_cards: ["Crimes Resultantes de Preconceito de Raça ou Cor - Lei 7.716/89"]
+            requires: []
+          - id: dir.lpe.hediondos
+            name: {en: "Heinous crimes (Law 8.072/90)", pt: "Lei de Crimes Hediondos - Lei nº 8.072/90"}
+            syllabus:
+              anki_cards: ["Lei de Crimes Hediondos - Lei nº 8.072/90"]
+            requires: []
+          - id: dir.lpe.consumidor_tributario
+            name: {en: "Crimes against consumers and the economic and tax order (Laws 8.078/90 and 8.137/90)", pt: "Crimes Contra o Consumidor, a Ordem Econômica e Tributária - Leis nº 8.078/90 e 8.137/90"}
+            syllabus:
+              anki_cards: ["Crimes Contra o Consumidor, a Ordem Econômica e Tributária - Leis nº 8.078/90 e 8.137/90"]
+            requires: []
+          - id: dir.lpe.tortura
+            name: {en: "Torture (Law 9.455/97)", pt: "Lei de Tortura - Lei nº 9.455/97"}
+            syllabus:
+              anki_cards: ["Lei de Tortura - Lei nº 9.455/97"]
+            requires: []
+          - id: dir.lpe.software
+            name: {en: "Crimes against software intellectual property (Law 9.609/98)", pt: "Crimes Contra a Propriedade Intelectual de Programa de Computador - Lei nº 9.609/98"}
+            syllabus:
+              anki_cards: ["Crimes Contra a Propriedade Intelectual de Programa de Computador - Lei nº 9.609/98"]
+            requires: []
+          - id: dir.lpe.lavagem
+            name: {en: "Money laundering (Law 9.613/98)", pt: "Lei de Lavagem de Dinheiro - Lei nº 9.613/98"}
+            syllabus:
+              anki_cards: ["Lei de Lavagem de Dinheiro - Lei nº 9.613/98"]
+            requires: []
+          - id: dir.lpe.desarmamento
+            name: {en: "Disarmament Statute (Law 10.826/03)", pt: "Estatuto do Desarmamento - Lei nº 10.826/03"}
+            syllabus:
+              anki_cards: ["Estatuto do Desarmamento - Lei nº 10.826/03"]
+            requires: []
+          - id: dir.lpe.falimentares
+            name: {en: "Bankruptcy crimes (Law 11.101/05)", pt: "Crimes Falimentares - Lei nº 11.101/05"}
+            syllabus:
+              anki_cards: ["Crimes Falimentares - Lei nº 11.101/05"]
+            requires: []
+          - id: dir.lpe.drogas
+            name: {en: "Drug Law (Law 11.343)", pt: "Lei de Drogas - Lei nº 11.343/11"}
+            syllabus:
+              anki_cards: ["Lei de Drogas - Lei nº 11.343/11"]
+            requires: []
+          - id: dir.lpe.ambientais
+            name: {en: "Environmental crimes (Law 9.605/98)", pt: "Lei de Crimes Ambientais - Lei nº 9.605/98"}
+            syllabus:
+              anki_cards: ["Lei de Crimes Ambientais - Lei nº 9.605/98"]
+            requires: []
+          - id: dir.lpe.orcrim
+            name: {en: "Criminal organizations (Law 12.850/13)", pt: "Lei de Organizações Criminosas - Lei nº 12.850/13"}
+            syllabus:
+              anki_cards: ["Lei de Organizações Criminosas - Lei nº 12.850/13"]
+            requires: []
+          - id: dir.lpe.eca
+            name: {en: "Child and Adolescent Statute (Law 8.069/90)", pt: "Estatuto da Criança e do Adolescente - Lei nº 8.069/90"}
+            syllabus:
+              anki_cards: ["Estatuto da Criança e do Adolescente - Lei nº 8.069/90"]
+            requires: []
+          - id: dir.lpe.sistema_financeiro
+            name: {en: "Crimes against the financial system (Law 7.492/86)", pt: "Crimes Contra o Sistema Financeiro - Lei nº 7.492/86"}
+            syllabus:
+              anki_cards: ["Crimes Contra o Sistema Financeiro - Lei nº 7.492/86"]
+            requires: []
+          - id: dir.lpe.idoso
+            name: {en: "Crimes in the Elderly Statute (Law 10.741/03)", pt: "Crimes do Estatuto do Idoso - Lei nº 10.741/03"}
+            syllabus:
+              anki_cards: ["Crimes do Estatuto do Idoso - Lei nº 10.741/03"]
+            requires: []
+          - id: dir.lpe.interceptacao
+            name: {en: "Telephone interception (Law 9.296/96)", pt: "Lei de Interceptação Telefônica - Lei nº 9.296/96"}
+            syllabus:
+              anki_cards: ["Lei de Interceptação Telefônica - Lei nº 9.296/96"]
+            requires: []
+          - id: dir.lpe.deficiencia
+            name: {en: "Crimes in the Statute of Persons with Disabilities (Law 13.146/15)", pt: "Crimes do Estatuto da Pessoa com Deficiência - Lei nº 13.146/15"}
+            syllabus:
+              anki_cards: ["Crimes do Estatuto da Pessoa com Deficiência - Lei nº 13.146/15"]
+            requires: []
+          - id: dir.lpe.contravencoes
+            name: {en: "Criminal misdemeanors (Decree-Law 3.688/41)", pt: "Lei de Contravenções Penais - Decreto Lei nº 3.688/41"}
+            syllabus:
+              anki_cards: ["Lei de Contravenções Penais - Decreto Lei nº 3.688/41"]
+            requires: []
+          - id: dir.lpe.delegado
+            name: {en: "Investigation led by the police chief (Law 12.830/13)", pt: "Investigação Conduzida por Delegado de Polícia - Lei 12.830/13"}
+            syllabus:
+              anki_cards: ["Investigação Conduzida por Delegado de Polícia - Lei 12.830/13"]
+            requires: []
+          - id: dir.lpe.marco_civil
+            name: {en: "Internet Civil Framework (Law 12.965/2014)", pt: "Marco Civil da Internet - Lei 12.965/2014"}
+            syllabus:
+              anki_cards: ["Marco Civil da Internet - Lei 12.965/2014"]
+            requires: []
+          - id: dir.lpe.identificacao_criminal
+            name: {en: "Criminal identification (Law 12.037/09)", pt: "Lei de Identificação Criminal - Lei nº 12.037/09"}
+            syllabus:
+              anki_cards: ["Lei de Identificação Criminal - Lei nº 12.037/09"]
+            requires: []
+          - id: dir.lpe.responsabilidade
+            name: {en: "Crimes of responsibility (Decree-Law 201/67, Laws 1.079/50 and 8.176/91)", pt: "Crimes de Responsabilidade (Decreto-Lei nº 201/67, Lei nº 1.079/50 e Lei nº 8.176/91, e alterações)"}
+            syllabus:
+              anki_cards: ["Crimes de Responsabilidade (Decreto-Lei nº 201/67, Lei nº 1.079/50 e Lei nº 8.176/91, e alterações)"]
+            requires: []
+          - id: dir.lpe.henry_borel
+            name: {en: "Henry Borel Law (Law 14.344/22)", pt: "Lei Henry Borel - Lei nº 14.344/22"}
+            syllabus:
+              anki_cards: ["Lei Henry Borel - Lei nº 14.344/22"]
+            requires: []
+          - id: dir.lpe.eleitorais
+            name: {en: "Electoral crimes (Electoral Code)", pt: "Crimes Eleitorais - Código Eleitoral"}
+            syllabus:
+              anki_cards: ["Crimes Eleitorais - Código Eleitoral"]
+            requires: []
+          - id: dir.lpe.economia_popular
+            name: {en: "Crimes against the popular economy (Law 1.521/51)", pt: "Crimes Contra a Economia Popular - Lei n° 1.521/51"}
+            syllabus:
+              anki_cards: ["Crimes Contra a Economia Popular - Lei n° 1.521/51"]
+            requires: []
+          - id: dir.lpe.documentos_identificacao
+            name: {en: "Presentation and use of personal identification documents (Law 5.553/68)", pt: "Lei de Apresentação e Uso de Documentos de Identificação Pessoal - Lei n° 5.553/68"}
+            syllabus:
+              anki_cards: ["Lei de Apresentação e Uso de Documentos de Identificação Pessoal - Lei n° 5.553/68"]
+            requires: []
+          - id: dir.lpe.terrorismo
+            name: {en: "Terrorism (Law 13.260/16)", pt: "Lei de Terrorismo - Lei nº 13.260/16"}
+            syllabus:
+              anki_cards: ["Lei de Terrorismo - Lei nº 13.260/16"]
+            requires: []
+          - id: dir.lpe.prisao_temporaria
+            name: {en: "Temporary arrest (Law 7.960/89)", pt: "Lei de Prisão Temporária - Lei nº 7.960/89"}
+            syllabus:
+              anki_cards: ["Lei de Prisão Temporária - Lei nº 7.960/89"]
+            requires: []
+          - id: dir.lpe.depoimento_especial
+            name: {en: "Special testimony of children and adolescents (Law 13.431/17)", pt: "Lei de Depoimento Especial - Lei nº 13.431/17"}
+            syllabus:
+              anki_cards: ["Lei de Depoimento Especial - Lei nº 13.431/17"]
+            requires: []
+          - id: dir.lpe.abuso_autoridade
+            name: {en: "Abuse of authority (Law 13.869/19)", pt: "Lei de Abuso de Autoridade - Lei nº 13.869/19"}
+            syllabus:
+              anki_cards: ["Lei de Abuso de Autoridade - Lei nº 13.869/19"]
+            requires: []
