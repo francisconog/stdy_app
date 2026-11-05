@@ -1,5 +1,6 @@
 /** TanStack Query hooks: one per endpoint the UI uses. Query keys are listed here so invalidation stays in sync. */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { api, ApiError, unwrap, type Schemas } from "./client";
 
 export const keys = {
@@ -13,6 +14,9 @@ export const keys = {
   overview: (filters: QuestionFilters) => ["overview", filters] as const,
   session: (id: number) => ["session", id] as const,
   sessionNext: (id: number) => ["session", id, "next"] as const,
+  profile: ["profile"] as const,
+  home: ["home"] as const,
+  progress: (exam?: string) => ["progress", exam ?? "all"] as const,
 };
 
 /** The two kinds of content, and the app's two sections: Exams (questions) and Flashcards (decks). */
@@ -116,6 +120,8 @@ export function useAnswer(uid: string) {
       client.invalidateQueries({ queryKey: ["questions"] }); // seen/correct markers in lists
       client.invalidateQueries({ queryKey: keys.question(uid) }); // the record shown on the page
       client.invalidateQueries({ queryKey: ["overview"] });
+      client.invalidateQueries({ queryKey: keys.home });
+      client.invalidateQueries({ queryKey: ["progress"] });
     },
   });
 }
@@ -131,6 +137,8 @@ export function useRate(uid: string) {
       client.invalidateQueries({ queryKey: ["overview"] });
       client.invalidateQueries({ queryKey: ["questions"] }); // status=repeat lists
       client.invalidateQueries({ queryKey: keys.question(uid), exact: true }); // the "in repeat queue" tag
+      client.invalidateQueries({ queryKey: keys.home });
+      client.invalidateQueries({ queryKey: ["progress"] });
     },
   });
 }
@@ -220,5 +228,102 @@ export function useEndSession(id: number) {
   return useMutation({
     mutationFn: () => unwrap(api.POST("/api/study/sessions/{session_id}/end", { params: { path: { session_id: id } } })),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.session(id) }),
+  });
+}
+
+// --- the user's account (/api/me) ---------------------------------------------------------------------
+export type Profile = Schemas["ProfileOut"];
+
+export function useProfile() {
+  return useQuery({ queryKey: keys.profile, queryFn: () => unwrap(api.GET("/api/me/profile")) });
+}
+
+/** After a profile change: the new profile, and the name in the top bar (/auth/me). */
+function useProfileSaved() {
+  const client = useQueryClient();
+  return (profile: Profile) => {
+    client.setQueryData(keys.profile, profile);
+    client.invalidateQueries({ queryKey: keys.me });
+    client.invalidateQueries({ queryKey: keys.home }); // daily goal, next exam
+  };
+}
+
+export function useSaveProfile() {
+  const saved = useProfileSaved();
+  return useMutation({
+    mutationFn: (body: Schemas["ProfileIn"]) => unwrap(api.PUT("/api/me/profile", { body })),
+    onSuccess: saved,
+  });
+}
+
+export function useSaveEducation() {
+  const saved = useProfileSaved();
+  return useMutation({
+    mutationFn: (body: Schemas["EducationIO"][]) => unwrap(api.PUT("/api/me/education", { body })),
+    onSuccess: saved,
+  });
+}
+
+export function useSaveTargetExams() {
+  const saved = useProfileSaved();
+  return useMutation({
+    mutationFn: (body: Schemas["TargetExamIn"][]) => unwrap(api.PUT("/api/me/target-exams", { body })),
+    onSuccess: saved,
+  });
+}
+
+export function useChangeEmail() {
+  const saved = useProfileSaved();
+  return useMutation({
+    mutationFn: (body: Schemas["EmailIn"]) => unwrap(api.POST("/api/me/email", { body })),
+    onSuccess: saved,
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (body: Schemas["PasswordIn"]) => unwrap(api.POST("/api/me/password", { body })),
+  });
+}
+
+/** Days in the stats are the user's days: save the browser's time zone when the server has another one. Not a
+ * setting the user sees; runs once per visit. */
+export function useSyncTimeZone(enabled: boolean) {
+  const client = useQueryClient();
+  const profile = useQuery({ queryKey: keys.profile, queryFn: () => unwrap(api.GET("/api/me/profile")), enabled });
+  const zone = browserTimeZone();
+  const save = useMutation({
+    mutationFn: (time_zone: string) => unwrap(api.PUT("/api/me/time-zone", { body: { time_zone } })),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.profile });
+      client.invalidateQueries({ queryKey: keys.home });
+    },
+  });
+  const current = profile.data?.time_zone;
+  const { mutate, isIdle } = save;
+  useEffect(() => {
+    if (zone && current !== undefined && current !== zone && isIdle) mutate(zone);
+  }, [zone, current, isIdle, mutate]);
+}
+
+function browserTimeZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
+// --- the home page ----------------------------------------------------------------------------------
+export function useHome() {
+  return useQuery({ queryKey: keys.home, queryFn: () => unwrap(api.GET("/api/study/home")) });
+}
+
+/** Per subject with exam questions: how far the user got (in one exam, if given). */
+export function useProgress(exam?: string) {
+  return useQuery({
+    queryKey: keys.progress(exam),
+    queryFn: () => unwrap(api.GET("/api/study/progress", { params: { query: { exam } } })),
+    placeholderData: keepPreviousData,
   });
 }

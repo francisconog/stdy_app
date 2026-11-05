@@ -59,7 +59,10 @@ erDiagram
 | `study_card` | per user | FSRS memory state per user × subject (exam questions) or × flashcard (what is scheduled) |
 | `study_reviewlog` | per user | Every FSRS review of a subject card (append-only) |
 | **Users** | | |
-| `accounts_user` | – | Users (custom model; all per-user data points here) |
+| `accounts_user` | – | Users (custom model; all per-user data points here). E-mail unique ignoring case, when set |
+| `accounts_profile` | per user | Personal information, address, goals, time zone (all optional) |
+| `accounts_education` | per user | Education entries (formação), in the user's order |
+| `accounts_targetexam` | per user | Exams the user is preparing for, with dates |
 | `accounts_user_groups`, `accounts_user_user_permissions` | – | Django auth links (unused for now) |
 | **Django internals** | | |
 | `auth_group`, `auth_group_permissions`, `auth_permission` | 56 perms | Django permission system |
@@ -425,6 +428,72 @@ Students no longer see shareable content by default (e.g. POSCOMP): only what th
 | `revoked_at`, `revoked_by_id` | timestamp / FK, null | Set by an admin; never deleted, so the history stays |
 
 Index (`user`, `edition`). Several grants may exist for one pair (history); one active grant is enough.
+
+## Users and personal data
+
+Personal data is kept out of `accounts_user` (the login table) and is reached only through `/api/me` (the
+logged-in user's own rows, no ids in URLs) and the admin's user screen (admins only); see
+[security.md](security.md#personal-data). Everything is optional: collect only what is used (LGPD). The CPF and a
+required address will come with payments (at checkout), not before.
+
+`accounts_user.email` is unique ignoring case (constraint `unique_email`, on `Lower(email)` where not empty);
+changing it through the app needs the password. It will be required at sign-up.
+
+### `accounts_profile`
+
+One per user (`user_id` is the primary key; CASCADE), created the first time it's read or saved.
+
+| column | type | notes |
+|---|---|---|
+| `full_name` | varchar(150) | One field: Brazilian names don't split into first/last cleanly |
+| `preferred_name` | varchar(60) | What the app calls the user (top bar, home page); else the full name's first word, else the username (`User.display_name`) |
+| `birth_date` | date, null | 1900 to today |
+| `phone` | varchar(20) | Digits only (DDD + number, 10–13 digits) |
+| `postal_code` | varchar(8) | CEP, 8 digits. The app fills the rest from ViaCEP (in the browser) |
+| `street`, `number`, `complement`, `district`, `city` | varchar | Address; `district` = bairro |
+| `state` | varchar(2) | UF (`BR_STATES`) |
+| `goals` | text | What the user is studying for, in their words (≤ 2000 characters) |
+| `daily_goal` | smallint, null | Answers per day: the progress bar on the home page |
+| `time_zone` | varchar(64) | IANA name, saved automatically from the browser (not shown as a setting); "today", streaks and the activity calendar use it. Empty = the server's (UTC) |
+| `updated_at` | timestamp | |
+
+### `accounts_education`
+
+| column | type | notes |
+|---|---|---|
+| `user_id` | FK → `accounts_user` | CASCADE |
+| `level` | varchar | `high_school`, `technical`, `bachelor` (graduação), `specialization` (incl. MBA), `master`, `doctorate`, `other` |
+| `course`, `institution` | varchar(150) | |
+| `start_year`, `end_year` | smallint, null | 1940–2100; the end can't come before the start; for one in progress, the expected end |
+| `status` | varchar | `in_progress`, `completed`, `incomplete` |
+| `position` | smallint | Order shown; the API replaces the whole list (max 20) |
+
+### `accounts_targetexam`
+
+| column | type | notes |
+|---|---|---|
+| `user_id` | FK → `accounts_user` | CASCADE |
+| `name` | varchar(150) | As the user wrote it: an exam of the app or any other (a public-service exam, ...) |
+| `exam_id` | FK → `content_exam`, null | SET_NULL. Set automatically when the name is the title or slug of an exam the user can see; never one they can't (no existence leak) |
+| `date` | date, null | The exam's date: the nearest future one is the home page's countdown |
+| `position` | smallint | Order shown; the API replaces the whole list (max 20) |
+
+## Home page numbers
+
+No tables: `study/stats.py` computes them from the study tables on each request (`GET /api/study/home`,
+`GET /api/study/progress`), limited to content the user can still see, except their activity history.
+
+- **today**: due subjects and flashcards, the repeat queue, new questions/flashcards, answers today vs. `daily_goal`;
+- **activity**: answers per day for 26 weeks, current and longest streak (a streak survives until the end of the
+  day after the last answer), the last 7 days vs. the 7 before (answers, % right, time: `time_spent_ms`, each
+  answer counting at most 5 minutes);
+- **forecast**: reviews due per day for 7 days (overdue ones count today): subject cards and flashcard cards;
+- **weak spots**: subjects with the lowest share of right answers in the last 90 days (at least 5 answers), top 5;
+- **progress** (per subject with exam questions, optionally one exam): questions, seen, answers, right, FSRS
+  retrievability of the subject's card and its next review;
+- **next exam**: the nearest `accounts_targetexam` with a date from today on.
+
+All days are the user's days (`accounts_profile.time_zone`).
 
 ## How the data gets there
 

@@ -44,7 +44,8 @@ friends; **Medium** = fix before going public / taking payments; **Low** = good 
 | Network exposure (dev stack) | Fixed: localhost only | Low |
 | API schema/docs exposure | Admins only | Low |
 | Licensing (copyrighted content) | Fails closed | Low |
-| Repository contents (`backend/data`) | **Not done** | High if the repo is ever pushed |
+| Personal data (profile, address, education) | Own rows only, admins in the admin; minimal collection | Low |
+| Repository contents (`backend/data`) | Git-ignored (but the data needs its own backup) | Low |
 | Production settings (HTTPS, headers, media server) | **Not done** (no production yet) | High at deployment |
 
 ## Checks and measures
@@ -188,14 +189,39 @@ Test: `test_api_docs_are_for_admins`.
 content to anyone but its owner and admins; anything sold must come from `for_paid_decks()` (never `private` or
 `owned`). Tests: `tests/test_app.py` (licensing), `test_visibility`.
 
+### Personal data: Low
+
+Users' personal information (name, birth date, phone, address, education, goals) is personal data under the LGPD.
+
+- **No IDOR by construction**: `/api/me/*` (`accounts/me.py`) reads and writes `request.user`'s rows only and takes
+  no ids; education and target exams are replaced as whole lists, so they need no ids either. Test:
+  `test_each_user_sees_only_their_own`.
+- **Kept apart**: the data lives in `accounts_profile`, `accounts_education` and `accounts_targetexam`, not on the
+  login table. In the admin it's only on the user screen, which owners can't open (they have no user
+  permissions); the grant form shows owners a username, nothing else.
+- **Minimal collection**: everything is optional. The CPF isn't collected, and the address isn't required, until
+  payments need them (at checkout).
+- **Account takeover**: changing the e-mail or the password needs the current password, throttled per user at
+  the login rate (`PasswordCheckThrottle`); new passwords go through Django's validators; a password change
+  keeps the current session and ends the others (`update_session_auth_hash`). Tests: `test_change_email_*`,
+  `test_change_password`, `test_password_checks_are_throttled`.
+- **Input**: validated server-side (lengths, CEP and phone as digits, UF list, plausible dates, IANA time zones);
+  React escapes everything shown.
+- **ViaCEP**: the address lookup runs in the browser and sends only the 8 CEP digits, without cookies or referrer
+  (`frontend/src/lib/cep.ts`); its answer is used as plain strings in form fields. A content security policy
+  (to-do #2) must allow `connect-src https://viacep.com.br`.
+- **Target exams** link to an app exam only when the user can see it, so they don't reveal which exams exist.
+- **E-mail uniqueness** (database constraint, ignoring case) means changing to an address in use says so: an
+  existence check, limited to logged-in users and throttled (to-do #14).
+
 ## To-do
 
 Not done yet, most urgent first.
 
 | # | Item | Risk | Notes |
 |---|---|---|---|
-| 1 | Keep `backend/data/` out of git (copyrighted GRE PDFs, paid `.apkg` decks, paid LLM outputs) | **High** if the repo is pushed | `.gitignore` doesn't exclude it today. Ignore everything but `taxonomy.yaml` and docs, or keep the repo private and back the data up elsewhere |
-| 2 | Production settings: HTTPS only, HSTS, `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT`, a content security policy for the SPA; pass `manage.py check --deploy` | **High** at deployment | Nothing is deployed yet |
+| 1 | Back up `backend/data/` (copyrighted GRE PDFs, paid `.apkg` decks, paid LLM outputs) outside git | Medium | Done: git ignores it except `taxonomy.yaml` and `LABELING_PIPELINE.md`; it now exists only on this disk |
+| 2 | Production settings: HTTPS only, HSTS, `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT`, a content security policy for the SPA (`connect-src 'self' https://viacep.com.br`); pass `manage.py check --deploy` | **High** at deployment | Nothing is deployed yet |
 | 3 | Production media: X-Accel-Redirect (or X-Sendfile) with `MEDIA_ROOT` internal-only | **High** at deployment | The view is ready (`DJANGO_MEDIA_ACCEL_REDIRECT`) |
 | 4 | Upload size limit at the web server (`client_max_body_size`) | Medium | Django checks the size, but only after receiving the file |
 | 5 | Brute force: shared cache (Redis) for throttles, per-account lockout, throttle the admin login (`/admin/login/`) too | Medium | Before going public |
@@ -207,5 +233,8 @@ Not done yet, most urgent first.
 | 11 | Session lifetime: shorter `SESSION_COOKIE_AGE`, logout everywhere on password change | Low | Django default is 2 weeks |
 | 12 | Parse uploads in a background worker / separate process | Low | Owners are trusted today |
 | 13 | Database user with least privilege for the app (no superuser) and encrypted backups | Low | At deployment |
-| 14 | Owners can tell whether a username/e-mail exists (grant form) | Low | Owners are trusted; revisit with self-service owners |
+| 14 | Account existence can be learned: owners' grant form (username/e-mail), and changing one's e-mail to an address in use | Low | Owners are trusted; the e-mail change needs the password and is throttled. Revisit with sign-up (answer the same way whether or not the address exists, and confirm by e-mail) |
 | 15 | Testing grants open private content to their account | Low now, **High** in production | Revoke them (admin, filter source = testing) before the app is public, or drop testing grants and use a copy of the database for tests |
+| 16 | Personal data rights (LGPD): download my data, delete my account; a privacy notice saying what is collected and why | Medium | Before the app is public |
+| 17 | CPF and billing address at checkout: validate the CPF check digits, store only what the payment provider and invoices need | Medium | With payments (#7) |
+| 18 | Verify a changed e-mail before it replaces the old one (link sent to the new address, notice to the old) | Medium | With sign-up and password reset (#8) |

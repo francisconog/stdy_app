@@ -12,7 +12,7 @@ The project has three parts:
 |---|---|---|
 | `backend/ingest/` | Pipeline: exam PDFs / Anki decks → structured questions (`exams/<edition>.json`) → subject labels | [backend/ingest/README.md](backend/ingest/README.md) |
 | `backend/` | Django + Django Ninja API + Postgres: content, roles and access, study data, admin | [backend/README.md](backend/README.md) |
-| `frontend/` | React + Vite + TanStack Query: the Exams and Flashcards sections, question pages, study sessions | [frontend/README.md](frontend/README.md) |
+| `frontend/` | React + Vite + TanStack Query: the home page (stats), the Exams and Flashcards sections, question pages, study sessions, the account page | [frontend/README.md](frontend/README.md) |
 
 ## Quick start
 

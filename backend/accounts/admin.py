@@ -1,7 +1,30 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from accounts.models import User
+from accounts.models import Education, Profile, TargetExam, User
+
+
+class ProfileInline(admin.StackedInline):
+    """Personal data: on the user's screen only, which only admins can open."""
+    model = Profile
+    can_delete = False
+    readonly_fields = ["time_zone", "updated_at"]
+    fieldsets = [
+        (None, {"fields": ["full_name", "preferred_name", "birth_date", "phone"]}),
+        ("Address", {"fields": ["postal_code", "street", "number", "complement", "district", "city", "state"]}),
+        ("Goals", {"fields": ["goals", "daily_goal"]}),
+        (None, {"fields": ["time_zone", "updated_at"]}),
+    ]
+
+
+class EducationInline(admin.TabularInline):
+    model = Education
+    extra = 0
+
+
+class TargetExamInline(admin.TabularInline):
+    model = TargetExam
+    extra = 0
 
 
 @admin.register(User)
@@ -17,4 +40,5 @@ class UserAdmin(BaseUserAdmin):
         ("Access", {"fields": ["role", "is_active", "is_staff", "is_superuser"]}),
         ("Dates", {"fields": ["last_login", "date_joined"]}),
     ]
+    inlines = [ProfileInline, EducationInline, TargetExamInline]
     add_fieldsets = [(None, {"classes": ["wide"], "fields": ["username", "email", "role", "password1", "password2"]})]

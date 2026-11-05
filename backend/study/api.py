@@ -1,5 +1,5 @@
 """Study endpoints: answering and rating, the repeat queue, study sessions. All rules live in study/services.py."""
-from datetime import datetime
+from datetime import date, datetime
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -8,7 +8,7 @@ from ninja import Query, Router, Schema, Status
 
 from content.api import Error, ExplanationIn, ExplanationOut, QuestionFilters, explanation_out
 from content.models import ItemType, Question
-from study import services
+from study import services, stats
 from study.models import Attempt, Card, Mode, QuestionRecord, ReviewLog, StudySession
 
 router = Router(tags=["study"])
@@ -161,6 +161,8 @@ class DeckOut(Schema):
     due: int = SchemaField(description="Due for review now (learning steps included)")
     learning: int = SchemaField(description="Of the due ones, in a learning step")
     next_due: datetime | None = SchemaField(description="The deck's next review, due or not")
+    in_learning: int = SchemaField(description="Answered, still in learning steps (due or not)")
+    learned: int = SchemaField(description="Out of the learning steps")
 
 
 @router.get("/study/decks", response=list[DeckOut])
@@ -251,3 +253,91 @@ def session_end(request, session_id: int):
     session = _own_session(request, session_id)
     summary = services.end_session(session, timezone.now())
     return {**vars(summary), "subjects": [vars(s) for s in summary.subjects], "ended_at": session.ended_at}
+
+
+# --- home page -------------------------------------------------------------------------------------------
+class TodayOut(Schema):
+    due_subjects: int = SchemaField(description="Subjects due for review (exam questions)")
+    due_flashcards: int
+    repeat: int = SchemaField(description="Questions in the repeat queue")
+    new_questions: int
+    new_flashcards: int
+    answered: int = SchemaField(description="Answers given today (the user's day)")
+    correct: int
+    daily_goal: int | None
+
+
+class DayOut(Schema):
+    date: date
+    answers: int
+    correct: int
+
+
+class ActivityOut(Schema):
+    start: date = SchemaField(description="First day of the calendar")
+    today: date = SchemaField(description="Today, in the user's time zone")
+    streak: int = SchemaField(description="Days in a row with answers, up to today (or yesterday)")
+    longest_streak: int
+    days: list[DayOut] = SchemaField(description="Only days with answers")
+
+
+class TotalsOut(Schema):
+    answers: int
+    correct: int
+    minutes: int = SchemaField(description="Time spent answering (each answer counts at most 5 minutes)")
+
+
+class ForecastDay(Schema):
+    date: date
+    subjects: int = SchemaField(description="Subject reviews due that day (overdue ones count today)")
+    flashcards: int
+
+
+class WeakSpot(Schema):
+    subject_id: str
+    item_type: ItemType
+    answers: int = SchemaField(description="Graded answers in the last 90 days")
+    correct: int
+
+
+class NextExam(Schema):
+    name: str
+    exam: str | None
+    date: date
+    days: int
+
+
+class HomeOut(Schema):
+    today: TodayOut
+    activity: ActivityOut
+    week: TotalsOut = SchemaField(description="The last 7 days, today included")
+    previous_week: TotalsOut = SchemaField(description="The 7 days before")
+    forecast: list[ForecastDay]
+    decks: list[DeckOut]
+    weak: list[WeakSpot] = SchemaField(description="Subjects answered wrong most often lately (worst first)")
+    flagged: int
+    next_exam: NextExam | None = SchemaField(description="The nearest target exam with a date")
+
+
+@router.get("/study/home", response=HomeOut)
+def home(request):
+    """Everything the home page shows, in one call."""
+    h = stats.home(request.user)
+    return {**vars(h), "decks": [vars(d) for d in h.decks], "week": vars(h.week),
+            "previous_week": vars(h.previous_week)}
+
+
+class SubjectProgress(Schema):
+    subject_id: str
+    questions: int = SchemaField(description="Exam questions the user can see (of the exam, if filtered)")
+    seen: int = SchemaField(description="Of those, answered at least once")
+    answers: int = SchemaField(description="Graded answers to those questions")
+    correct: int
+    retrievability: float | None = SchemaField(description="FSRS chance of recalling the subject now; null if never reviewed")
+    due: datetime | None = SchemaField(description="The subject's next review")
+
+
+@router.get("/study/progress", response=list[SubjectProgress])
+def progress(request, exam: str | None = None):
+    """Per subject with exam questions: how far the user got (optionally within one exam)."""
+    return stats.progress(request.user, exam)

@@ -93,6 +93,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Profile */
+        get: operations["accounts_me_get_profile"];
+        /** Save Profile */
+        put: operations["accounts_me_save_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/education": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Education
+         * @description Replaces the user's education list (in this order).
+         */
+        put: operations["accounts_me_save_education"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/target-exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Target Exams
+         * @description Replaces the user's target exams (in this order). A name that is an exam the user can see in the app
+         *     (its title or slug) is linked to it; others are kept as written.
+         */
+        put: operations["accounts_me_save_target_exams"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/time-zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Time Zone
+         * @description Set by the app from the browser (not a setting the user sees): days in stats are the user's days.
+         */
+        put: operations["accounts_me_save_time_zone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Email */
+        post: operations["accounts_me_change_email"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Password */
+        post: operations["accounts_me_change_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/taxonomy": {
         parameters: {
             query?: never;
@@ -388,6 +501,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/study/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home
+         * @description Everything the home page shows, in one call.
+         */
+        get: operations["study_api_home"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/study/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progress
+         * @description Per subject with exam questions: how far the user got (optionally within one exam).
+         */
+        get: operations["study_api_progress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -410,6 +563,11 @@ export interface components {
              * @description admin | owner | student
              */
             role: string;
+            /**
+             * Display Name
+             * @description Preferred name, else first name, else username
+             */
+            display_name: string;
         };
         /** Error */
         Error: {
@@ -422,6 +580,238 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /** EducationIO */
+        EducationIO: {
+            level: components["schemas"]["Level"];
+            /**
+             * Course
+             * @default
+             */
+            course: string;
+            /**
+             * Institution
+             * @default
+             */
+            institution: string;
+            /** Start Year */
+            start_year?: number | null;
+            /** End Year */
+            end_year?: number | null;
+            /** @default completed */
+            status: components["schemas"]["Status"];
+        };
+        /**
+         * Level
+         * @enum {string}
+         */
+        Level: "high_school" | "technical" | "bachelor" | "specialization" | "master" | "doctorate" | "other";
+        /** ProfileOut */
+        ProfileOut: {
+            /**
+             * Full Name
+             * @default
+             */
+            full_name: string;
+            /**
+             * Preferred Name
+             * @default
+             */
+            preferred_name: string;
+            /** Birth Date */
+            birth_date?: string | null;
+            /**
+             * Phone
+             * @description Any format; stored as digits (DDD + number)
+             * @default
+             */
+            phone: string;
+            /**
+             * Postal Code
+             * @description CEP, any format; stored as 8 digits
+             * @default
+             */
+            postal_code: string;
+            /**
+             * Street
+             * @default
+             */
+            street: string;
+            /**
+             * Number
+             * @default
+             */
+            number: string;
+            /**
+             * Complement
+             * @default
+             */
+            complement: string;
+            /**
+             * District
+             * @default
+             */
+            district: string;
+            /**
+             * City
+             * @default
+             */
+            city: string;
+            /**
+             * State
+             * @description UF, e.g. CE
+             * @default
+             */
+            state: string;
+            /**
+             * Goals
+             * @default
+             */
+            goals: string;
+            /**
+             * Daily Goal
+             * @description Answers per day
+             */
+            daily_goal?: number | null;
+            /** Username */
+            username: string;
+            /** Email */
+            email: string;
+            /** Role */
+            role: string;
+            /**
+             * Date Joined
+             * Format: date
+             */
+            date_joined: string;
+            /** Display Name */
+            display_name: string;
+            /** Time Zone */
+            time_zone: string;
+            /** Education */
+            education: components["schemas"]["EducationIO"][];
+            /** Target Exams */
+            target_exams: components["schemas"]["TargetExamOut"][];
+        };
+        /**
+         * Status
+         * @enum {string}
+         */
+        Status: "in_progress" | "completed" | "incomplete";
+        /** TargetExamOut */
+        TargetExamOut: {
+            /** Name */
+            name: string;
+            /** Date */
+            date: string | null;
+            /**
+             * Exam
+             * @description Slug of the app's exam with this name, if the user can see it
+             */
+            exam: string | null;
+        };
+        /**
+         * ProfileIn
+         * @description Everything optional except where noted; empty strings clear a field.
+         */
+        ProfileIn: {
+            /**
+             * Full Name
+             * @default
+             */
+            full_name: string;
+            /**
+             * Preferred Name
+             * @default
+             */
+            preferred_name: string;
+            /** Birth Date */
+            birth_date?: string | null;
+            /**
+             * Phone
+             * @description Any format; stored as digits (DDD + number)
+             * @default
+             */
+            phone: string;
+            /**
+             * Postal Code
+             * @description CEP, any format; stored as 8 digits
+             * @default
+             */
+            postal_code: string;
+            /**
+             * Street
+             * @default
+             */
+            street: string;
+            /**
+             * Number
+             * @default
+             */
+            number: string;
+            /**
+             * Complement
+             * @default
+             */
+            complement: string;
+            /**
+             * District
+             * @default
+             */
+            district: string;
+            /**
+             * City
+             * @default
+             */
+            city: string;
+            /**
+             * State
+             * @description UF, e.g. CE
+             * @default
+             */
+            state: string;
+            /**
+             * Goals
+             * @default
+             */
+            goals: string;
+            /**
+             * Daily Goal
+             * @description Answers per day
+             */
+            daily_goal?: number | null;
+        };
+        /** TargetExamIn */
+        TargetExamIn: {
+            /** Name */
+            name: string;
+            /** Date */
+            date?: string | null;
+        };
+        /** TimeZoneIn */
+        TimeZoneIn: {
+            /**
+             * Time Zone
+             * @description IANA name from the browser, e.g. America/Fortaleza
+             */
+            time_zone: string;
+        };
+        /** EmailIn */
+        EmailIn: {
+            /** Email */
+            email: string;
+            /**
+             * Password
+             * @description The current password
+             */
+            password: string;
+        };
+        /** PasswordIn */
+        PasswordIn: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
         };
         /**
          * ItemType
@@ -899,6 +1289,16 @@ export interface components {
              * @description The deck's next review, due or not
              */
             next_due: string | null;
+            /**
+             * In Learning
+             * @description Answered, still in learning steps (due or not)
+             */
+            in_learning: number;
+            /**
+             * Learned
+             * @description Out of the learning steps
+             */
+            learned: number;
         };
         /** SessionOut */
         SessionOut: {
@@ -969,6 +1369,181 @@ export interface components {
             subjects: components["schemas"]["SubjectResultOut"][];
             /** Ended At */
             ended_at: string | null;
+        };
+        /** ActivityOut */
+        ActivityOut: {
+            /**
+             * Start
+             * Format: date
+             * @description First day of the calendar
+             */
+            start: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today, in the user's time zone
+             */
+            today: string;
+            /**
+             * Streak
+             * @description Days in a row with answers, up to today (or yesterday)
+             */
+            streak: number;
+            /** Longest Streak */
+            longest_streak: number;
+            /**
+             * Days
+             * @description Only days with answers
+             */
+            days: components["schemas"]["DayOut"][];
+        };
+        /** DayOut */
+        DayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Answers */
+            answers: number;
+            /** Correct */
+            correct: number;
+        };
+        /** ForecastDay */
+        ForecastDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Subjects
+             * @description Subject reviews due that day (overdue ones count today)
+             */
+            subjects: number;
+            /** Flashcards */
+            flashcards: number;
+        };
+        /** HomeOut */
+        HomeOut: {
+            today: components["schemas"]["TodayOut"];
+            activity: components["schemas"]["ActivityOut"];
+            /** @description The last 7 days, today included */
+            week: components["schemas"]["TotalsOut"];
+            /** @description The 7 days before */
+            previous_week: components["schemas"]["TotalsOut"];
+            /** Forecast */
+            forecast: components["schemas"]["ForecastDay"][];
+            /** Decks */
+            decks: components["schemas"]["DeckOut"][];
+            /**
+             * Weak
+             * @description Subjects answered wrong most often lately (worst first)
+             */
+            weak: components["schemas"]["WeakSpot"][];
+            /** Flagged */
+            flagged: number;
+            /** @description The nearest target exam with a date */
+            next_exam: components["schemas"]["NextExam"] | null;
+        };
+        /** NextExam */
+        NextExam: {
+            /** Name */
+            name: string;
+            /** Exam */
+            exam: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Days */
+            days: number;
+        };
+        /** TodayOut */
+        TodayOut: {
+            /**
+             * Due Subjects
+             * @description Subjects due for review (exam questions)
+             */
+            due_subjects: number;
+            /** Due Flashcards */
+            due_flashcards: number;
+            /**
+             * Repeat
+             * @description Questions in the repeat queue
+             */
+            repeat: number;
+            /** New Questions */
+            new_questions: number;
+            /** New Flashcards */
+            new_flashcards: number;
+            /**
+             * Answered
+             * @description Answers given today (the user's day)
+             */
+            answered: number;
+            /** Correct */
+            correct: number;
+            /** Daily Goal */
+            daily_goal: number | null;
+        };
+        /** TotalsOut */
+        TotalsOut: {
+            /** Answers */
+            answers: number;
+            /** Correct */
+            correct: number;
+            /**
+             * Minutes
+             * @description Time spent answering (each answer counts at most 5 minutes)
+             */
+            minutes: number;
+        };
+        /** WeakSpot */
+        WeakSpot: {
+            /** Subject Id */
+            subject_id: string;
+            item_type: components["schemas"]["ItemType"];
+            /**
+             * Answers
+             * @description Graded answers in the last 90 days
+             */
+            answers: number;
+            /** Correct */
+            correct: number;
+        };
+        /** SubjectProgress */
+        SubjectProgress: {
+            /** Subject Id */
+            subject_id: string;
+            /**
+             * Questions
+             * @description Exam questions the user can see (of the exam, if filtered)
+             */
+            questions: number;
+            /**
+             * Seen
+             * @description Of those, answered at least once
+             */
+            seen: number;
+            /**
+             * Answers
+             * @description Graded answers to those questions
+             */
+            answers: number;
+            /** Correct */
+            correct: number;
+            /**
+             * Retrievability
+             * @description FSRS chance of recalling the subject now; null if never reviewed
+             */
+            retrievability: number | null;
+            /**
+             * Due
+             * @description The subject's next review
+             */
+            due: string | null;
         };
     };
     responses: never;
@@ -1093,6 +1668,220 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    accounts_me_get_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+        };
+    };
+    accounts_me_save_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+        };
+    };
+    accounts_me_save_education: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EducationIO"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    accounts_me_save_target_exams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetExamIn"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    accounts_me_save_time_zone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeZoneIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    accounts_me_change_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    accounts_me_change_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1594,6 +2383,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SummaryOut"];
+                };
+            };
+        };
+    };
+    study_api_home: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
+                };
+            };
+        };
+    };
+    study_api_progress: {
+        parameters: {
+            query?: {
+                exam?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectProgress"][];
                 };
             };
         };

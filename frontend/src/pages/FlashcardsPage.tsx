@@ -8,7 +8,6 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Schemas } from "../api/client";
 import { useDecks, useStartSession, type QuestionFilters } from "../api/hooks";
 import { QuestionList } from "../components/QuestionList";
-import { useRememberSection } from "../lib/sections";
 import { formatDue } from "../lib/time";
 
 type Deck = Schemas["DeckOut"];
@@ -21,7 +20,6 @@ function studiable(d: Deck): boolean {
 }
 
 export function FlashcardsPage() {
-  useRememberSection("flashcard");
   const [params] = useSearchParams();
   const decks = useDecks();
   const exam = params.get("exam");

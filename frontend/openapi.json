@@ -143,6 +143,310 @@
         ]
       }
     },
+    "/api/me/profile": {
+      "get": {
+        "operationId": "accounts_me_get_profile",
+        "summary": "Get Profile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "accounts_me_save_profile",
+        "summary": "Save Profile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/me/education": {
+      "put": {
+        "operationId": "accounts_me_save_education",
+        "summary": "Save Education",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Replaces the user's education list (in this order).",
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/EducationIO"
+                },
+                "title": "Data",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/me/target-exams": {
+      "put": {
+        "operationId": "accounts_me_save_target_exams",
+        "summary": "Save Target Exams",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Replaces the user's target exams (in this order). A name that is an exam the user can see in the app\n(its title or slug) is linked to it; others are kept as written.",
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/TargetExamIn"
+                },
+                "title": "Data",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/me/time-zone": {
+      "put": {
+        "operationId": "accounts_me_save_time_zone",
+        "summary": "Save Time Zone",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Set by the app from the browser (not a setting the user sees): days in stats are the user's days.",
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeZoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/me/email": {
+      "post": {
+        "operationId": "accounts_me_change_email",
+        "summary": "Change Email",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/me/password": {
+      "post": {
+        "operationId": "accounts_me_change_password",
+        "summary": "Change Password",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/taxonomy": {
       "get": {
         "operationId": "content_api_taxonomy",
@@ -1229,6 +1533,83 @@
           }
         ]
       }
+    },
+    "/api/study/home": {
+      "get": {
+        "operationId": "study_api_home",
+        "summary": "Home",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Everything the home page shows, in one call.",
+        "tags": [
+          "study"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/study/progress": {
+      "get": {
+        "operationId": "study_api_progress",
+        "summary": "Progress",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "exam",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exam"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SubjectProgress"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Per subject with exam questions: how far the user got (optionally within one exam).",
+        "tags": [
+          "study"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1264,13 +1645,19 @@
             "description": "admin | owner | student",
             "title": "Role",
             "type": "string"
+          },
+          "display_name": {
+            "description": "Preferred name, else first name, else username",
+            "title": "Display Name",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "username",
           "email",
-          "role"
+          "role",
+          "display_name"
         ],
         "title": "Me",
         "type": "object"
@@ -1304,6 +1691,458 @@
           "password"
         ],
         "title": "LoginIn",
+        "type": "object"
+      },
+      "EducationIO": {
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "course": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Course",
+            "type": "string"
+          },
+          "institution": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Institution",
+            "type": "string"
+          },
+          "start_year": {
+            "anyOf": [
+              {
+                "maximum": 2100,
+                "minimum": 1940,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Year"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "maximum": 2100,
+                "minimum": 1940,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Status"
+              }
+            ],
+            "default": "completed"
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "title": "EducationIO",
+        "type": "object"
+      },
+      "Level": {
+        "enum": [
+          "high_school",
+          "technical",
+          "bachelor",
+          "specialization",
+          "master",
+          "doctorate",
+          "other"
+        ],
+        "title": "Level",
+        "type": "string"
+      },
+      "ProfileOut": {
+        "properties": {
+          "full_name": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Full Name",
+            "type": "string"
+          },
+          "preferred_name": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Preferred Name",
+            "type": "string"
+          },
+          "birth_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "phone": {
+            "default": "",
+            "description": "Any format; stored as digits (DDD + number)",
+            "maxLength": 30,
+            "title": "Phone",
+            "type": "string"
+          },
+          "postal_code": {
+            "default": "",
+            "description": "CEP, any format; stored as 8 digits",
+            "maxLength": 12,
+            "title": "Postal Code",
+            "type": "string"
+          },
+          "street": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Street",
+            "type": "string"
+          },
+          "number": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Number",
+            "type": "string"
+          },
+          "complement": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Complement",
+            "type": "string"
+          },
+          "district": {
+            "default": "",
+            "maxLength": 100,
+            "title": "District",
+            "type": "string"
+          },
+          "city": {
+            "default": "",
+            "maxLength": 100,
+            "title": "City",
+            "type": "string"
+          },
+          "state": {
+            "default": "",
+            "description": "UF, e.g. CE",
+            "maxLength": 2,
+            "title": "State",
+            "type": "string"
+          },
+          "goals": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Goals",
+            "type": "string"
+          },
+          "daily_goal": {
+            "anyOf": [
+              {
+                "maximum": 1000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Answers per day",
+            "title": "Daily Goal"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "date_joined": {
+            "format": "date",
+            "title": "Date Joined",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "education": {
+            "items": {
+              "$ref": "#/components/schemas/EducationIO"
+            },
+            "title": "Education",
+            "type": "array"
+          },
+          "target_exams": {
+            "items": {
+              "$ref": "#/components/schemas/TargetExamOut"
+            },
+            "title": "Target Exams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "username",
+          "email",
+          "role",
+          "date_joined",
+          "display_name",
+          "time_zone",
+          "education",
+          "target_exams"
+        ],
+        "title": "ProfileOut",
+        "type": "object"
+      },
+      "Status": {
+        "enum": [
+          "in_progress",
+          "completed",
+          "incomplete"
+        ],
+        "title": "Status",
+        "type": "string"
+      },
+      "TargetExamOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "exam": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Slug of the app's exam with this name, if the user can see it",
+            "title": "Exam"
+          }
+        },
+        "required": [
+          "name",
+          "date",
+          "exam"
+        ],
+        "title": "TargetExamOut",
+        "type": "object"
+      },
+      "ProfileIn": {
+        "description": "Everything optional except where noted; empty strings clear a field.",
+        "properties": {
+          "full_name": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Full Name",
+            "type": "string"
+          },
+          "preferred_name": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Preferred Name",
+            "type": "string"
+          },
+          "birth_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "phone": {
+            "default": "",
+            "description": "Any format; stored as digits (DDD + number)",
+            "maxLength": 30,
+            "title": "Phone",
+            "type": "string"
+          },
+          "postal_code": {
+            "default": "",
+            "description": "CEP, any format; stored as 8 digits",
+            "maxLength": 12,
+            "title": "Postal Code",
+            "type": "string"
+          },
+          "street": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Street",
+            "type": "string"
+          },
+          "number": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Number",
+            "type": "string"
+          },
+          "complement": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Complement",
+            "type": "string"
+          },
+          "district": {
+            "default": "",
+            "maxLength": 100,
+            "title": "District",
+            "type": "string"
+          },
+          "city": {
+            "default": "",
+            "maxLength": 100,
+            "title": "City",
+            "type": "string"
+          },
+          "state": {
+            "default": "",
+            "description": "UF, e.g. CE",
+            "maxLength": 2,
+            "title": "State",
+            "type": "string"
+          },
+          "goals": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Goals",
+            "type": "string"
+          },
+          "daily_goal": {
+            "anyOf": [
+              {
+                "maximum": 1000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Answers per day",
+            "title": "Daily Goal"
+          }
+        },
+        "title": "ProfileIn",
+        "type": "object"
+      },
+      "TargetExamIn": {
+        "properties": {
+          "name": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TargetExamIn",
+        "type": "object"
+      },
+      "TimeZoneIn": {
+        "properties": {
+          "time_zone": {
+            "description": "IANA name from the browser, e.g. America/Fortaleza",
+            "maxLength": 64,
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone"
+        ],
+        "title": "TimeZoneIn",
+        "type": "object"
+      },
+      "EmailIn": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "description": "The current password",
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "EmailIn",
+        "type": "object"
+      },
+      "PasswordIn": {
+        "properties": {
+          "current_password": {
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 128,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordIn",
         "type": "object"
       },
       "ItemType": {
@@ -2513,6 +3352,16 @@
             ],
             "description": "The deck's next review, due or not",
             "title": "Next Due"
+          },
+          "in_learning": {
+            "description": "Answered, still in learning steps (due or not)",
+            "title": "In Learning",
+            "type": "integer"
+          },
+          "learned": {
+            "description": "Out of the learning steps",
+            "title": "Learned",
+            "type": "integer"
           }
         },
         "required": [
@@ -2523,7 +3372,9 @@
           "new",
           "due",
           "learning",
-          "next_due"
+          "next_due",
+          "in_learning",
+          "learned"
         ],
         "title": "DeckOut",
         "type": "object"
@@ -2731,6 +3582,374 @@
           "ended_at"
         ],
         "title": "SummaryOut",
+        "type": "object"
+      },
+      "ActivityOut": {
+        "properties": {
+          "start": {
+            "description": "First day of the calendar",
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "today": {
+            "description": "Today, in the user's time zone",
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "streak": {
+            "description": "Days in a row with answers, up to today (or yesterday)",
+            "title": "Streak",
+            "type": "integer"
+          },
+          "longest_streak": {
+            "title": "Longest Streak",
+            "type": "integer"
+          },
+          "days": {
+            "description": "Only days with answers",
+            "items": {
+              "$ref": "#/components/schemas/DayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "today",
+          "streak",
+          "longest_streak",
+          "days"
+        ],
+        "title": "ActivityOut",
+        "type": "object"
+      },
+      "DayOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "answers",
+          "correct"
+        ],
+        "title": "DayOut",
+        "type": "object"
+      },
+      "ForecastDay": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "subjects": {
+            "description": "Subject reviews due that day (overdue ones count today)",
+            "title": "Subjects",
+            "type": "integer"
+          },
+          "flashcards": {
+            "title": "Flashcards",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "subjects",
+          "flashcards"
+        ],
+        "title": "ForecastDay",
+        "type": "object"
+      },
+      "HomeOut": {
+        "properties": {
+          "today": {
+            "$ref": "#/components/schemas/TodayOut"
+          },
+          "activity": {
+            "$ref": "#/components/schemas/ActivityOut"
+          },
+          "week": {
+            "$ref": "#/components/schemas/TotalsOut",
+            "description": "The last 7 days, today included"
+          },
+          "previous_week": {
+            "$ref": "#/components/schemas/TotalsOut",
+            "description": "The 7 days before"
+          },
+          "forecast": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastDay"
+            },
+            "title": "Forecast",
+            "type": "array"
+          },
+          "decks": {
+            "items": {
+              "$ref": "#/components/schemas/DeckOut"
+            },
+            "title": "Decks",
+            "type": "array"
+          },
+          "weak": {
+            "description": "Subjects answered wrong most often lately (worst first)",
+            "items": {
+              "$ref": "#/components/schemas/WeakSpot"
+            },
+            "title": "Weak",
+            "type": "array"
+          },
+          "flagged": {
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "next_exam": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextExam"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The nearest target exam with a date"
+          }
+        },
+        "required": [
+          "today",
+          "activity",
+          "week",
+          "previous_week",
+          "forecast",
+          "decks",
+          "weak",
+          "flagged",
+          "next_exam"
+        ],
+        "title": "HomeOut",
+        "type": "object"
+      },
+      "NextExam": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "exam": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "exam",
+          "date",
+          "days"
+        ],
+        "title": "NextExam",
+        "type": "object"
+      },
+      "TodayOut": {
+        "properties": {
+          "due_subjects": {
+            "description": "Subjects due for review (exam questions)",
+            "title": "Due Subjects",
+            "type": "integer"
+          },
+          "due_flashcards": {
+            "title": "Due Flashcards",
+            "type": "integer"
+          },
+          "repeat": {
+            "description": "Questions in the repeat queue",
+            "title": "Repeat",
+            "type": "integer"
+          },
+          "new_questions": {
+            "title": "New Questions",
+            "type": "integer"
+          },
+          "new_flashcards": {
+            "title": "New Flashcards",
+            "type": "integer"
+          },
+          "answered": {
+            "description": "Answers given today (the user's day)",
+            "title": "Answered",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "daily_goal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Goal"
+          }
+        },
+        "required": [
+          "due_subjects",
+          "due_flashcards",
+          "repeat",
+          "new_questions",
+          "new_flashcards",
+          "answered",
+          "correct",
+          "daily_goal"
+        ],
+        "title": "TodayOut",
+        "type": "object"
+      },
+      "TotalsOut": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "minutes": {
+            "description": "Time spent answering (each answer counts at most 5 minutes)",
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "answers",
+          "correct",
+          "minutes"
+        ],
+        "title": "TotalsOut",
+        "type": "object"
+      },
+      "WeakSpot": {
+        "properties": {
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "item_type": {
+            "$ref": "#/components/schemas/ItemType"
+          },
+          "answers": {
+            "description": "Graded answers in the last 90 days",
+            "title": "Answers",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "subject_id",
+          "item_type",
+          "answers",
+          "correct"
+        ],
+        "title": "WeakSpot",
+        "type": "object"
+      },
+      "SubjectProgress": {
+        "properties": {
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "questions": {
+            "description": "Exam questions the user can see (of the exam, if filtered)",
+            "title": "Questions",
+            "type": "integer"
+          },
+          "seen": {
+            "description": "Of those, answered at least once",
+            "title": "Seen",
+            "type": "integer"
+          },
+          "answers": {
+            "description": "Graded answers to those questions",
+            "title": "Answers",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "retrievability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "FSRS chance of recalling the subject now; null if never reviewed",
+            "title": "Retrievability"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The subject's next review",
+            "title": "Due"
+          }
+        },
+        "required": [
+          "subject_id",
+          "questions",
+          "seen",
+          "answers",
+          "correct",
+          "retrievability",
+          "due"
+        ],
+        "title": "SubjectProgress",
         "type": "object"
       }
     },

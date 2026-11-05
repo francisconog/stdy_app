@@ -5,9 +5,11 @@ import { createBrowserRouter, Link, Navigate, useLocation } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { ApiError } from "./api/client";
 import { keys } from "./api/hooks";
-import { Home, Layout, RequireAuth } from "./components/Layout";
+import { Layout, RequireAuth } from "./components/Layout";
 import { LangProvider } from "./lib/lang";
 import { ThemeProvider } from "./lib/theme";
+import { AccountPage } from "./pages/AccountPage";
+import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { ExamsPage } from "./pages/ExamsPage";
 import { FlashcardsPage } from "./pages/FlashcardsPage";
@@ -38,7 +40,8 @@ const router = createBrowserRouter([
       {
         element: <Layout />,
         children: [
-          { index: true, element: <Home /> },
+          { index: true, element: <HomePage /> },
+          { path: "account", element: <AccountPage /> },
           { path: "exams", element: <ExamsPage /> },
           { path: "flashcards", element: <FlashcardsPage /> },
           { path: "questions", element: <OldQuestionsLink /> },
@@ -52,7 +55,7 @@ const router = createBrowserRouter([
     path: "*",
     element: (
       <p className="center">
-        Page not found. <Link to="/">Go to the start page</Link>
+        Page not found. <Link to="/">Go to the home page</Link>
       </p>
     ),
   },

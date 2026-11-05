@@ -28,11 +28,13 @@ Tables and their columns are described in [data-layer.md](data-layer.md).
 
 | file | contents |
 |---|---|
-| `models.py` | `User(AbstractUser)` with `role` (`Role`: admin / owner / student; `save()` derives `is_staff` / `is_superuser` from it; `is_owner`). All per-user data points here |
-| `api.py` | Auth router (`/api/auth`): `GET csrf` (sets the `csrftoken` cookie), `POST login` (checks CSRF explicitly, since there's no session yet; 400 on bad credentials; `LoginThrottle`: 10 per minute per IP), `POST logout`, `GET me` (with the role) |
-| `admin.py` | `UserAdmin` (admins only): role and active are the controls; staff/superuser shown read-only |
+| `models.py` | `User(AbstractUser)` with `role` (`Role`: admin / owner / student; `save()` derives `is_staff` / `is_superuser` from it; `is_owner`, `display_name`), e-mail unique ignoring case. All per-user data points here. Personal data: `Profile` (name, birth date, phone, address, goals, daily goal, time zone), `Education`, `TargetExam`; `BR_STATES` |
+| `api.py` | Auth router (`/api/auth`): `GET csrf` (sets the `csrftoken` cookie), `POST login` (checks CSRF explicitly, since there's no session yet; 400 on bad credentials; `LoginThrottle`: 10 per minute per IP), `POST logout`, `GET me` (with the role and display name) |
+| `me.py` | The user's own account (`/api/me`): `GET`/`PUT profile` (validates and normalizes: phone and CEP to digits, UF, plausible birth date), `PUT education` and `PUT target-exams` (replace the list; target exams link to an exam the user can see by title or slug), `PUT time-zone` (from the browser), `POST email` and `POST password` (need the current password; `PasswordCheckThrottle`: per user, at the login rate; password validators; the session stays). Only `request.user`'s rows, no ids |
+| `admin.py` | `UserAdmin` (admins only): role and active are the controls; staff/superuser shown read-only; profile, education and target exams inline |
 | `apps.py` | App config |
 | `migrations/0001_initial.py` | Creates `accounts_user` and its group/permission link tables |
+| `migrations/0003_profile.py` | `accounts_profile`, `accounts_education`, `accounts_targetexam`, the unique e-mail constraint |
 
 ## Content: `content/`
 
@@ -59,7 +61,8 @@ Per-user study data with FSRS (library `fsrs`): per subject for exam questions, 
 | `models.py` | `Mode` (practice / study / review / mock_exam). `FsrsProfile` (per-user FSRS settings; `scheduler()` builds a `Scheduler`: py-fsrs without fuzzing, with sub-day intervals rounded to the minute; learning steps for flashcards only). `StudySession`. `Attempt` (append-only answers; question PROTECT). `Attempt.counts_for_schedule`. `QuestionRecord` (per user × question counters, last seen, flag, `repeat_requested_at`, own `explanation`). `Card` (FSRS state per user × subject for exam questions, or × flashcard; `to_fsrs()` / `update_from()` convert to and from `fsrs.Card`). `ReviewLog` (append-only FSRS reviews) |
 | `management/commands/reset_study_data.py` | `python manage.py reset_study_data --user X [--yes]`: erase a user's study history (answers, schedules, sessions, counters), keeping their own explanations |
 | `services.py` | The only way to write study data; the rules are in its docstring. `grade()` (every question kind), `record_attempt()` (attempt + question record), `counts_for_schedule()` (24 h rule, except repeat-queue questions), `rate_attempt()` / `rating_options()` / `preview()` (Again/Hard/Good/Easy for right or wrong answers, with the intervals they'd give; Again queues the question, the others unqueue it), `target_of()` (what an answer reviews: the flashcard or the question's subject), `review()` (one FSRS review, logged, row-locked), `set_repeat()` (repeat queue), `set_explanation()` (own explanation; empty removes it), `pick()` / `next_question()` (unseen first, then outside the 2-day hold-back), study sessions: `start_session()`, `session_scope()`, `next_in_session()` (learning flashcards → repeat → due reviews with every 4th item new → new → least recent → learn ahead), `skip()`, `summarize()`, `end_session()`; `mastery()` |
-| `api.py` | Study router: answering (`POST /api/questions/{uid}/attempts`, returns correctness, the correct answer, the rating options with their intervals, the card if already reviewed), rating (`POST /api/attempts/{id}/rating`), the repeat queue (`PUT /api/questions/{uid}/repeat`), the user's own explanation (`PUT /api/questions/{uid}/explanation/mine`, empty text removes it), and study sessions (overview, start, detail, next, skip, end with summary) |
+| `stats.py` | The home page's numbers (read-only): `home()` (today, activity per day in the user's time zone, `streaks()`, last 7 days vs. the 7 before with time capped at 5 min per answer, 7-day forecast, weak spots, flagged, next target exam) and `progress()` (per subject with exam questions, optionally one exam: questions, seen, answers, right, retrievability, next review); `user_tz()` |
+| `api.py` | Study router: answering (`POST /api/questions/{uid}/attempts`, returns correctness, the correct answer, the rating options with their intervals, the card if already reviewed), rating (`POST /api/attempts/{id}/rating`), the repeat queue (`PUT /api/questions/{uid}/repeat`), the user's own explanation (`PUT /api/questions/{uid}/explanation/mine`, empty text removes it), study sessions (overview, start, detail, next, skip, end with summary), the decks (`GET /api/study/decks`), and the home page (`GET /api/study/home`, `GET /api/study/progress`) |
 | `admin.py` | Read-mostly admin screens for profiles, sessions, attempts, records, cards and review logs |
 | `apps.py` | App config |
 | `migrations/0001_initial.py` | Creates the `study_*` tables, constraints and indexes |
@@ -109,7 +112,14 @@ Run as `python -m ingest <command>`; full usage in [ingest/README.md](../ingest/
 | GET | `/api/auth/csrf` | none | sets the CSRF cookie |
 | POST | `/api/auth/login` | none (CSRF checked) | session login |
 | POST | `/api/auth/logout` | session | |
-| GET | `/api/auth/me` | session | current user (401 when logged out) |
+| GET | `/api/auth/me` | session | current user with role and display name (401 when logged out) |
+| GET | `/api/me/profile` | session | the user's own profile, education and target exams |
+| PUT | `/api/me/profile` | session | save personal information, address, goals, daily goal (the whole form) |
+| PUT | `/api/me/education` | session | replace the education list |
+| PUT | `/api/me/target-exams` | session | replace the target exams (linked to an app exam the user can see) |
+| PUT | `/api/me/time-zone` | session | the browser's time zone (sent automatically) |
+| POST | `/api/me/email` | session + password | change the e-mail (unique; throttled) |
+| POST | `/api/me/password` | session + password | change the password (validators; throttled; stays logged in) |
 | GET | `/api/taxonomy` | session | fields > courses > subjects, with question counts (`?type=question` for exam questions only) |
 | GET | `/api/exams` | session | exams and editions (decks) the user can see, with their item type (question / flashcard) |
 | GET | `/api/questions` | session | paginated list with filters (`type`: question / flashcard, `board`, exam, edition, field, course, subject, status, q) |
@@ -121,7 +131,9 @@ Run as `python -m ingest <command>`; full usage in [ingest/README.md](../ingest/
 | PUT | `/api/questions/{uid}/explanation` | owner | save the default explanation (403 otherwise) |
 | PUT | `/api/questions/{uid}/explanation/mine` | session | save the user's own explanation; empty text removes it |
 | GET | `/api/study/overview` | session | for given filters: questions, new, due subjects, repeat queue |
-| GET | `/api/study/decks` | session | the flashcard decks the user can study: cards, new, due, learning, next review |
+| GET | `/api/study/decks` | session | the flashcard decks the user can study: cards, new, due, learning, next review, in learning steps, learned |
+| GET | `/api/study/home` | session | the home page: today, activity (calendar, streaks, last 7 days), 7-day forecast, decks, weak spots, flagged, next exam |
+| GET | `/api/study/progress` | session | per subject with exam questions (`?exam=` for one exam): questions, seen, right, recall, next review |
 | POST | `/api/study/sessions` | session | start a study session with filters |
 | GET | `/api/study/sessions/{id}` | session | progress (answered, correct) |
 | GET | `/api/study/sessions/{id}/next` | session | the next question and why (repeat, due, new, review) |
@@ -138,11 +150,13 @@ the API share one origin (session cookie + CSRF, as in production).
 |---|---|
 | `openapi.json`, `src/api/schema.d.ts` | The API schema exported from Django and the TypeScript types generated from it (`npm run gen:api`). `tests/test_api.py` fails when `openapi.json` is out of date |
 | `src/api/client.ts` | openapi-fetch client typed by `schema.d.ts`; middleware adding X-CSRFToken (fetching the cookie first if needed); `unwrap()` turning error responses into `ApiError` |
-| `src/api/hooks.ts` | TanStack Query hooks and query keys: `useMe`, `useLogin`, `useLogout`, `useTaxonomy`, `useExams`, `useQuestions`, `useQuestion`, `useAnswer` (invalidates lists and the question after answering), `useRate`, `useSetRepeat`, `useExplanation` (only fetched once enabled), `useSaveExplanation`, study sessions (`useOverview`, `useStartSession`, `useSession`, `useSessionNext`, `useSkip`, `useEndSession`) |
-| `src/main.tsx` | Query client (a 401 anywhere logs out), routes (`/login`; `/` = `Home`; the two sections `/exams` and `/flashcards`; `/questions/:uid` for one question or card; `/study/:id`; old `/questions` links go to `/exams`), providers |
-| `src/components/Layout.tsx` | `RequireAuth` (redirects to /login and back), `Home` (opens the section used last, or the only one the user has) and the app shell (a nav link per section the user has content in, EN/PT switch, logout) |
+| `src/api/hooks.ts` | TanStack Query hooks and query keys: `useMe`, `useLogin`, `useLogout`, `useTaxonomy`, `useExams`, `useQuestions`, `useQuestion`, `useAnswer` (invalidates lists and the question after answering), `useRate`, `useSetRepeat`, `useExplanation` (only fetched once enabled), `useSaveExplanation`, study sessions (`useOverview`, `useStartSession`, `useSession`, `useSessionNext`, `useSkip`, `useEndSession`), the account (`useProfile`, `useSaveProfile`, `useSaveEducation`, `useSaveTargetExams`, `useChangeEmail`, `useChangePassword`, `useSyncTimeZone`: saves the browser's time zone when it differs), the home page (`useHome`, `useProgress`); answering and rating refresh the home numbers |
+| `src/main.tsx` | Query client (a 401 anywhere logs out), routes (`/login`; `/` = `HomePage`; `/account`; the two sections `/exams` and `/flashcards`; `/questions/:uid` for one question or card; `/study/:id`; old `/questions` links go to `/exams`), providers |
+| `src/components/Layout.tsx` | `RequireAuth` (redirects to /login and back) and the app shell (Home and a nav link per section the user has content in, theme and EN/PT switches, the user's name linking to the account page, logout; syncs the time zone) |
 | `src/components/QuestionList.tsx` | A page of questions or cards with their status, and the pager; used by both sections |
-| `src/lib/sections.ts` | The two sections (Exams = questions, Flashcards = decks): which ones a user has (from `/api/exams`), and the last one used (localStorage) |
+| `src/lib/sections.ts` | The two sections (Exams = questions, Flashcards = decks): which ones a user has (from `/api/exams`) |
+| `src/lib/cep.ts` | CEP lookup with ViaCEP (browser → viacep.com.br, digits only, no cookies or referrer; the answer taken as plain strings), CEP and phone formats |
+| `src/lib/stats.ts` (+ `.test.ts`, also covering `cep.ts`) | Home page helpers: the activity calendar's weeks and shade levels, `pct`, `delta`, `shortDate` |
 | `src/components/QuestionSolver.tsx` | Answering, shared by browsing and study sessions: alternatives (click or A–E, Enter), result, Repeat soon/Hard/Good/Easy with their intervals (keys 1–4; Enter = Good if right, Repeat soon if wrong), the 24 h note with a plain "Repeat soon" toggle when the answer can't be rated, continue |
 | `src/lib/time.ts` (+ `.test.ts`) | `interval()` ("10 min", "5 h", "3 d") and `formatDue()` for review dates |
 | `src/components/Explanation.tsx` | "Show explanation" (fetched only on click): the user's own or the default (toggle between them), editors for both (own: anyone; default: owner) with a live Markdown + KaTeX preview. The solver's keyboard shortcuts ignore it |
@@ -152,12 +166,14 @@ the API share one origin (session cookie + CSRF, as in production).
 | `src/lib/lang.tsx` | Display language for taxonomy names (EN/PT, remembered in localStorage) |
 | `src/lib/taxonomy.ts` | `useSubjectIndex`: subject id → names of subject, course, field |
 | `src/pages/LoginPage.tsx` | Login form |
+| `src/pages/HomePage.tsx` | The landing page: Today (daily goal, next exam countdown, what's due, Study exams / Review flashcards), Activity (streak, last 7 days vs. the 7 before, half-year calendar with a table view), Next 7 days (stacked columns: subjects, flashcards), Progress: exams (field > course > subject: seen, right, recall; exam filter), Progress: flashcards (learned / learning / new per deck), Weak spots (and flagged questions) |
+| `src/pages/AccountPage.tsx` | The account: login and security (e-mail, password; both need the current password), personal information and address (CEP fills the address), education, goals (target exams with dates, what for, daily goal) |
 | `src/pages/ExamsPage.tsx` | The Exams section (exam questions only, `type=question`): filters (in the URL: exam, edition, field > course > subject, status, search), the study panel (what a session would draw from; **Start studying**), and the browse list (**Browse questions**) |
 | `src/pages/FlashcardsPage.tsx` | The Flashcards section: the deck list (due / new / cards per deck, next review; **Study**, **Study all decks**) and one deck's cards (**Browse**: status and search filters) |
 | `src/pages/QuestionPage.tsx` | One question while browsing: navigation (all questions, previous/next), header (`QuestionHeader`, also used by sessions), statement, `QuestionSolver`, `Explanation` |
 | `src/pages/StudyPage.tsx` | A study session (`/study/:id`): progress, Skip, End session, the served question with why it was picked (and its `Explanation`), and the summary |
-| `src/styles.css` | Styles: palette (#f1f1f1, tan #c4a77d, burgundy #8c1b28, wine #4c1c24, charcoal #2e2e2e) as CSS variables, light and complementary dark theme |
-| `vite.config.ts`, `tsconfig.json`, `package.json` | Build config; scripts `dev`, `build`, `test`, `typecheck`, `gen:api` |
+| `src/styles.css` | Styles: palette (#f1f1f1, tan #c4a77d, burgundy #8c1b28, wine #4c1c24, charcoal #2e2e2e) as CSS variables, light and complementary dark theme; chart colors (`--series-*` for the two series, `--ord-*` for new < learning < learned), checked for color-blind separation and contrast in both themes |
+| `vite.config.ts`, `tsconfig.json`, `package.json` | Build config (`VITE_USE_POLLING`: watch by polling, set in Docker because a Windows drive sends no file events); scripts `dev`, `build`, `test`, `typecheck`, `gen:api` |
 
 ## Other files
 
@@ -171,6 +187,8 @@ the API share one origin (session cookie + CSRF, as in production).
 | `tests/test_extract_legacy.py` | POSCOMP 2002–2015 layout extraction |
 | `tests/test_gre_math.py` | GRE answer keys, page selection, transcription assembly, figure crops, shared passages |
 | `tests/test_access.py` | Roles and access (see [security.md](security.md)): role → flags, who sees what (grants, drafts, archived, expired/revoked, private, deactivated), API and media IDOR, owners in the admin (only their decks; give access but not revoke; no users), deck uploads (draft, new version, another owner's deck, bad files, zip bomb), login throttle, API docs for admins |
+| `tests/test_me.py` | The account endpoints: login required, normalization and validation, lists replaced, target exams linked only to visible exams, time zone, e-mail (password, unique ignoring case, database constraint), password (validators, stays logged in), throttle, each user sees only their own |
+| `tests/test_stats.py` | Home page: streaks, days in the user's time zone (an answer at 22:00 in Fortaleza counts that day), time cap, forecast, next exam, weak spots, progress per subject and per exam, endpoints |
 | `tests/conftest.py` | Clears the cache before each test (login throttle counts) |
 | `tests/test_anki_cards.py` | Anki decks on a synthetic `.apkg`: package reading, HTML → Markdown (tables, sup, links, lists, escapes), media names, verdicts, extract/parse, deck labels imported as human, `import_ingest` explanation (figure links, app edits kept); the real decks (Criminologia, Legislação Penal Extravagante) when present |
 | `tests/test_study.py` | Study layer: grading, the rating flow (waits for a rating, right or wrong; previews = applied intervals; rate once), the 24 h rule, history changing intervals, lapses, the repeat queue (Repeat soon queues, counts within 24 h, Hard/Good/Easy unqueue), distinct sub-day intervals after many same-day reviews, flashcards (own card, learning steps, no 24 h rule, no queue; session steps and learn-ahead; every 4th item new; separate from the subject's card), due subjects, question picking (unseen, cool-down, licensing), sessions (order, skip, summary), mastery, protected history |

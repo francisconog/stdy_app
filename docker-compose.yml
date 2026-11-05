@@ -54,6 +54,7 @@ services:
       - .:/app
     environment:
       BACKEND_URL: http://backend:8000  # Vite's proxy target for /api and /media
+      VITE_USE_POLLING: "1"  # file changes on a Windows drive (WSL /mnt/c) don't reach the container otherwise
     ports:
       - "127.0.0.1:5173:5173"
     depends_on:

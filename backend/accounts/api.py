@@ -24,6 +24,7 @@ class Me(Schema):
     username: str
     email: str
     role: str = SchemaField(description="admin | owner | student")
+    display_name: str = SchemaField(description="Preferred name, else first name, else username")
 
 
 class LoginThrottle(AnonRateThrottle):

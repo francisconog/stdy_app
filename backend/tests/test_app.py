@@ -94,7 +94,7 @@ def test_api_health_auth_and_schema(client):
     get_user_model().objects.create_user("me", "me@example.com", "pw-123456789")
     client.login(username="me", password="pw-123456789")
     assert client.get("/api/auth/me").json() == {"id": 1, "username": "me", "email": "me@example.com",
-                                                 "role": "student"} | {"id": client.get("/api/auth/me").json()["id"]}
+                                                 "role": "student", "display_name": "me"} | {"id": client.get("/api/auth/me").json()["id"]}
     assert client.get("/api/openapi.json").status_code == 302  # the schema is for admins
     get_user_model().objects.create_superuser("boss", "boss@example.com", "pw-123456789")
     client.login(username="boss", password="pw-123456789")

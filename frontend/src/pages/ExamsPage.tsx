@@ -9,10 +9,8 @@ import { useNavigate, useSearchParams } from "react-router";
 import { FILTER_KEYS, useExams, useOverview, useStartSession, useTaxonomy, type QuestionFilters } from "../api/hooks";
 import { QuestionList } from "../components/QuestionList";
 import { useName } from "../lib/lang";
-import { useRememberSection } from "../lib/sections";
 
 export function ExamsPage() {
-  useRememberSection("question");
   const [params, setParams] = useSearchParams();
   const filters: QuestionFilters = {
     ...Object.fromEntries(FILTER_KEYS.flatMap((k) => (params.get(k) ? [[k, params.get(k)!]] : []))),
