@@ -1,0 +1,42 @@
+# stdy
+
+A study app for exam questions and flashcards, scheduled with spaced repetition (FSRS).
+
+- **Exams:** POSCOMP (2002–2026, Portuguese) and GRE Mathematics (English). Questions are labeled by subject
+  and scheduled per subject.
+- **Flashcards:** Anki decks (`.apkg`), scheduled card by card like Anki.
+
+The project has three parts:
+
+| part | what | docs |
+|---|---|---|
+| `backend/ingest/` | Pipeline: exam PDFs / Anki decks → structured questions (`exams/<edition>.json`) → subject labels | [backend/ingest/README.md](backend/ingest/README.md) |
+| `backend/` | Django + Django Ninja API + Postgres: content, roles and access, study data, admin | [backend/README.md](backend/README.md) |
+| `frontend/` | React + Vite + TanStack Query: the Exams and Flashcards sections, question pages, study sessions | [frontend/README.md](frontend/README.md) |
+
+## Quick start
+
+```bash
+cp .env.example .env                                    # once; set DJANGO_SECRET_KEY
+docker compose up -d                                    # db + backend (:8000) + frontend (:5173), this machine only
+docker compose exec backend python manage.py createsuperuser
+docker compose exec backend python manage.py import_ingest
+```
+
+Then open http://localhost:5173 (the app) or http://localhost:8000/admin/.
+
+## Where to look
+
+- **Accounts, roles and common commands** (importing with an owner, test access, resetting stats):
+  [backend/README.md](backend/README.md#accounts-and-everyday-commands).
+- **Adding a new exam:** [backend/docs/adding-an-exam.md](backend/docs/adding-an-exam.md), also available as
+  `/add-exam <exam>` in Claude Code. The first import of a brand-new exam needs `--owner`.
+- **Every table and column**, licensing and access rules: [backend/docs/data-layer.md](backend/docs/data-layer.md).
+- **What each file does:** [backend/docs/code-map.md](backend/docs/code-map.md).
+- **Security:** checks, measures and the to-do list: [backend/docs/security.md](backend/docs/security.md).
+
+## Content and git
+
+`backend/data/` (exam PDFs, pipeline outputs, Anki decks) is not in git: it holds copyrighted and paid
+material. Only `taxonomy.yaml` and `LABELING_PIPELINE.md` are tracked. Copyrighted or rights-unknown content
+stays `private`: only its owner (and admins) see it.

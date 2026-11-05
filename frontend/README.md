@@ -14,5 +14,6 @@ npm run build      # type-check + production build into dist/
 npm run gen:api    # after an API change: export openapi.json from Django and regenerate src/api/schema.d.ts
 ```
 
-Needs Node 20.19+ (the devcontainer has Node 22). Log in with a Django user (`python manage.py createsuperuser`).
+Needs Node 20.19+ (the devcontainer has Node 22). Log in with a Django user (`python manage.py createsuperuser`; the
+accounts and their roles are in [backend/README.md](../backend/README.md#accounts-and-everyday-commands)).
 What every file does: [backend/docs/code-map.md](../backend/docs/code-map.md#frontend-frontend).

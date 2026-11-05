@@ -442,3 +442,12 @@ Re-running it is safe: rows are upserted by their stable ids (subject id, exam s
 with `source = app` is kept, an explanation saved in the app is kept (the importer fills `explanation` only
 from a question's optional `explanation` key, Anki decks so far), and an edition's license is only set when
 the edition is created.
+
+Owners and boards set in the admin are never overwritten:
+
+- **owner** (set only when the edition is created): `--owner <username>`, else the owner of the exam's other editions if they all have the same one
+  (exam questions only; flashcard decks are never given a guessed owner). A brand-new exam has no editions
+  to inherit from, so its first import needs `--owner`, or its editions have no owner and only admins see
+  them;
+- **board** (filled only when empty): the exam gets the source's `board`; an edition gets its own only when
+  `board_for(edition)` differs from it (POSCOMP: Fundatec from 2016).

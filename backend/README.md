@@ -21,6 +21,9 @@ docker compose exec backend python manage.py createsuperuser
 docker compose exec backend python manage.py import_ingest   # first time, or after new ingest outputs
 ```
 
+A brand-new exam needs an owner on its first import (`import_ingest --exam <exam> --owner <username>`), or only
+admins see it; see [Accounts and everyday commands](#accounts-and-everyday-commands).
+
 Then open http://localhost:5173 (the app) or http://localhost:8000/admin/. Code is mounted from the repo, so
 Django and Vite reload on save. Other commands: `docker compose exec backend python -m pytest`,
 `docker compose logs -f backend`, `docker compose down` (data stays in the `pgdata` volume). Rebuild the
@@ -48,6 +51,38 @@ cd ../frontend && npm install && npm run dev   # the app: http://localhost:5173 
 
 After changing an API schema, run `npm run gen:api` in `frontend/` (regenerates the TypeScript types;
 `tests/test_api.py` fails until you do).
+
+## Accounts and everyday commands
+
+A user's role is the one thing to set (admin, content owner, student; see
+[docs/data-layer.md](docs/data-layer.md#roles-and-access)). The local setup has three accounts:
+
+| account | role | for |
+|---|---|---|
+| `francisconog` | admin | managing the platform (sees everything, the Anki decks too); not for studying |
+| `francisco` | owner | studying: owns every POSCOMP and GRE edition, so it sees them whatever their license |
+| `teste` | student | trying the app: *testing* grants on every edition (private content too) |
+
+Commands (prefix with `docker compose exec backend` when using Docker):
+
+```bash
+python manage.py changepassword <username>
+python manage.py import_ingest --exam <exam> [--edition <e>] [--dry-run]
+python manage.py import_ingest --exam <exam> --owner francisco      # first import of a brand-new exam
+python manage.py grant_access --user teste --testing                # after importing: test account sees new editions
+python manage.py grant_access --user <student> --exam <exam> --edition <e>   # a normal grant (shareable content)
+python manage.py reset_study_data --user teste                      # wipe an account's answers and schedules
+```
+
+- **Owners on import.** A new edition of an exam already in the app gets the owner of its other editions (and its
+  board), so POSCOMP 2025 or a new GRE form goes to `francisco` with nothing to set. A **brand-new exam** has no
+  editions to inherit from: pass `--owner` on its first import; without it its editions have no owner and only
+  admins see them (fix: set the owner per edition in the admin, Decks). Flashcard decks never get a guessed owner:
+  they belong to whoever uploads them.
+- **Testing grants** show private content and only admins can give them. Revoke them before the app is public
+  (admin, Access grants, filter by source "testing"; [docs/security.md](docs/security.md) to-do #15).
+- `reset_study_data` can't be undone. Back up first if the stats matter (from the repo root; `backups/` is
+  git-ignored): `docker compose exec -T db pg_dump -U stdy stdy > backups/stdy_$(date +%Y%m%d_%H%M).sql`.
 
 ## Apps
 

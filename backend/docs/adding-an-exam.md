@@ -60,8 +60,10 @@ Two command-line tools are involved, and only the first is yours to run:
   (`content/management/commands/import_ingest.py`). It loads the pipeline's files into the app's database:
   `taxonomy.yaml`, then per exam/edition the exam JSON, figures and labels. Re-running it is safe: it upserts by
   stable ids (subject id, question uid), deletes nothing and keeps edits made in the app. Useful flags:
-  `--exam`, `--edition`, `--dry-run` (report what would change, save nothing). Until it runs, the new
-  questions exist only as files and the app doesn't show them.
+  `--exam`, `--edition`, `--dry-run` (report what would change, save nothing), `--owner <username>` (who owns
+  new editions). Until it runs, the new questions exist only as files and the app doesn't show them.
+  New editions of an exam already in the app inherit its owner; a **brand-new exam** has none to inherit, so
+  its first import needs `--owner` (the hand-off command must include it).
 
 A scratch copy for development runs (outputs land there, never in `backend/data/`):
 
@@ -94,6 +96,8 @@ name, and the prefix of every question uid (`<exam>-<edition>-<NN>`), so it can'
 3. Rights: where the files came from, any license or permission the user knows of.
 4. Anything special: several booklets per edition, multiple answer keys, question formats other than
    single choice, parts that should be skipped.
+5. Which app account will own it (`--owner` on its first import; e.g. `francisco` for the user's own exams).
+   A brand-new exam has no owner to inherit, and an edition without one is seen only by admins.
 
 ## 2. Diagnose the PDFs (free)
 
@@ -271,8 +275,12 @@ python -m ingest extract --exam <exam> --all [--llm] [--fix-equations]   # <why 
 python -m ingest parse   --exam <exam> --all          # expected warnings: <list, or "none">
 python -m ingest label   --exam <exam> --all --model z-ai/glm-5.3-flash
 python -m ingest review  --exam <exam> --all          # writes data/<exam>/review/<edition>.md
-python manage.py import_ingest --exam <exam>          # load into the app's database (--dry-run to preview)
+python manage.py import_ingest --exam <exam> --owner <username>   # into the app's database (--dry-run to preview)
+python manage.py grant_access --user teste --exam <exam> --testing  # optional: let the test account see it
 ```
+
+- `--owner` is needed on this first import only: later editions inherit the owner. Without it the editions
+  have no owner and only admins see them (fix: set the owner per edition in the admin, Decks).
 
 - `extract --llm` sends <N> pages (<which>) to the vision model; `--fix-equations` sends <M> questions.
 - `label` sends <K> questions.
@@ -320,5 +328,7 @@ Update in the same change:
   HTML (`<br>` would also turn POSCOMP's `a<b` into a tag), so the lines are joined with U+2028, which the
   frontend's table cells turn into `<br>`; keep a space on both sides so `**a:**` can still close. Tables without
   a header row get an empty one (hidden by the frontend); 1-column tables are boxes around a note: quotes.
+- **A brand-new exam has no owner to inherit**: hand off `import_ingest --owner <username>`, or its editions
+  are seen only by admins. New editions of known exams inherit the owner and the board automatically.
 - **Section order** may differ from the default (POSCOMP 2008): `sections` in `exam.yaml`; headings found in
   the text are checked against the ranges and reported.
