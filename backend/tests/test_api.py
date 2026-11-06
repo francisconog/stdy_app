@@ -90,9 +90,13 @@ def test_list_filters_and_pagination(owner):
     items = owner.get(f"/api/questions?subject={subject}").json()["items"]
     assert items and all(i["subject_id"] == subject for i in items)
     assert owner.get("/api/questions?q=Jacobiana").json()["count"] >= 1
-    taxonomy = owner.get("/api/taxonomy").json()
-    total = sum(s["question_count"] for f in taxonomy for c in f["courses"] for s in c["subjects"])
-    assert total == Question.objects.filter(label__subject__isnull=False).count()
+    def counted(query: str = "") -> int:
+        taxonomy = owner.get(f"/api/taxonomy{query}").json()
+        return sum(s["question_count"] for f in taxonomy for c in f["courses"] for s in c["subjects"])
+
+    assert counted() == Question.objects.filter(label__subject__isnull=False).count()
+    assert counted("?exam=poscomp&edition=2026") == counted()  # counts of one deck / edition
+    assert counted("?exam=poscomp&edition=1999") == counted("?exam=gre") == counted("?type=flashcard") == 0
     sbc = {"slug": "sbc", "name": "SBC", "full_name": "Sociedade Brasileira de Computação"}
     assert owner.get("/api/exams").json()[0]["board"] == sbc
     fundatec = {"slug": "fundatec", "name": "Fundatec",

@@ -5,7 +5,7 @@ import { api, ApiError, unwrap, type Schemas } from "./client";
 
 export const keys = {
   me: ["me"] as const,
-  taxonomy: (type?: ItemType) => ["taxonomy", type ?? "all"] as const,
+  taxonomy: (type?: ItemType, scope?: Scope) => ["taxonomy", type ?? "all", scope?.exam ?? "", scope?.edition ?? ""] as const,
   decks: ["decks"] as const,
   exams: ["exams"] as const,
   questions: (filters: QuestionFilters) => ["questions", filters] as const,
@@ -34,6 +34,9 @@ export type QuestionFilters = {
   q?: string;
   page?: number;
 };
+
+/** An exam, or one of its editions (a flashcard deck is an edition). */
+export type Scope = { exam?: string; edition?: string };
 
 export const FILTER_KEYS = ["board", "exam", "edition", "field", "course", "subject", "status", "q"] as const;
 
@@ -72,11 +75,13 @@ export function useLogout() {
   });
 }
 
-/** The taxonomy; with `type`, its counts are of that kind of content only. */
-export function useTaxonomy(type?: ItemType) {
+/** The taxonomy; with `type`, its counts are of that kind of content only; with `scope`, of that exam or
+ * edition (deck) only. */
+export function useTaxonomy(type?: ItemType, scope?: Scope) {
   return useQuery({
-    queryKey: keys.taxonomy(type),
-    queryFn: () => unwrap(api.GET("/api/taxonomy", { params: { query: { type } } })),
+    queryKey: keys.taxonomy(type, scope),
+    queryFn: () => unwrap(api.GET("/api/taxonomy", { params: { query: { type, ...scope } } })),
+    placeholderData: keepPreviousData, // keep the selects filled while another scope loads
     staleTime: 5 * 60_000,
   });
 }
@@ -184,11 +189,12 @@ export function useSaveExplanation(uid: string, which: "mine" | "default") {
 }
 
 /** What a study session with these filters would draw from (questions, new, due subjects, repeat queue). */
-export function useOverview(filters: QuestionFilters) {
+export function useOverview(filters: QuestionFilters, enabled = true) {
   return useQuery({
     queryKey: keys.overview(filters),
     queryFn: () => unwrap(api.GET("/api/study/overview", { params: { query: filters } })),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

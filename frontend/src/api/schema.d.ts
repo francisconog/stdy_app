@@ -215,8 +215,8 @@ export interface paths {
         };
         /**
          * Taxonomy
-         * @description The whole taxonomy with the number of questions the user can see per subject (of one item type: the
-         *     Exams section counts exam questions only).
+         * @description The whole taxonomy with the number of questions the user can see per subject: of one item type (the
+         *     Exams section counts exam questions only) and of one exam or edition (a flashcard deck's subjects).
          */
         get: operations["content_api_taxonomy"];
         put?: never;
@@ -1890,6 +1890,8 @@ export interface operations {
         parameters: {
             query?: {
                 type?: components["schemas"]["ItemType"] | null;
+                exam?: string | null;
+                edition?: string | null;
             };
             header?: never;
             path?: never;

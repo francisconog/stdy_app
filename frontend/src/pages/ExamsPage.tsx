@@ -4,11 +4,11 @@
  * in their own section (FlashcardsPage). Filters and the list view live in the URL (shareable, the back button
  * works).
  */
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { FILTER_KEYS, useExams, useOverview, useStartSession, useTaxonomy, type QuestionFilters } from "../api/hooks";
 import { QuestionList } from "../components/QuestionList";
-import { useName } from "../lib/lang";
+import { SubjectFilter } from "../components/SubjectFilter";
 
 export function ExamsPage() {
   const [params, setParams] = useSearchParams();
@@ -22,8 +22,7 @@ export function ExamsPage() {
   const start = useStartSession();
   const navigate = useNavigate();
   const exams = useExams();
-  const taxonomy = useTaxonomy("question");
-  const name = useName();
+  const taxonomy = useTaxonomy("question", { exam: filters.exam, edition: filters.edition }); // counts of the chosen exam
   const [search, setSearch] = useState(filters.q ?? "");
 
   /** Set one filter, clearing the ones that depend on it, and go back to page 1. */
@@ -65,20 +64,6 @@ export function ExamsPage() {
     : questionExams;
   const exam = examList.find((e) => e.slug === filters.exam);
   const editions = exam?.editions.filter((ed) => !filters.board || ed.board?.slug === filters.board);
-  const field = taxonomy.data?.find((f) => f.id === filters.field);
-  const course = field?.courses.find((c) => c.id === filters.course);
-
-  const fieldOptions = useMemo(
-    () =>
-      (taxonomy.data ?? [])
-        .map((f) => ({
-          id: f.id,
-          label: name(f.names),
-          count: f.courses.reduce((n, c) => n + c.subjects.reduce((m, s) => m + s.question_count, 0), 0),
-        }))
-        .filter((f) => f.count > 0),
-    [taxonomy.data, name],
-  );
 
   return (
     <div className="questions-page">
@@ -110,34 +95,13 @@ export function ExamsPage() {
             </option>
           ))}
         </select>
-        <select value={filters.field ?? ""} onChange={(e) => set("field", e.target.value)}>
-          <option value="">All fields</option>
-          {fieldOptions.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.label} ({f.count})
-            </option>
-          ))}
-        </select>
-        <select value={filters.course ?? ""} onChange={(e) => set("course", e.target.value)} disabled={!field}>
-          <option value="">All courses</option>
-          {field?.courses
-            .filter((c) => c.subjects.some((s) => s.question_count))
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                {name(c.names)}
-              </option>
-            ))}
-        </select>
-        <select value={filters.subject ?? ""} onChange={(e) => set("subject", e.target.value)} disabled={!course}>
-          <option value="">All subjects</option>
-          {course?.subjects
-            .filter((s) => s.question_count)
-            .map((s) => (
-              <option key={s.id} value={s.id}>
-                {name(s.names)} ({s.question_count})
-              </option>
-            ))}
-        </select>
+        <SubjectFilter
+          taxonomy={taxonomy.data}
+          field={filters.field}
+          course={filters.course}
+          subject={filters.subject}
+          onChange={set}
+        />
         <select value={filters.status ?? ""} onChange={(e) => set("status", e.target.value)}>
           <option value="">Any status</option>
           <option value="unseen">Not answered yet</option>

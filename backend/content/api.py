@@ -44,12 +44,11 @@ class FieldNode(Schema):
 
 
 @router.get("/taxonomy", response=list[FieldNode])
-def taxonomy(request, type: ItemType | None = None):
-    """The whole taxonomy with the number of questions the user can see per subject (of one item type: the
-    Exams section counts exam questions only)."""
-    visible = Question.objects.visible_to(request.user).filter(label__subject__isnull=False)
-    if type:
-        visible = visible.filter(edition__exam__item_type=type)
+def taxonomy(request, type: ItemType | None = None, exam: str | None = None, edition: str | None = None):
+    """The whole taxonomy with the number of questions the user can see per subject: of one item type (the
+    Exams section counts exam questions only) and of one exam or edition (a flashcard deck's subjects)."""
+    visible = filter_questions(Question.objects.visible_to(request.user).filter(label__subject__isnull=False),
+                               request.user, {"type": type, "exam": exam, "edition": edition})
     counts = Counter(visible.values_list("label__subject", flat=True))
     fields = Field.objects.prefetch_related("courses__subjects").order_by("position")
     return [{"id": f.id, "names": f.names, "courses": [

@@ -171,6 +171,7 @@ main { max-width: 920px; margin: 0 auto; padding: 24px; }
 
 /* list */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; margin-bottom: 12px; }
+.filters select { max-width: 100%; min-width: 0; } /* long subject names must not widen the page */
 .filters .search { flex: 1 1 220px; display: flex; }
 .filters .search input { flex: 1; }
 .question-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }

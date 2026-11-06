@@ -466,6 +466,38 @@
               ]
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "exam",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exam"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "edition",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Edition"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -484,7 +516,7 @@
             }
           }
         },
-        "description": "The whole taxonomy with the number of questions the user can see per subject (of one item type: the\nExams section counts exam questions only).",
+        "description": "The whole taxonomy with the number of questions the user can see per subject: of one item type (the\nExams section counts exam questions only) and of one exam or edition (a flashcard deck's subjects).",
         "tags": [
           "content"
         ],
