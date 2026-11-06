@@ -6,6 +6,7 @@
 import { useState } from "react";
 import type { Schemas } from "../api/client";
 import { useExplanation, useSaveExplanation } from "../api/hooks";
+import { useT } from "../lib/lang";
 import { Markdown } from "./Markdown";
 
 type Which = "mine" | "default";
@@ -15,12 +16,14 @@ export function Explanation({ q }: { q: Schemas["QuestionDetail"] }) {
   const [showDefault, setShowDefault] = useState(false);
   const [editing, setEditing] = useState<Which | null>(null);
   const explanation = useExplanation(q.uid, open);
+  const t = useT().explanation;
+  const loading = useT().common.loading;
 
   if (!open)
     return (
       <section className="explanation">
         <button onClick={() => setOpen(true)}>
-          {q.has_explanation || q.has_my_explanation ? "Show explanation" : "Explanation"}
+          {q.has_explanation || q.has_my_explanation ? t.show : t.title}
         </button>
       </section>
     );
@@ -29,15 +32,15 @@ export function Explanation({ q }: { q: Schemas["QuestionDetail"] }) {
   const viewing: Which | null = e?.mine && !showDefault ? "mine" : e?.default ? "default" : null;
 
   return (
-    <section className="explanation card" aria-label="Explanation">
+    <section className="explanation card" aria-label={t.title}>
       <header>
-        <strong>{viewing === "mine" ? "Your explanation" : "Explanation"}</strong>
+        <strong>{viewing === "mine" ? t.yours : t.title}</strong>
         <span className="spacer" />
         <button className="link" onClick={() => (setOpen(false), setEditing(null))}>
-          Hide
+          {t.hide}
         </button>
       </header>
-      {explanation.isPending && <p className="muted">Loading…</p>}
+      {explanation.isPending && <p className="muted">{loading}</p>}
       {explanation.isError && <p className="error">{explanation.error.message}</p>}
       {e && editing && (
         <Editor
@@ -51,20 +54,20 @@ export function Explanation({ q }: { q: Schemas["QuestionDetail"] }) {
         <>
           {viewing === "mine" && <Markdown>{e.mine!}</Markdown>}
           {viewing === "default" && <Markdown>{e.default}</Markdown>}
-          {!viewing && <p className="muted">No explanation yet.</p>}
+          {!viewing && <p className="muted">{t.none}</p>}
           <div className="explanation-actions">
             {e.mine && e.default && (
               <button className="link" onClick={() => setShowDefault(!showDefault)}>
-                {showDefault ? "Show yours" : "Show the default"}
+                {showDefault ? t.showYours : t.showDefault}
               </button>
             )}
             <span className="spacer" />
-            <button onClick={() => setEditing("mine")} title="Only you see your own explanation">
-              {e.mine ? "Edit yours" : "Write your own"}
+            <button onClick={() => setEditing("mine")} title={t.onlyYou}>
+              {e.mine ? t.editYours : t.writeYours}
             </button>
             {e.can_edit_default && (
-              <button onClick={() => setEditing("default")} title="Shown to everyone without their own">
-                {e.default ? "Edit default" : "Write default"}
+              <button onClick={() => setEditing("default")} title={t.everyone}>
+                {e.default ? t.editDefault : t.writeDefault}
               </button>
             )}
           </div>
@@ -78,19 +81,18 @@ function Editor({ uid, which, initial, onClose }: { uid: string; which: Which; i
   const [text, setText] = useState(initial);
   const save = useSaveExplanation(uid, which);
   const submit = (value: string) => save.mutate(value, { onSuccess: onClose });
+  const messages = useT();
+  const t = messages.explanation;
 
   return (
     <div className="explanation-editor">
       <p className="muted">
-        {which === "mine"
-          ? "Your own explanation: only you see it, instead of the default."
-          : "The default explanation, shown to everyone who hasn't written their own."}{" "}
-        Markdown, with LaTeX between <code>$…$</code> or <code>$$…$$</code>.
+        {which === "mine" ? t.mineIntro : t.defaultIntro} {t.format} <code>$…$</code> {t.or} <code>$$…$$</code>.
       </p>
-      <textarea value={text} onChange={(ev) => setText(ev.target.value)} rows={8} autoFocus aria-label="Explanation text" />
+      <textarea value={text} onChange={(ev) => setText(ev.target.value)} rows={8} autoFocus aria-label={t.text} />
       {text.trim() && (
         <div className="preview">
-          <span className="muted">Preview</span>
+          <span className="muted">{t.preview}</span>
           <Markdown>{text}</Markdown>
         </div>
       )}
@@ -98,15 +100,15 @@ function Editor({ uid, which, initial, onClose }: { uid: string; which: Which; i
       <div className="explanation-actions">
         {which === "mine" && initial && (
           <button onClick={() => submit("")} disabled={save.isPending}>
-            Remove yours
+            {t.removeYours}
           </button>
         )}
         <span className="spacer" />
         <button onClick={onClose} disabled={save.isPending}>
-          Cancel
+          {messages.common.cancel}
         </button>
         <button className="primary" onClick={() => submit(text)} disabled={save.isPending || text === initial}>
-          {save.isPending ? "Saving…" : "Save"}
+          {save.isPending ? messages.common.saving : messages.common.save}
         </button>
       </div>
     </div>

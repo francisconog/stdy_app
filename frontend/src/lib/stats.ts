@@ -46,9 +46,13 @@ export function calendarWeeks(start: string, today: string, days: Day[]): (Cell 
   return weeks;
 }
 
-/** "Nov 5" style label of a calendar date, in the user's locale. */
-export function shortDate(isoDate: string, options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" }) {
-  return new Date(utc(isoDate)).toLocaleDateString(undefined, { ...options, timeZone: "UTC" });
+/** "Nov 5" ("5 de nov.") style label of a calendar date, in the given locale (the app's language). */
+export function shortDate(
+  isoDate: string,
+  options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" },
+  locale?: string,
+) {
+  return new Date(utc(isoDate)).toLocaleDateString(locale, { ...options, timeZone: "UTC" });
 }
 
 /** 7 of 9 -> "78%"; nothing answered -> "–". */

@@ -29,6 +29,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",  # the language the app sends in Accept-Language
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -77,7 +78,9 @@ SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
 LOGIN_THROTTLE_RATE = env("DJANGO_LOGIN_THROTTLE_RATE", default="10/m")  # login attempts per IP (accounts/api.py)
 
-LANGUAGE_CODE = "en-us"
+LANGUAGE_CODE = "en-us"  # without Accept-Language; the app sends the user's choice (frontend/src/lib/lang.tsx)
+LANGUAGES = [("en", "English"), ("pt-br", "Português (Brasil)")]
+LOCALE_PATHS = [BASE_DIR / "locale"]  # our messages; Django's own (password rules, admin) come with Django
 TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True

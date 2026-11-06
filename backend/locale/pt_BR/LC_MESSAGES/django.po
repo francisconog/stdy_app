@@ -1,0 +1,191 @@
+# Portuguese (Brazil) messages of the stdy API. Update: makemessages, edit, compilemessages (backend/README.md).
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-06 15:30+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Invalid username or password."
+msgstr "Usuário ou senha inválidos."
+
+msgid "The end year comes before the start year."
+msgstr "O ano de término vem antes do ano de início."
+
+msgid "The exam needs a name."
+msgstr "A prova precisa de um nome."
+
+msgid "Not a plausible birth date."
+msgstr "Data de nascimento implausível."
+
+msgid "A phone number has 10 or 11 digits with the area code (DDD)."
+msgstr "Um telefone tem 10 ou 11 dígitos com o DDD."
+
+msgid "A CEP has 8 digits."
+msgstr "Um CEP tem 8 dígitos."
+
+msgid "Not a Brazilian state (UF)."
+msgstr "Não é um estado brasileiro (UF)."
+
+msgid "Unknown time zone."
+msgstr "Fuso horário desconhecido."
+
+#, python-format
+msgid "At most %(n)d entries."
+msgstr "No máximo %(n)d itens."
+
+#, python-format
+msgid "At most %(n)d exams."
+msgstr "No máximo %(n)d provas."
+
+msgid "Wrong password."
+msgstr "Senha incorreta."
+
+msgid "Not a valid e-mail address."
+msgstr "Endereço de e-mail inválido."
+
+msgid "This e-mail is already used by another account."
+msgstr "Este e-mail já é usado por outra conta."
+
+msgid "Wrong current password."
+msgstr "A senha atual está incorreta."
+
+msgid "Full name"
+msgstr "Nome completo"
+
+msgid "Preferred name"
+msgstr "Como chamar você"
+
+msgid "Birth date"
+msgstr "Data de nascimento"
+
+msgid "Phone"
+msgstr "Telefone"
+
+msgid "CEP"
+msgstr "CEP"
+
+msgid "Street"
+msgstr "Logradouro"
+
+msgid "Number"
+msgstr "Número"
+
+msgid "Complement"
+msgstr "Complemento"
+
+msgid "District"
+msgstr "Bairro"
+
+msgid "City"
+msgstr "Cidade"
+
+msgid "State"
+msgstr "Estado"
+
+msgid "Goals"
+msgstr "Objetivos"
+
+msgid "Daily goal"
+msgstr "Meta diária"
+
+msgid "Level"
+msgstr "Nível"
+
+msgid "Course"
+msgstr "Curso"
+
+msgid "Institution"
+msgstr "Instituição"
+
+msgid "Start year"
+msgstr "Ano de início"
+
+msgid "End year"
+msgstr "Ano de término"
+
+msgid "Status"
+msgstr "Situação"
+
+msgid "Exam"
+msgstr "Prova"
+
+msgid "Date"
+msgstr "Data"
+
+msgid "E-mail"
+msgstr "E-mail"
+
+msgid "Password"
+msgstr "Senha"
+
+msgid "Current password"
+msgstr "Senha atual"
+
+msgid "New password"
+msgstr "Nova senha"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Rating"
+msgstr "Avaliação"
+
+msgid "Answer"
+msgstr "Resposta"
+
+msgid "required."
+msgstr "obrigatório."
+
+#, python-format
+msgid "at most %(n)s characters."
+msgstr "no máximo %(n)s caracteres."
+
+#, python-format
+msgid "at least %(n)s."
+msgstr "no mínimo %(n)s."
+
+#, python-format
+msgid "at most %(n)s."
+msgstr "no máximo %(n)s."
+
+msgid "not a whole number."
+msgstr "não é um número inteiro."
+
+msgid "not a valid date."
+msgstr "não é uma data válida."
+
+msgid "not one of the options."
+msgstr "não é uma das opções."
+
+msgid "Invalid data."
+msgstr "Dados inválidos."
+
+msgid "Too many attempts. Wait a minute and try again."
+msgstr "Tentativas demais. Espere um minuto e tente de novo."
+
+msgid "Only the question's owner can edit its default explanation."
+msgstr "Só o dono da questão pode editar a explicação padrão."
+
+msgid "Home"
+msgstr "Início"
+
+#, python-format
+msgid "The answer must be one of %(letters)s."
+msgstr "A resposta deve ser uma destas: %(letters)s."
+
+msgid ""
+"This answer doesn't count for the schedule (ungradable, no subject, or the "
+"same question was answered in the previous 24 hours)."
+msgstr "Esta resposta não conta para o agendamento (sem correção, sem assunto, ou a mesma questão foi respondida nas últimas 24 horas)."
+
+msgid "This answer was already rated."
+msgstr "Esta resposta já foi avaliada."

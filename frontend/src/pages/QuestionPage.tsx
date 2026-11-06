@@ -6,7 +6,7 @@ import { useQuestion } from "../api/hooks";
 import { Explanation } from "../components/Explanation";
 import { Markdown } from "../components/Markdown";
 import { QuestionSolver } from "../components/QuestionSolver";
-import { useName } from "../lib/lang";
+import { useName, useT } from "../lib/lang";
 
 export function QuestionPage() {
   const { uid = "" } = useParams();
@@ -18,24 +18,25 @@ function QuestionView({ uid }: { uid: string }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const listQuery = params.toString() ? `?${params}` : "";
+  const t = useT();
 
-  if (question.isPending) return <p className="muted">Loading…</p>;
+  if (question.isPending) return <p className="muted">{t.common.loading}</p>;
   if (question.isError) return <p className="error">{question.error.message}</p>;
   const q = question.data;
 
   return (
     <article className="question-page">
-      <nav className="question-nav" aria-label="Question navigation">
+      <nav className="question-nav" aria-label={t.question.navigation}>
         <Link className="button" to={`${q.flashcard ? "/flashcards" : "/exams"}${listQuery}`}>
-          {q.flashcard ? (listQuery ? "← All cards" : "← Decks") : "← All questions"}
+          {q.flashcard ? (listQuery ? t.question.allCards : t.question.decks) : t.question.allQuestions}
         </Link>
         <span className="spacer" />
         <div className="pager-buttons">
-          <NavButton uid={q.previous_uid} query={listQuery} label="Previous question">
-            ‹ Previous
+          <NavButton uid={q.previous_uid} query={listQuery} label={t.question.previousLabel}>
+            {t.question.previous}
           </NavButton>
-          <NavButton uid={q.next_uid} query={listQuery} label="Next question">
-            Next ›
+          <NavButton uid={q.next_uid} query={listQuery} label={t.question.nextLabel}>
+            {t.question.next}
           </NavButton>
         </div>
       </nav>
@@ -44,7 +45,7 @@ function QuestionView({ uid }: { uid: string }) {
       <QuestionSolver
         q={q}
         onDone={q.next_uid ? () => navigate(`/questions/${q.next_uid}${listQuery}`) : undefined}
-        continueLabel="Next question"
+        continueLabel={t.question.nextQuestion}
       />
       <Explanation q={q} />
     </article>
@@ -68,10 +69,11 @@ function NavButton({ uid, query, label, children }: { uid: string | null; query:
 
 export function QuestionHeader({ q, extra }: { q: Schemas["QuestionDetail"]; extra?: ReactNode }) {
   const name = useName();
+  const t = useT();
   return (
     <header className="question-head">
       <h1>
-        {q.edition_title || `${q.exam_title} ${q.edition}`} · {q.flashcard ? "Card" : "Question"} {q.number}
+        {q.edition_title || `${q.exam_title} ${q.edition}`} · {t.question.title(q.flashcard, q.number)}
       </h1>
       <div className="tags">
         {extra}
@@ -85,20 +87,18 @@ export function QuestionHeader({ q, extra }: { q: Schemas["QuestionDetail"]; ext
             {name(q.subject.course_names)} › {name(q.subject.names)}
           </span>
         ) : (
-          <span className="tag secondary" title="No subject">–</span>
+          <span className="tag secondary" title={t.common.noSubject}>–</span>
         )}
         {q.secondary_subjects.map((s) => (
           <span key={s.id} className="tag secondary" title={s.id}>
             + {name(s.names)}
           </span>
         ))}
-        {q.group && <span className="tag">shared context</span>}
-        {q.annulled && <span className="tag warn">annulled</span>}
-        {q.record?.repeat && <span className="tag">in repeat queue</span>}
+        {q.group && <span className="tag">{t.question.sharedContext}</span>}
+        {q.annulled && <span className="tag warn">{t.question.annulled}</span>}
+        {q.record?.repeat && <span className="tag">{t.question.inRepeatQueue}</span>}
         {!!q.record?.times_seen && (
-          <span className="muted">
-            answered {q.record.times_seen}× · last {q.record.last_correct ? "right" : "wrong"}
-          </span>
+          <span className="muted">{t.question.answered(q.record.times_seen, !!q.record.last_correct)}</span>
         )}
       </div>
     </header>

@@ -84,6 +84,22 @@ python manage.py reset_study_data --user teste                      # wipe an ac
 - `reset_study_data` can't be undone. Back up first if the stats matter (from the repo root; `backups/` is
   git-ignored): `docker compose exec -T db pg_dump -U stdy stdy > backups/stdy_$(date +%Y%m%d_%H%M).sql`.
 
+## Translations
+
+The app sends its language (EN/PT) in Accept-Language, and API errors come back in it (`config/errors.py`). Our
+messages are marked with `gettext` (`_("...")`) and translated in `locale/pt_BR/LC_MESSAGES/django.po`; Django's
+own (password rules, the admin) come with Django. After adding or changing a message:
+
+```bash
+docker compose exec backend python manage.py makemessages -l pt_BR --no-location \
+    --ignore 'data/*' --ignore 'ingest/*' --ignore 'media/*' --ignore 'tests/*' --ignore 'staticfiles/*' --ignore 'backups/*'
+# translate the new msgstr "" entries in django.po, then:
+docker compose exec backend python manage.py compilemessages --ignore 'data/*' --ignore 'media/*'
+```
+
+`tests/test_i18n.py` fails while an entry is untranslated or the `.mo` is stale. The admin follows the browser's
+language too.
+
 ## Apps
 
 - `accounts`: the custom `User` model (all per-user data points to it), and the user's personal data (`Profile`,

@@ -2,6 +2,7 @@
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
+from django.utils.translation import gettext as _
 from ninja import Field as SchemaField
 from ninja import Router, Schema, Status
 from ninja.throttling import AnonRateThrottle
@@ -49,7 +50,7 @@ def login_view(request, data: LoginIn):
         return Status(403, {"detail": "CSRF check failed: call /api/auth/csrf and send X-CSRFToken"})
     user = authenticate(request, username=data.username, password=data.password)
     if user is None:
-        return Status(400, {"detail": "Invalid username or password"})
+        return Status(400, {"detail": _("Invalid username or password.")})
     login(request, user)  # rotates the session and CSRF token; the new csrftoken cookie comes with this response
     return Status(200, user)
 

@@ -9,6 +9,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { FILTER_KEYS, useExams, useOverview, useStartSession, useTaxonomy, type QuestionFilters } from "../api/hooks";
 import { QuestionList } from "../components/QuestionList";
 import { SubjectFilter } from "../components/SubjectFilter";
+import { useT } from "../lib/lang";
 
 export function ExamsPage() {
   const [params, setParams] = useSearchParams();
@@ -24,6 +25,7 @@ export function ExamsPage() {
   const exams = useExams();
   const taxonomy = useTaxonomy("question", { exam: filters.exam, edition: filters.edition }); // counts of the chosen exam
   const [search, setSearch] = useState(filters.q ?? "");
+  const t = useT();
 
   /** Set one filter, clearing the ones that depend on it, and go back to page 1. */
   function set(key: (typeof FILTER_KEYS)[number], value: string) {
@@ -69,8 +71,8 @@ export function ExamsPage() {
     <div className="questions-page">
       <section className="filters card">
         {boards.length > 1 && (
-          <select value={filters.board ?? ""} onChange={(e) => set("board", e.target.value)} aria-label="Exam board">
-            <option value="">All boards</option>
+          <select value={filters.board ?? ""} onChange={(e) => set("board", e.target.value)} aria-label={t.filters.board}>
+            <option value="">{t.filters.allBoards}</option>
             {boards.map((b) => (
               <option key={b.slug} value={b.slug} title={b.full_name}>
                 {b.name}
@@ -79,7 +81,7 @@ export function ExamsPage() {
           </select>
         )}
         <select value={filters.exam ?? ""} onChange={(e) => set("exam", e.target.value)}>
-          <option value="">All exams</option>
+          <option value="">{t.filters.allExams}</option>
           {examList.map((e) => (
             <option key={e.slug} value={e.slug}>
               {e.title}
@@ -88,7 +90,7 @@ export function ExamsPage() {
           ))}
         </select>
         <select value={filters.edition ?? ""} onChange={(e) => set("edition", e.target.value)} disabled={!exam}>
-          <option value="">All editions</option>
+          <option value="">{t.filters.allEditions}</option>
           {editions?.map((ed) => (
             <option key={ed.edition} value={ed.edition}>
               {ed.title || ed.edition} ({ed.question_count})
@@ -102,12 +104,13 @@ export function ExamsPage() {
           subject={filters.subject}
           onChange={set}
         />
-        <select value={filters.status ?? ""} onChange={(e) => set("status", e.target.value)}>
-          <option value="">Any status</option>
-          <option value="unseen">Not answered yet</option>
-          <option value="seen">Answered</option>
-          <option value="wrong">Last answer wrong</option>
-          <option value="flagged">Flagged</option>
+        <select value={filters.status ?? ""} onChange={(e) => set("status", e.target.value)} aria-label={t.account.status}>
+          <option value="">{t.common.anyStatus}</option>
+          {(["unseen", "seen", "wrong", "flagged"] as const).map((k) => (
+            <option key={k} value={k}>
+              {t.common.status[k]}
+            </option>
+          ))}
         </select>
         <form
           className="search"
@@ -116,7 +119,7 @@ export function ExamsPage() {
             set("q", search.trim());
           }}
         >
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search the statement…" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.filters.searchStatement} />
         </form>
       </section>
 
@@ -125,18 +128,14 @@ export function ExamsPage() {
           <p className="study-count">
             {overview.data ? (
               <>
-                <strong>{overview.data.questions}</strong> question{overview.data.questions === 1 ? "" : "s"} to study
+                <strong>{overview.data.questions}</strong> {t.exams.toStudy(overview.data.questions)}
               </>
             ) : (
-              "Counting…"
+              t.exams.counting
             )}
           </p>
           {overview.data && (
-            <p className="muted">
-              {overview.data.new} new · {overview.data.due_subjects} subject{overview.data.due_subjects === 1 ? "" : "s"} due
-              for review
-              {overview.data.repeat > 0 && ` · ${overview.data.repeat} in your repeat queue`}
-            </p>
+            <p className="muted">{t.exams.summary(overview.data.new, overview.data.due_subjects, overview.data.repeat)}</p>
           )}
           {start.isError && <p className="error">{start.error.message}</p>}
         </div>
@@ -146,9 +145,9 @@ export function ExamsPage() {
             disabled={!overview.data?.questions || start.isPending}
             onClick={() => start.mutate(filters, { onSuccess: (s) => navigate(`/study/${s.id}`) })}
           >
-            {start.isPending ? "Starting…" : "Start studying"}
+            {start.isPending ? t.exams.starting : t.exams.start}
           </button>
-          <button onClick={() => setBrowsing(!browsing)}>{browsing ? "Hide questions" : "Browse questions"}</button>
+          <button onClick={() => setBrowsing(!browsing)}>{browsing ? t.exams.hide : t.exams.browse}</button>
         </div>
       </section>
 

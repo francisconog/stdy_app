@@ -3,6 +3,7 @@
  * It is applied as <html data-theme="light|dark"> (no attribute for "system"); styles.css defines both
  * palettes. index.html applies the stored preference before the first paint, so there's no flash.
  */
+import { useT } from "./lang";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type ThemePreference = "system" | "light" | "dark";
@@ -47,16 +48,16 @@ export function useTheme() {
   return useContext(ThemeContext);
 }
 
-const OPTIONS: { value: ThemePreference; label: string; title: string }[] = [
-  { value: "system", label: "Auto", title: "Follow the system setting" },
-  { value: "light", label: "☀", title: "Light mode" },
-  { value: "dark", label: "☾", title: "Dark mode" },
-];
-
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  const t = useT().theme;
+  const OPTIONS: { value: ThemePreference; label: string; title: string }[] = [
+    { value: "system", label: t.auto, title: t.autoTitle },
+    { value: "light", label: "☀", title: t.light },
+    { value: "dark", label: "☾", title: t.dark },
+  ];
   return (
-    <div className="segmented" role="radiogroup" aria-label="Color theme">
+    <div className="segmented" role="radiogroup" aria-label={t.label}>
       {OPTIONS.map((o) => (
         <button
           key={o.value}

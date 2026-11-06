@@ -3,9 +3,11 @@
  * that breaks the frontend shows up as a TypeScript error.
  *
  * Auth is Django's session cookie (same origin; Vite proxies /api in development). Unsafe requests carry the
- * CSRF token from the `csrftoken` cookie in the X-CSRFToken header.
+ * CSRF token from the `csrftoken` cookie in the X-CSRFToken header. Every request names the app's language
+ * (Accept-Language), so the server's messages come back in it.
  */
 import createClient, { type Middleware } from "openapi-fetch";
+import { currentLang, LOCALES } from "../lib/lang";
 import type { components, paths } from "./schema";
 
 export type Schemas = components["schemas"];
@@ -39,8 +41,15 @@ const csrf: Middleware = {
   },
 };
 
+const language: Middleware = {
+  onRequest({ request }) {
+    request.headers.set("Accept-Language", LOCALES[currentLang()]);
+    return request;
+  },
+};
+
 export const api = createClient<paths>({ baseUrl: "", credentials: "same-origin" });
-api.use(csrf);
+api.use(csrf, language);
 
 /** Returns the data of a successful response, or throws an ApiError with the server's message. */
 export async function unwrap<T>(

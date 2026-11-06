@@ -16,4 +16,10 @@ npm run gen:api    # after an API change: export openapi.json from Django and re
 
 Needs Node 20.19+ (the devcontainer has Node 22). Log in with a Django user (`python manage.py createsuperuser`; the
 accounts and their roles are in [backend/README.md](../backend/README.md#accounts-and-everyday-commands)).
+**Text and languages.** Every piece of text lives in [src/i18n/en.ts](src/i18n/en.ts) and
+[src/i18n/pt.ts](src/i18n/pt.ts): add a key to `en.ts`, then TypeScript asks for it in `pt.ts`; read it with
+`const t = useT()` (`src/lib/lang.tsx`). Dates and numbers go through `useLocale()` / `useNumberFormat()`. The
+server's error messages come in the same language (Accept-Language; see
+[backend/README.md](../backend/README.md#translations)).
+
 What every file does: [backend/docs/code-map.md](../backend/docs/code-map.md#frontend-frontend).

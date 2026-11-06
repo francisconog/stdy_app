@@ -34,6 +34,7 @@ import fsrs
 from django.db import transaction
 from django.db.models import Count, Exists, Min, OuterRef, Q, QuerySet, Subquery
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from content.models import ExamEdition, ItemType, Question, Subject
 from content.queries import FILTER_KEYS, filter_questions
@@ -134,10 +135,10 @@ def rate_attempt(attempt: Attempt, rating: fsrs.Rating | int) -> Card:
     take it out."""
     rating = fsrs.Rating(rating)
     if not attempt.counts_for_schedule:
-        raise StudyError("this answer doesn't count for the schedule (ungradable, no subject, or the same question "
-                         "was answered in the previous 24 h)")
+        raise StudyError(gettext("This answer doesn't count for the schedule (ungradable, no subject, or the same "
+                           "question was answered in the previous 24 hours)."))
     if is_rated(attempt):
-        raise StudyError("this answer was already rated")
+        raise StudyError(gettext("This answer was already rated."))
     target = target_of(attempt.question)
     card = review(attempt.user, target, rating, now=attempt.created_at, attempt=attempt,
                   duration_ms=attempt.time_spent_ms)

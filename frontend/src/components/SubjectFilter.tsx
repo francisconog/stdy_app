@@ -3,7 +3,7 @@
  * course) needs no select of its own. */
 import { useMemo } from "react";
 import type { Schemas } from "../api/client";
-import { useName } from "../lib/lang";
+import { useName, useT } from "../lib/lang";
 
 type FieldNode = Schemas["FieldNode"];
 export type SubjectKey = "field" | "course" | "subject";
@@ -47,6 +47,7 @@ export function SubjectFilter({
   onChange: (key: SubjectKey, value: string) => void;
 }) {
   const name = useName();
+  const t = useT().filters;
   const fields = useMemo(
     () => countedTaxonomy(taxonomy ?? [], [fieldId, courseId, subject]),
     [taxonomy, fieldId, courseId, subject],
@@ -68,9 +69,9 @@ export function SubjectFilter({
         <select
           value={field?.id ?? ""}
           onChange={(e) => onChange("field", e.target.value)}
-          aria-label="Field"
+          aria-label={t.field}
         >
-          <option value="">All fields</option>
+          <option value="">{t.allFields}</option>
           {fields.map((f) => (
             <option key={f.id} value={f.id}>
               {name(f.names)} ({f.count})
@@ -83,9 +84,9 @@ export function SubjectFilter({
           value={course?.id ?? ""}
           onChange={(e) => onChange("course", e.target.value)}
           disabled={!field}
-          aria-label="Course"
+          aria-label={t.course}
         >
-          <option value="">All courses</option>
+          <option value="">{t.allCourses}</option>
           {field?.courses.map((c) => (
             <option key={c.id} value={c.id}>
               {name(c.names)} ({c.count})
@@ -97,9 +98,9 @@ export function SubjectFilter({
         value={subject ?? ""}
         onChange={(e) => onChange("subject", e.target.value)}
         disabled={!course}
-        aria-label="Subject"
+        aria-label={t.subject}
       >
-        <option value="">All subjects</option>
+        <option value="">{t.allSubjects}</option>
         {course?.subjects.map((s) => (
           <option key={s.id} value={s.id}>
             {name(s.names)} ({s.question_count})

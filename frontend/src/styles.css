@@ -160,7 +160,7 @@ button.link { border: none; background: none; color: var(--accent); padding: 0; 
 .segmented button:first-child { border-radius: 6px 0 0 6px; }
 .segmented button:last-child { border-radius: 0 6px 6px 0; }
 .segmented button.active { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
-.login .segmented { position: fixed; top: 16px; right: 16px; }
+.login-toggles { position: fixed; top: 16px; right: 16px; display: flex; gap: 8px; }
 main { max-width: 920px; margin: 0 auto; padding: 24px; }
 
 /* login */

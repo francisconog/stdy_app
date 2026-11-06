@@ -10,31 +10,38 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import type { Schemas } from "../api/client";
 import { useExams, useHome, useMe, useProgress, useStartSession, useTaxonomy, type QuestionFilters } from "../api/hooks";
-import { useName } from "../lib/lang";
+import { useLocale, useName, useNumberFormat, useT } from "../lib/lang";
 import { useAvailableSections } from "../lib/sections";
 import { calendarWeeks, delta, pct, shortDate, type Cell } from "../lib/stats";
 import { useSubjectIndex } from "../lib/taxonomy";
-import { formatDue } from "../lib/time";
+import { useTimeFormat } from "../lib/time";
 
 type Home = Schemas["HomeOut"];
-const nf = new Intl.NumberFormat();
+type Fmt = Intl.DateTimeFormatOptions;
+
+/** Calendar dates in the current language. */
+function useDate() {
+  const locale = useLocale();
+  return (iso: string, options?: Fmt) => shortDate(iso, options, locale);
+}
 
 export function HomePage() {
   const home = useHome();
   const { data: me } = useMe();
   const sections = useAvailableSections();
-  if (home.isPending || !sections) return <p className="muted">Loading…</p>;
+  const t = useT();
+  if (home.isPending || !sections) return <p className="muted">{t.common.loading}</p>;
   if (home.isError) return <p className="error">{home.error.message}</p>;
   const h = home.data;
   const hasExams = sections.includes("question");
   const hasCards = sections.includes("flashcard");
   return (
     <div className="home">
-      <h1>Hi, {me?.display_name}</h1>
+      <h1>{t.home.hi(me?.display_name ?? "")}</h1>
       {!hasExams && !hasCards ? (
         <div className="card empty">
           <p>
-            <strong>Nothing to study yet.</strong> Once you're given access to a deck or an exam, it shows up here.
+            <strong>{t.home.nothing}</strong> {t.home.nothingMore}
           </p>
         </div>
       ) : (
@@ -86,58 +93,64 @@ function Meter({ value, max, label }: { value: number; max: number; label: strin
 // --- today ---------------------------------------------------------------------------------------------
 function Today({ h, hasExams, hasCards }: { h: Home; hasExams: boolean; hasCards: boolean }) {
   const t = h.today;
+  const m = useT().home;
+  const nf = useNumberFormat();
+  const date = useDate();
   const start = useStartSession();
   const navigate = useNavigate();
   const study = (filters: QuestionFilters) => start.mutate(filters, { onSuccess: (s) => navigate(`/study/${s.id}`) });
   const exam = h.next_exam;
   return (
-    <Section title="Today">
+    <Section title={m.today}>
       <div className="goal">
         {t.daily_goal ? (
           <>
             <p>
-              <strong>{nf.format(t.answered)}</strong> of {nf.format(t.daily_goal)} answers today
-              {t.answered >= t.daily_goal && " · goal reached"}
+              <strong>{nf.format(t.answered)}</strong>
+              {m.ofGoal(nf.format(t.daily_goal))}
+              {t.answered >= t.daily_goal && m.goalReached}
             </p>
-            <Meter value={t.answered} max={t.daily_goal} label="Daily goal" />
+            <Meter value={t.answered} max={t.daily_goal} label={m.dailyGoal} />
           </>
         ) : (
           <p>
-            <strong>{nf.format(t.answered)}</strong> answers today ({pct(t.correct, t.answered)} right).{" "}
-            <Link to="/account">Set a daily goal</Link>
+            <strong>{nf.format(t.answered)}</strong>
+            {m.answersToday(pct(t.correct, t.answered))}
+            <Link to="/account">{m.setGoal}</Link>
           </p>
         )}
         {exam && (
           <p className="countdown">
-            <strong>{exam.name}</strong> in {exam.days === 0 ? "less than a day" : `${nf.format(exam.days)} day${exam.days === 1 ? "" : "s"}`}{" "}
-            <span className="muted">({shortDate(exam.date, { day: "numeric", month: "short", year: "numeric" })})</span>
+            <strong>{exam.name}</strong>
+            {m.examIn(exam.days, nf.format(exam.days))}{" "}
+            <span className="muted">({date(exam.date, { day: "numeric", month: "short", year: "numeric" })})</span>
           </p>
         )}
       </div>
       <div className="tiles">
         {hasExams && (
           <>
-            <Tile label="Subjects to review" value={nf.format(t.due_subjects)} />
-            <Tile label="Repeat queue" value={nf.format(t.repeat)} />
-            <Tile label="New questions" value={nf.format(t.new_questions)} />
+            <Tile label={m.subjectsToReview} value={nf.format(t.due_subjects)} />
+            <Tile label={m.repeatQueue} value={nf.format(t.repeat)} />
+            <Tile label={m.newQuestions} value={nf.format(t.new_questions)} />
           </>
         )}
         {hasCards && (
           <>
-            <Tile label="Flashcards due" value={nf.format(t.due_flashcards)} />
-            <Tile label="New flashcards" value={nf.format(t.new_flashcards)} />
+            <Tile label={m.flashcardsDue} value={nf.format(t.due_flashcards)} />
+            <Tile label={m.newFlashcards} value={nf.format(t.new_flashcards)} />
           </>
         )}
       </div>
       <div className="actions">
         {hasExams && (
           <button className="primary" disabled={start.isPending} onClick={() => study({ type: "question" })}>
-            Study exams
+            {m.studyExams}
           </button>
         )}
         {hasCards && (
           <button className={hasExams ? "" : "primary"} disabled={start.isPending} onClick={() => study({ type: "flashcard" })}>
-            Review flashcards
+            {m.reviewFlashcards}
           </button>
         )}
         {start.isError && <span className="error">{start.error.message}</span>}
@@ -151,35 +164,36 @@ function Activity({ h }: { h: Home }) {
   const a = h.activity;
   const w = h.week;
   const p = h.previous_week;
+  const messages = useT();
+  const m = messages.home;
+  const nf = useNumberFormat();
+  const minutes = (n: number) => (n < 60 ? messages.time.minutes(n) : messages.time.hoursMinutes(Math.floor(n / 60), n % 60));
   return (
-    <Section title="Activity">
+    <Section title={m.activity}>
       <div className="tiles">
-        <Tile label="Streak" value={`${a.streak} day${a.streak === 1 ? "" : "s"}`} note={`Longest: ${a.longest_streak}`} />
-        <Tile label="Answers, last 7 days" value={nf.format(w.answers)} note={`${delta(w.answers, p.answers)} vs the 7 before`} />
-        <Tile label="Right, last 7 days" value={pct(w.correct, w.answers)} note={`${pct(p.correct, p.answers)} the 7 before`} />
-        <Tile label="Time, last 7 days" value={formatMinutes(w.minutes)} note={`${formatMinutes(p.minutes)} the 7 before`} />
+        <Tile label={m.streak} value={m.days(a.streak)} note={m.longest(a.longest_streak)} />
+        <Tile label={m.answers7} value={nf.format(w.answers)} note={m.vsBefore(delta(w.answers, p.answers))} />
+        <Tile label={m.right7} value={pct(w.correct, w.answers)} note={m.before(pct(p.correct, p.answers))} />
+        <Tile label={m.time7} value={minutes(w.minutes)} note={m.before(minutes(p.minutes))} />
       </div>
       <Calendar start={a.start} today={a.today} days={a.days} />
     </Section>
   );
 }
 
-function formatMinutes(minutes: number): string {
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
-
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
 function Calendar({ start, today, days }: { start: string; today: string; days: Schemas["DayOut"][] }) {
   const weeks = useMemo(() => calendarWeeks(start, today, days), [start, today, days]);
   const [hovered, setHovered] = useState<Cell | null>(null);
+  const m = useT().home;
+  const nf = useNumberFormat();
+  const date = useDate();
   const describe = (c: Cell) =>
-    `${shortDate(c.date, { weekday: "short", day: "numeric", month: "short" })}: ${c.answers ? `${nf.format(c.answers)} answers, ${nf.format(c.correct)} right` : "no answers"}`;
+    `${date(c.date, { weekday: "short", day: "numeric", month: "short" })}: ${c.answers ? m.dayAnswers(nf.format(c.answers), nf.format(c.correct)) : m.noAnswers}`;
   // a month label above the first week that starts in it
   const months = weeks.map((week, i) => {
     const first = week.find((c) => c)?.date;
     const prev = i > 0 ? weeks[i - 1].find((c) => c)?.date : undefined;
-    return first && (!prev || first.slice(5, 7) !== prev.slice(5, 7)) ? shortDate(first, { month: "short" }) : "";
+    return first && (!prev || first.slice(5, 7) !== prev.slice(5, 7)) ? date(first, { month: "short" }) : "";
   });
   const total = days.reduce((n, d) => n + d.answers, 0);
   // on a narrow screen the calendar scrolls: start at the latest weeks
@@ -190,11 +204,11 @@ function Calendar({ start, today, days }: { start: string; today: string; days: 
     <div className="calendar">
       <div className="calendar-scroll" ref={scrollToToday}>
         <div className="calendar-grid" role="img"
-          aria-label={`Answers per day since ${shortDate(start)}: ${nf.format(total)} in ${days.length} days. The table below has each day.`}
+          aria-label={m.calendarLabel(date(start), nf.format(total), days.length)}
           onMouseLeave={() => setHovered(null)}>
           <div className="calendar-weekdays" aria-hidden>
             <span />
-            {WEEKDAYS.map((d, i) => <span key={d}>{i % 2 ? d : ""}</span>)}
+            {m.weekdays.map((d, i) => <span key={d}>{i % 2 ? d : ""}</span>)}
           </div>
           {weeks.map((week, i) => (
             <div key={i} className="calendar-week">
@@ -212,20 +226,20 @@ function Calendar({ start, today, days }: { start: string; today: string; days: 
         </div>
       </div>
       <div className="calendar-foot">
-        <span className="muted readout" aria-live="polite">{hovered ? describe(hovered) : "Point at a day to see it."}</span>
+        <span className="muted readout" aria-live="polite">{hovered ? describe(hovered) : m.pointAtDay}</span>
         <span className="heat-legend muted" aria-hidden>
-          Fewer {[0, 1, 2, 3, 4].map((l) => <span key={l} className={`cell heat-${l}`} />)} More
+          {m.fewer} {[0, 1, 2, 3, 4].map((l) => <span key={l} className={`cell heat-${l}`} />)} {m.more}
         </span>
       </div>
       <details className="table-view">
-        <summary>Days as a table</summary>
+        <summary>{m.daysTable}</summary>
         {days.length ? (
           <table className="summary-table">
-            <thead><tr><th>Day</th><th>Answers</th><th>Right</th></tr></thead>
+            <thead><tr><th>{m.day}</th><th>{m.answers}</th><th>{m.right}</th></tr></thead>
             <tbody>
               {[...days].reverse().map((d) => (
                 <tr key={d.date}>
-                  <td>{shortDate(d.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</td>
+                  <td>{date(d.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</td>
                   <td>{nf.format(d.answers)}</td>
                   <td>{pct(d.correct, d.answers)}</td>
                 </tr>
@@ -233,7 +247,7 @@ function Calendar({ start, today, days }: { start: string; today: string; days: 
             </tbody>
           </table>
         ) : (
-          <p className="muted">No answers yet.</p>
+          <p className="muted">{m.noAnswersYet}</p>
         )}
       </details>
     </div>
@@ -242,30 +256,30 @@ function Calendar({ start, today, days }: { start: string; today: string; days: 
 
 // --- the next 7 days -------------------------------------------------------------------------------------
 function Forecast({ days, hasExams, hasCards }: { days: Schemas["ForecastDay"][]; hasExams: boolean; hasCards: boolean }) {
+  const m = useT().home;
+  const nf = useNumberFormat();
+  const date = useDate();
   const series = [
-    ...(hasExams ? [{ key: "subjects" as const, label: "Subjects", className: "series-1" }] : []),
-    ...(hasCards ? [{ key: "flashcards" as const, label: "Flashcards", className: "series-2" }] : []),
+    ...(hasExams ? [{ key: "subjects" as const, label: m.subjects, className: "series-1" }] : []),
+    ...(hasCards ? [{ key: "flashcards" as const, label: m.flashcards, className: "series-2" }] : []),
   ];
   const totals = days.map((d) => series.reduce((n, s) => n + d[s.key], 0));
   const max = Math.max(1, ...totals);
   const [hovered, setHovered] = useState<number | null>(null);
-  const dayLabel = (i: number) => (i === 0 ? "Today" : shortDate(days[i].date, { weekday: "short" }));
+  const dayLabel = (i: number) => (i === 0 ? m.todayShort : date(days[i].date, { weekday: "short" }));
   const describe = (i: number) =>
-    `${i === 0 ? "Today (overdue included)" : shortDate(days[i].date, { weekday: "long", day: "numeric", month: "short" })}: ` +
+    `${i === 0 ? m.todayOverdue : date(days[i].date, { weekday: "long", day: "numeric", month: "short" })}: ` +
     series.map((s) => `${nf.format(days[i][s.key])} ${s.label.toLowerCase()}`).join(", ");
   return (
     <Section
-      title="Next 7 days"
+      title={m.next7}
       aside={series.length > 1 && (
         <span className="legend">
           {series.map((s) => <span key={s.key}><i className={`swatch ${s.className}`} />{s.label}</span>)}
         </span>
       )}
     >
-      <p className="muted">
-        Reviews coming up{series.length === 1 ? ` (${series[0].label.toLowerCase()})` : ""}: a subject review is one exam
-        question of that subject.
-      </p>
+      <p className="muted">{m.upcoming(series.length === 1 ? series[0].label.toLowerCase() : null)}</p>
       <div className="columns" onMouseLeave={() => setHovered(null)} role="img"
         aria-label={days.map((_, i) => describe(i)).join("; ")}>
         {days.map((d, i) => (
@@ -280,7 +294,7 @@ function Forecast({ days, hasExams, hasCards }: { days: Schemas["ForecastDay"][]
           </div>
         ))}
       </div>
-      <p className="muted readout" aria-hidden>{hovered !== null ? describe(hovered) : "Point at a day to see it."}</p>
+      <p className="muted readout" aria-hidden>{hovered !== null ? describe(hovered) : m.pointAtDay}</p>
     </Section>
   );
 }
@@ -312,6 +326,7 @@ function ExamProgress() {
   const progress = useProgress(exam || undefined);
   const taxonomy = useTaxonomy("question");
   const name = useName();
+  const t = useT();
   const questionExams = exams.data?.filter((e) => e.item_type === "question") ?? [];
   const bySubject = useMemo(() => new Map((progress.data ?? []).map((r) => [r.subject_id, r])), [progress.data]);
 
@@ -326,21 +341,18 @@ function ExamProgress() {
 
   return (
     <Section
-      title="Progress: exams"
+      title={t.home.progressExams}
       aside={questionExams.length > 1 && (
-        <select value={exam} onChange={(e) => setExam(e.target.value)} aria-label="Exam">
-          <option value="">All exams</option>
+        <select value={exam} onChange={(e) => setExam(e.target.value)} aria-label={t.account.exam}>
+          <option value="">{t.filters.allExams}</option>
           {questionExams.map((e) => <option key={e.slug} value={e.slug}>{e.title}</option>)}
         </select>
       )}
     >
-      <p className="muted">
-        Seen: questions answered at least once. Recall: how likely you are to remember the subject now (from your
-        reviews; the same in every exam).
-      </p>
+      <p className="muted">{t.home.progressIntro}</p>
       <div className={`progress-tree${progress.isPlaceholderData ? " refreshing" : ""}`}>
         <div className="progress-row head" aria-hidden>
-          <span>Subject</span><span>Seen</span><span>Right</span><span>Recall</span>
+          <span>{t.study.subject}</span><span>{t.home.seen}</span><span>{t.home.right}</span><span>{t.home.recall}</span>
         </div>
         {fields.map((f) => {
           const ft = sum(f.courses.flatMap((c) => c.rows.map((r) => r.row)));
@@ -371,36 +383,45 @@ function ExamProgress() {
             </details>
           );
         })}
-        {!fields.length && <p className="muted">No labeled questions here yet.</p>}
+        {!fields.length && (
+          <p className="muted">{progress.isPending || taxonomy.isPending ? t.common.loading : t.home.noLabeled}</p>
+        )}
       </div>
     </Section>
   );
 }
 
 function ProgressCells({ label, t, due }: { label: ReactNode; t: Totals; due?: string | null }) {
+  const m = useT().home;
+  const nf = useNumberFormat();
+  const time = useTimeFormat();
   return (
     <>
       <span className="progress-label">{label}</span>
       <span className="progress-seen">
-        <Meter value={t.seen} max={t.questions} label="Questions seen" />
+        <Meter value={t.seen} max={t.questions} label={m.questionsSeen} />
         <small className="muted">{nf.format(t.seen)}/{nf.format(t.questions)}</small>
       </span>
       <span>{pct(t.correct, t.answers)}</span>
-      <span title={due ? `Next review ${formatDue(due)}` : undefined}>{recallText(t.recall)}</span>
+      <span title={due ? m.nextReview(time.due(due)) : undefined}>{recallText(t.recall)}</span>
     </>
   );
 }
 
 // --- progress: flashcards ------------------------------------------------------------------------------
 function DeckProgress({ decks }: { decks: Schemas["DeckOut"][] }) {
+  const m = useT().home;
+  const nf = useNumberFormat();
   const parts = [
-    { key: "learned" as const, label: "Learned", className: "ord-3" },
-    { key: "in_learning" as const, label: "Learning", className: "ord-2" },
-    { key: "new" as const, label: "New", className: "ord-1" },
+    { key: "learned" as const, label: m.learned, className: "ord-3" },
+    { key: "in_learning" as const, label: m.learningPart, className: "ord-2" },
+    { key: "new" as const, label: m.newPart, className: "ord-1" },
   ];
+  const partsText = (d: Schemas["DeckOut"], sep: string) =>
+    parts.map((p) => `${nf.format(d[p.key])} ${p.label.toLowerCase()}`).join(sep);
   return (
     <Section
-      title="Progress: flashcards"
+      title={m.progressCards}
       aside={
         <span className="legend">
           {parts.map((p) => <span key={p.key}><i className={`swatch ${p.className}`} />{p.label}</span>)}
@@ -412,17 +433,17 @@ function DeckProgress({ decks }: { decks: Schemas["DeckOut"][] }) {
           <li key={`${d.exam}/${d.edition}`}>
             <div className="deck-progress-head">
               <Link to={`/flashcards?exam=${d.exam}&edition=${encodeURIComponent(d.edition)}`}>{d.title}</Link>
-              <span className="muted">{d.due ? `${nf.format(d.due)} due` : "nothing due"}</span>
+              <span className="muted">{d.due ? m.due(nf.format(d.due)) : m.nothingDue}</span>
             </div>
             <div className="segmented-bar" role="img"
-              aria-label={`${d.title}: ${parts.map((p) => `${nf.format(d[p.key])} ${p.label.toLowerCase()}`).join(", ")} of ${nf.format(d.cards)} cards`}>
+              aria-label={m.deckLabel(d.title, partsText(d, ", "), nf.format(d.cards))}>
               {parts.map((p) => d[p.key] ? (
                 <span key={p.key} className={p.className} style={{ flexGrow: d[p.key] }}
                   title={`${p.label}: ${nf.format(d[p.key])} (${pct(d[p.key], d.cards)})`} />
               ) : null)}
             </div>
             <small className="muted">
-              {parts.map((p) => `${nf.format(d[p.key])} ${p.label.toLowerCase()}`).join(" · ")} of {nf.format(d.cards)}
+              {m.ofCards(partsText(d, " · "), nf.format(d.cards))}
             </small>
           </li>
         ))}
@@ -435,11 +456,13 @@ function DeckProgress({ decks }: { decks: Schemas["DeckOut"][] }) {
 function WeakSpots({ h }: { h: Home }) {
   const subjects = useSubjectIndex();
   const name = useName();
+  const m = useT().home;
+  const nf = useNumberFormat();
   return (
-    <Section title="Weak spots">
+    <Section title={m.weak}>
       {h.weak.length ? (
         <>
-          <p className="muted">Subjects you got wrong most often in the last 90 days (at least 5 answers).</p>
+          <p className="muted">{m.weakIntro}</p>
           <ul className="weak-list">
             {h.weak.map((w) => {
               const info = subjects.get(w.subject_id);
@@ -449,11 +472,11 @@ function WeakSpots({ h }: { h: Home }) {
                     <strong>{info ? name(info.names) : w.subject_id}</strong>
                     {info && <small className="muted"> {name(info.courseNames)}</small>}
                   </div>
-                  <span>{nf.format(w.correct)} of {nf.format(w.answers)} right ({pct(w.correct, w.answers)})</span>
+                  <span>{m.ofRight(nf.format(w.correct), nf.format(w.answers), pct(w.correct, w.answers))}</span>
                   {w.item_type === "question" ? (
-                    <Link to={`/exams?subject=${encodeURIComponent(w.subject_id)}&status=wrong`}>Answered wrong</Link>
+                    <Link to={`/exams?subject=${encodeURIComponent(w.subject_id)}&status=wrong`}>{m.answeredWrong}</Link>
                   ) : (
-                    <Link to="/flashcards">Flashcards</Link>
+                    <Link to="/flashcards">{m.flashcards}</Link>
                   )}
                 </li>
               );
@@ -461,11 +484,11 @@ function WeakSpots({ h }: { h: Home }) {
           </ul>
         </>
       ) : (
-        <p className="muted">Nothing stands out yet: weak spots show up after at least 5 answers in a subject.</p>
+        <p className="muted">{m.weakNone}</p>
       )}
       {h.flagged > 0 && (
         <p>
-          <Link to="/exams?status=flagged">{nf.format(h.flagged)} flagged question{h.flagged === 1 ? "" : "s"}</Link>
+          <Link to="/exams?status=flagged">{m.flagged(h.flagged, nf.format(h.flagged))}</Link>
         </p>
       )}
     </Section>

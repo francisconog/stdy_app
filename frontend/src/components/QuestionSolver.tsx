@@ -9,8 +9,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Schemas } from "../api/client";
 import { useAnswer, useRate, useSetRepeat } from "../api/hooks";
 import { Markdown } from "./Markdown";
-import { useName } from "../lib/lang";
-import { formatDue, interval } from "../lib/time";
+import { useName, useT } from "../lib/lang";
+import { useTimeFormat } from "../lib/time";
 
 type Question = Schemas["QuestionDetail"];
 type Attempt = Schemas["AttemptOut"];
@@ -36,6 +36,8 @@ export function QuestionSolver({
   const result = answer.data;
   const letters = q.alternatives.map((a) => a.letter);
   const pendingRating = !!result && result.rating_options.length > 0 && !rated;
+  const messages = useT();
+  const t = messages.solver;
 
   function submit() {
     if (!choice || answer.isPending || result) return;
@@ -81,7 +83,7 @@ export function QuestionSolver({
     return "dim";
   }
 
-  if (q.kind !== "single_choice") return <p className="muted">Answering “{q.kind}” questions isn't supported yet.</p>;
+  if (q.kind !== "single_choice") return <p className="muted">{messages.question.unsupported(q.kind)}</p>;
 
   return (
     <section className="answer">
@@ -105,9 +107,9 @@ export function QuestionSolver({
       {!result && (
         <div className="actions">
           <button className="primary" onClick={submit} disabled={!choice || answer.isPending}>
-            {answer.isPending ? "Checking…" : "Answer"}
+            {answer.isPending ? t.checking : t.answer}
           </button>
-          <span className="muted hint">A–E to choose · Enter to answer</span>
+          <span className="muted hint">{t.keys}</span>
         </div>
       )}
       {answer.isError && <p className="error">{answer.error.message}</p>}
@@ -127,19 +129,6 @@ export function QuestionSolver({
     </section>
   );
 }
-
-const RATING_LABELS: Record<number, { label: string; hint: string }> = {
-  1: { label: "Repeat soon", hint: "Didn't know it: this question comes back after a few others, and the subject sooner" },
-  2: { label: "Hard", hint: "Got there, with effort or a guess" },
-  3: { label: "Good", hint: "Knew it" },
-  4: { label: "Easy", hint: "Knew it right away" },
-};
-
-/** Flashcards have their own card: Again brings that card back in a minute, not via the repeat queue. */
-const FLASHCARD_HINTS: Record<number, string> = {
-  1: "Didn't know it: this card comes back in a minute",
-  2: "Got there, with effort",
-};
 
 /** What Enter picks: Good after a right answer, Repeat soon after a wrong one. */
 function defaultRating(result: Attempt): number {
@@ -168,8 +157,11 @@ function Result({
   continueLabel?: ReactNode;
 }) {
   const name = useName();
-  const subject = q.flashcard ? "this card" : q.subject ? `“${name(q.subject.names)}”` : "this subject";
-  const hint = (r: number) => (q.flashcard && FLASHCARD_HINTS[r]) || RATING_LABELS[r]?.hint;
+  const t = useT().solver;
+  const time = useTimeFormat();
+  const subject = q.flashcard ? t.thisCard : q.subject ? `“${name(q.subject.names)}”` : t.thisSubject;
+  // flashcards have their own card: Again brings that card back in a minute, not via the repeat queue
+  const hint = (r: number) => (q.flashcard && t.flashcardHints[r]) || t.ratings[r]?.hint;
   const pCorrect = (q.stats as { p_correct?: number } | null)?.p_correct;
   const card = rated?.card ?? result.card;
   const tone = result.is_correct === true ? "ok" : result.is_correct === false ? "bad" : "";
@@ -179,27 +171,27 @@ function Result({
       <p className="verdict">
         <strong>
           {result.is_correct === null
-            ? "This question was annulled: your answer is recorded but not graded."
+            ? t.annulled
             : result.is_correct
-              ? "Correct!"
-              : `Not quite. The answer is ${result.correct_answer}.`}
+              ? t.correct
+              : t.wrong(String(result.correct_answer))}
         </strong>
-        {pCorrect !== undefined && <span className="muted"> {pCorrect}% of examinees got it right.</span>}
+        {pCorrect !== undefined && <span className="muted">{t.examinees(pCorrect)}</span>}
       </p>
 
       {pendingRating && (
         <div className="rating">
-          <span className="muted">How was it?</span>
+          <span className="muted">{t.howWasIt}</span>
           {result.rating_options.map((o) => (
             <button
               key={o.rating}
               className={o.rating === defaultRating(result) ? "primary" : ""}
               onClick={() => onRate(o.rating)}
               disabled={rating}
-              title={`${hint(o.rating)} · next review of ${subject}: ${formatDue(o.due)} · key ${o.rating}`}
+              title={t.rateTitle(hint(o.rating) ?? "", subject, time.due(o.due), o.rating)}
             >
-              <span>{RATING_LABELS[o.rating]?.label ?? o.name}</span>
-              <small>{interval(o.due)}</small>
+              <span>{t.ratings[o.rating]?.label ?? o.name}</span>
+              <small>{time.interval(o.due)}</small>
             </button>
           ))}
         </div>
@@ -207,15 +199,12 @@ function Result({
       {rateError && <p className="error">{rateError}</p>}
       {card && (
         <p className="muted">
-          Next review of {subject}: {formatDue(card.due)}.
-          {rated?.rating === 1 && !q.flashcard && " This question is in your repeat queue."}
+          {t.nextReview(subject, time.due(card.due))}
+          {rated?.rating === 1 && !q.flashcard && t.inRepeatQueue}
         </p>
       )}
       {!result.counts_for_schedule && result.is_correct !== null && (
-        <p className="muted">
-          You answered this question in the last 24 hours: recorded, but the schedule stays as it is (questions you
-          put in your repeat queue are the exception).
-        </p>
+        <p className="muted">{t.notCounted}</p>
       )}
 
       <div className="result-actions">
@@ -223,7 +212,7 @@ function Result({
         <span className="spacer" />
         {onDone && !pendingRating && (
           <button className="primary" onClick={onDone}>
-            {continueLabel ?? "Continue"} →
+            {continueLabel ?? t.continue} →
           </button>
         )}
       </div>
@@ -235,14 +224,15 @@ function Result({
 function RepeatButton({ uid, initial }: { uid: string; initial: boolean }) {
   const setRepeat = useSetRepeat(uid);
   const [on, setOn] = useState(initial);
+  const t = useT().solver;
   return (
     <button
       onClick={() => setRepeat.mutate(!on, { onSuccess: (r) => setOn(r.repeat) })}
       disabled={setRepeat.isPending}
       aria-pressed={on}
-      title="Bring this question back after a few others (until you answer it right)"
+      title={t.repeatTitle}
     >
-      {on ? "✓ In your repeat queue (undo)" : "Repeat soon"}
+      {on ? t.repeatOn : t.repeat}
     </button>
   );
 }

@@ -3,6 +3,7 @@ from datetime import date, datetime
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from ninja import Field as SchemaField
 from ninja import Query, Router, Schema, Status
 
@@ -75,7 +76,7 @@ def answer(request, uid: str, data: AttemptIn):
         letters = {a["letter"] for a in question.alternatives}
         given = data.response if isinstance(data.response, list) else [data.response]
         if not all(isinstance(r, str) and r.upper() in letters for r in given):
-            return Status(422, {"detail": f"response must be one of {sorted(letters)}"})
+            return Status(422, {"detail": _("The answer must be one of %(letters)s.") % {"letters": ", ".join(sorted(letters))}})
     session = None
     if data.session_id is not None:
         session = get_object_or_404(StudySession, pk=data.session_id, user=request.user)

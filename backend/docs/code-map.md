@@ -18,9 +18,10 @@ Tables and their columns are described in [data-layer.md](data-layer.md).
 
 | file | contents |
 |---|---|
-| `settings.py` | All settings, read from the environment / repo-root `.env` (django-environ): `DEBUG`, `SECRET_KEY`, `ALLOWED_HOSTS`, `DATABASE_URL` (Postgres; SQLite when unset), `AUTH_USER_MODEL = accounts.User`, session/CSRF cookie flags for the same-domain SPA, `MEDIA_ROOT` (figure files), `INGEST_DATA_DIR` (where `import_ingest` reads from), `MAILERS` (console email backend for password resets); security-related: `LOGIN_THROTTLE_RATE`, `MEDIA_ACCEL_REDIRECT` (see [security.md](security.md)) |
+| `settings.py` | All settings, read from the environment / repo-root `.env` (django-environ): `DEBUG`, `SECRET_KEY`, `ALLOWED_HOSTS`, `DATABASE_URL` (Postgres; SQLite when unset), `AUTH_USER_MODEL = accounts.User`, session/CSRF cookie flags for the same-domain SPA, `MEDIA_ROOT` (figure files), `INGEST_DATA_DIR` (where `import_ingest` reads from), `MAILERS` (console email backend for password resets); security-related: `LOGIN_THROTTLE_RATE`, `MEDIA_ACCEL_REDIRECT` (see [security.md](security.md)); languages: `LocaleMiddleware` (the request's Accept-Language, sent by the app), `LANGUAGES` (en, pt-br), `LOCALE_PATHS` (`locale/`) |
 | `urls.py` | Routes: `/admin/` (Django admin), `/api/` (the Ninja API), `/media/…` (figures, behind the access check of `content/views.py`) |
 | `api.py` | The `NinjaAPI` instance mounted at `/api`: requires a session on every endpoint by default (`auth=django_auth`, which also enforces CSRF on POST/PUT/DELETE), mounts the app routers, and has `GET /api/health`. OpenAPI schema at `/api/openapi.json`, interactive docs at `/api/docs` |
+| `errors.py` | Every API error as `{"detail": "<one sentence>"}` in the request's language: 422 validation errors become "<field label>: <problem>" (our validators' own sentences unlabeled), 429 gets a translated message |
 | `wsgi.py`, `asgi.py` | Server entry points (Django defaults) |
 | `__init__.py` | Package marker |
 
@@ -159,12 +160,13 @@ the API share one origin (session cookie + CSRF, as in production).
 | `src/lib/cep.ts` | CEP lookup with ViaCEP (browser → viacep.com.br, digits only, no cookies or referrer; the answer taken as plain strings), CEP and phone formats |
 | `src/lib/stats.ts` (+ `.test.ts`, also covering `cep.ts`) | Home page helpers: the activity calendar's weeks and shade levels, `pct`, `delta`, `shortDate` |
 | `src/components/QuestionSolver.tsx` | Answering, shared by browsing and study sessions: alternatives (click or A–E, Enter), result, Repeat soon/Hard/Good/Easy with their intervals (keys 1–4; Enter = Good if right, Repeat soon if wrong), the 24 h note with a plain "Repeat soon" toggle when the answer can't be rated, continue |
-| `src/lib/time.ts` (+ `.test.ts`) | `interval()` ("10 min", "5 h", "3 d") and `formatDue()` for review dates |
+| `src/lib/time.ts` (+ `.test.ts`) | `interval()` ("10 min", "5 h", "3 d") and `formatDue()` for review dates, in a given language; `useTimeFormat()` binds them to the current one |
 | `src/components/Explanation.tsx` | "Show explanation" (fetched only on click): the user's own or the default (toggle between them), editors for both (own: anyone; default: owner) with a live Markdown + KaTeX preview. The solver's keyboard shortcuts ignore it |
 | `src/components/Markdown.tsx` (+ `.test.tsx`) | Question renderer: Markdown, GFM tables (line breaks inside cells, empty header rows hidden), KaTeX math, lazy images |
 | `src/lib/markdown.ts` (+ `.test.tsx`) | `prepareMarkdown`: keeps indented PDF lines (pseudocode) as lines instead of code blocks, escapes `R$` so it isn't read as math. `withCellBreaks` (U+2028 in a table cell → `<br>`, written by the Anki ingest) and `isBlank` (drops an all-empty table header) |
 | `src/lib/theme.tsx` (+ `.test.ts`) | Light/dark/auto theme, remembered; the test keeps the two dark palettes in `styles.css` identical |
-| `src/lib/lang.tsx` | Display language for taxonomy names (EN/PT, remembered in localStorage) |
+| `src/lib/lang.tsx` | The app's language (EN/PT): the browser's on the first visit, then the EN/PT switch (`LangToggle`, remembered in localStorage); `useT()` (the catalog), `useLocale()` / `useNumberFormat()` (Intl), `useName()` (taxonomy names), `<html lang>`, and `currentLang()` for the API client's Accept-Language |
+| `src/i18n/en.ts`, `src/i18n/pt.ts` (+ `catalogs.test.ts`) | Every text of the app. `en.ts` sets the shape (`Messages`); `pt.ts` must match it (a missing or extra key is a TypeScript error); strings with numbers or names are functions (plurals inside). Question content and deck titles keep their own language |
 | `src/lib/taxonomy.ts` | `useSubjectIndex`: subject id → names of subject, course, field |
 | `src/pages/LoginPage.tsx` | Login form |
 | `src/pages/HomePage.tsx` | The landing page: Today (daily goal, next exam countdown, what's due, Study exams / Review flashcards), Activity (streak, last 7 days vs. the 7 before, half-year calendar with a table view), Next 7 days (stacked columns: subjects, flashcards), Progress: exams (field > course > subject: seen, right, recall; exam filter), Progress: flashcards (learned / learning / new per deck), Weak spots (and flagged questions) |
@@ -181,6 +183,8 @@ the API share one origin (session cookie + CSRF, as in production).
 | file | contents |
 |---|---|
 | `manage.py` | Django's command-line entry point |
+| `locale/pt_BR/LC_MESSAGES/django.po`, `.mo` | The server's messages in Portuguese (errors of the API). Both are in git; after changing a message: `makemessages`, translate, `compilemessages` (see [README](../README.md#translations)). Django's own messages (password rules, the admin) come translated with Django |
+| `Dockerfile` | The backend's development image (Python 3.13, gettext for the translations, the requirements) |
 | `scripts/pdf_to_md.py` | Ad-hoc conversion of any PDF to markdown with MarkItDown (not part of the pipeline) |
 | `tests/test_api.py` | API: login with CSRF, sessions required, licensing in lists/details (admin vs. student with/without access), filters and pagination, taxonomy counts per exam / deck, answer hidden in details, figure links, answering and rating, the repeat queue, study sessions, explanations (owner-only default, private override, re-import keeps them, writing one isn't "seen"), CSRF on answering, rating outside a test transaction (real autocommit), frontend schema up to date |
 | `tests/test_app.py` | Django side: custom user, `import_ingest` (counts, idempotence, app edits kept, figure files reused, dry run), licensing rules, API health/auth/schema |
@@ -189,6 +193,7 @@ the API share one origin (session cookie + CSRF, as in production).
 | `tests/test_gre_math.py` | GRE answer keys, page selection, transcription assembly, figure crops, shared passages |
 | `tests/test_access.py` | Roles and access (see [security.md](security.md)): role → flags, who sees what (grants, drafts, archived, expired/revoked, private, deactivated), API and media IDOR, owners in the admin (only their decks; give access but not revoke; no users), deck uploads (draft, new version, another owner's deck, bad files, zip bomb), login throttle, API docs for admins |
 | `tests/test_me.py` | The account endpoints: login required, normalization and validation, lists replaced, target exams linked only to visible exams, time zone, e-mail (password, unique ignoring case, database constraint), password (validators, stays logged in), throttle, each user sees only their own |
+| `tests/test_i18n.py` | Messages follow Accept-Language (login, our validators, pydantic's errors as one sentence, Django's password rules); every `.po` entry translated and the `.mo` compiled from it |
 | `tests/test_stats.py` | Home page: streaks, days in the user's time zone (an answer at 22:00 in Fortaleza counts that day), time cap, forecast, next exam, weak spots, progress per subject and per exam, endpoints |
 | `tests/conftest.py` | Clears the cache before each test (login throttle counts) |
 | `tests/test_anki_cards.py` | Anki decks on a synthetic `.apkg`: package reading, HTML → Markdown (tables, sup, links, lists, escapes), media names, verdicts, extract/parse, deck labels imported as human, `import_ingest` explanation (figure links, app edits kept); the real decks (Criminologia, Legislação Penal Extravagante) when present |

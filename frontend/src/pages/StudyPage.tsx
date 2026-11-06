@@ -11,17 +11,9 @@ import { keys, useEndSession, useQuestion, useSession, useSessionNext, useSkip, 
 import { Explanation } from "../components/Explanation";
 import { Markdown } from "../components/Markdown";
 import { QuestionSolver } from "../components/QuestionSolver";
-import { useName } from "../lib/lang";
+import { useLocale, useName, useT } from "../lib/lang";
 import { useSubjectIndex } from "../lib/taxonomy";
 import { QuestionHeader } from "./QuestionPage";
-
-const REASONS: Record<string, string> = {
-  learning: "Learning step",
-  repeat: "From your repeat queue",
-  due: "Subject due for review",
-  new: "New question",
-  review: "Seen before",
-};
 
 export function StudyPage() {
   const { sessionId = "" } = useParams();
@@ -31,8 +23,9 @@ export function StudyPage() {
   const end = useEndSession(id);
   const skip = useSkip(id);
   const client = useQueryClient();
+  const t = useT();
 
-  if (session.isPending) return <p className="muted">Loading…</p>;
+  if (session.isPending) return <p className="muted">{t.common.loading}</p>;
   if (session.isError) return <p className="error">{session.error.message}</p>;
   const s = session.data;
 
@@ -46,32 +39,29 @@ export function StudyPage() {
 
   return (
     <article className="question-page study">
-      <nav className="study-bar" aria-label="Study session">
-        <strong>Study session</strong>
-        <span className="muted">
-          {s.answered} answered · {s.correct} right
-          {s.answered > 0 && ` (${Math.round((100 * s.correct) / s.answered)}%)`}
-        </span>
+      <nav className="study-bar" aria-label={t.study.session}>
+        <strong>{t.study.session}</strong>
+        <span className="muted">{t.study.progress(s.answered, s.correct)}</span>
         <span className="spacer" />
         {uid && (
-          <button onClick={() => skip.mutate(uid)} disabled={skip.isPending} title="Leave this question out of the session">
-            Skip
+          <button onClick={() => skip.mutate(uid)} disabled={skip.isPending} title={t.study.skipTitle}>
+            {t.study.skip}
           </button>
         )}
         <button className="primary" onClick={() => end.mutate()} disabled={end.isPending}>
-          End session
+          {t.study.end}
         </button>
       </nav>
 
-      {next.isPending && <p className="muted">Picking a question…</p>}
+      {next.isPending && <p className="muted">{t.study.picking}</p>}
       {next.isError && <p className="error">{next.error.message}</p>}
       {next.data && !uid && (
         <div className="card empty">
           <p>
-            <strong>That's everything for now.</strong> Nothing more to serve in this session.
+            <strong>{t.study.done}</strong> {t.study.doneMore}
           </p>
           <button className="primary" onClick={() => end.mutate()}>
-            See the summary
+            {t.study.seeSummary}
           </button>
         </div>
       )}
@@ -92,14 +82,15 @@ function SessionQuestion({
   onDone: () => void;
 }) {
   const question = useQuestion(uid);
-  if (question.isPending) return <p className="muted">Loading…</p>;
+  const t = useT();
+  if (question.isPending) return <p className="muted">{t.common.loading}</p>;
   if (question.isError) return <p className="error">{question.error.message}</p>;
   const q = question.data;
   return (
     <>
-      <QuestionHeader q={q} extra={reason && <span className="tag reason">{REASONS[reason] ?? reason}</span>} />
+      <QuestionHeader q={q} extra={reason && <span className="tag reason">{t.study.reasons[reason] ?? reason}</span>} />
       <Markdown className="stem">{q.stem}</Markdown>
-      <QuestionSolver q={q} sessionId={sessionId} onDone={onDone} continueLabel="Next question" />
+      <QuestionSolver q={q} sessionId={sessionId} onDone={onDone} continueLabel={t.question.nextQuestion} />
       <Explanation q={q} />
     </>
   );
@@ -119,6 +110,8 @@ function Summary({
   const navigate = useNavigate();
   const subjects = useSubjectIndex();
   const name = useName();
+  const t = useT();
+  const locale = useLocale();
   const data = summary ?? end.data;
   const needsFetch = !summary;
   // an ended session (e.g. reopened later): ending again is a no-op that returns its summary
@@ -135,21 +128,21 @@ function Summary({
 
   return (
     <article className="study-summary">
-      <h1>Session summary</h1>
-      {!data && <p className="muted">Loading…</p>}
+      <h1>{t.study.summary}</h1>
+      {!data && <p className="muted">{t.common.loading}</p>}
       {data && (
         <>
           <p className="big">
-            {data.answered} answered · {data.correct} right
+            {t.study.summaryLine(data.answered, data.correct)}
             {data.accuracy !== null && data.accuracy !== undefined && ` · ${Math.round(data.accuracy * 100)}%`}
           </p>
           {data.subjects.length > 0 && (
             <table className="card summary-table">
               <thead>
                 <tr>
-                  <th>Subject</th>
-                  <th>Right</th>
-                  <th>Next review</th>
+                  <th>{t.study.subject}</th>
+                  <th>{t.study.right}</th>
+                  <th>{t.study.nextReview}</th>
                 </tr>
               </thead>
               <tbody>
@@ -159,7 +152,7 @@ function Summary({
                     <td>
                       {r.correct}/{r.answered}
                     </td>
-                    <td>{r.due ? new Date(r.due).toLocaleDateString() : "–"}</td>
+                    <td>{r.due ? new Date(r.due).toLocaleDateString(locale) : "–"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -169,14 +162,14 @@ function Summary({
       )}
       <div className="actions">
         <Link className="button" to={back}>
-          {flashcards ? "← Back to decks" : "← Back to questions"}
+          {flashcards ? t.study.backToDecks : t.study.backToQuestions}
         </Link>
         <button
           className="primary"
           disabled={start.isPending}
           onClick={() => start.mutate(filters, { onSuccess: (s) => navigate(`/study/${s.id}`) })}
         >
-          Study again
+          {t.study.again}
         </button>
       </div>
     </article>

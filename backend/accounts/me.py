@@ -15,6 +15,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models.functions import Lower
+from django.utils.translation import gettext as _
 from ninja import Field as SchemaField
 from ninja import Router, Schema, Status
 from ninja.throttling import UserRateThrottle
@@ -68,7 +69,7 @@ class EducationIO(Schema):
     def ends_after_start(cls, value, info):
         start = info.data.get("start_year")
         if value is not None and start is not None and value < start:
-            raise ValueError("ends before it starts")
+            raise ValueError(_("The end year comes before the start year."))
         return value
 
 
@@ -80,7 +81,7 @@ class TargetExamIn(Schema):
     @classmethod
     def strip(cls, value: str) -> str:
         if not value.strip():
-            raise ValueError("empty name")
+            raise ValueError(_("The exam needs a name."))
         return value.strip()
 
 
@@ -115,7 +116,7 @@ class ProfileIn(Schema):
     @classmethod
     def plausible_birth_date(cls, value):
         if value is not None and not (dt.date(1900, 1, 1) <= value <= dt.date.today()):
-            raise ValueError("not a plausible birth date")
+            raise ValueError(_("Not a plausible birth date."))
         return value
 
     @field_validator("phone")
@@ -123,7 +124,7 @@ class ProfileIn(Schema):
     def phone_digits(cls, value: str) -> str:
         digits = _digits(value)
         if digits and not 10 <= len(digits) <= 13:  # DDD + 8/9 digits, optionally with the country code 55
-            raise ValueError("a phone number has 10 or 11 digits with the area code (DDD)")
+            raise ValueError(_("A phone number has 10 or 11 digits with the area code (DDD)."))
         return digits
 
     @field_validator("postal_code")
@@ -131,7 +132,7 @@ class ProfileIn(Schema):
     def cep_digits(cls, value: str) -> str:
         digits = _digits(value)
         if digits and len(digits) != 8:
-            raise ValueError("a CEP has 8 digits")
+            raise ValueError(_("A CEP has 8 digits."))
         return digits
 
     @field_validator("state")
@@ -139,7 +140,7 @@ class ProfileIn(Schema):
     def known_state(cls, value: str) -> str:
         value = value.strip().upper()
         if value and value not in BR_STATES:
-            raise ValueError("not a Brazilian state (UF)")
+            raise ValueError(_("Not a Brazilian state (UF)."))
         return value
 
 
@@ -161,7 +162,7 @@ class TimeZoneIn(Schema):
     @classmethod
     def known(cls, value: str) -> str:
         if value not in TIME_ZONES:
-            raise ValueError("unknown time zone")
+            raise ValueError(_("Unknown time zone."))
         return value
 
 
@@ -207,7 +208,7 @@ def save_profile(request, data: ProfileIn):
 def save_education(request, data: list[EducationIO]):
     """Replaces the user's education list (in this order)."""
     if len(data) > MAX_ITEMS:
-        return Status(422, {"detail": f"at most {MAX_ITEMS} entries"})
+        return Status(422, {"detail": _("At most %(n)d entries.") % {"n": MAX_ITEMS}})
     with transaction.atomic():
         request.user.education.all().delete()
         Education.objects.bulk_create([Education(user=request.user, position=i, **e.dict()) for i, e in enumerate(data)])
@@ -228,7 +229,7 @@ def save_target_exams(request, data: list[TargetExamIn]):
     """Replaces the user's target exams (in this order). A name that is an exam the user can see in the app
     (its title or slug) is linked to it; others are kept as written."""
     if len(data) > MAX_ITEMS:
-        return Status(422, {"detail": f"at most {MAX_ITEMS} exams"})
+        return Status(422, {"detail": _("At most %(n)d exams.") % {"n": MAX_ITEMS}})
     exams = visible_exams(request.user)
     with transaction.atomic():
         request.user.target_exams.all().delete()
@@ -247,15 +248,15 @@ def save_time_zone(request, data: TimeZoneIn):
 @router.post("/email", response={200: ProfileOut, 400: Error, 422: Error}, throttle=[PasswordCheckThrottle()])
 def change_email(request, data: EmailIn):
     if not request.user.check_password(data.password):
-        return Status(400, {"detail": "Wrong password"})
+        return Status(400, {"detail": _("Wrong password.")})
     email = data.email.strip()
     try:
         validate_email(email)
     except ValidationError:
-        return Status(422, {"detail": "Not a valid e-mail address"})
+        return Status(422, {"detail": _("Not a valid e-mail address.")})
     taken = User.objects.annotate(e=Lower("email")).filter(e=email.lower()).exclude(pk=request.user.pk).exists()
     if taken:
-        return Status(422, {"detail": "This e-mail is already used by another account"})
+        return Status(422, {"detail": _("This e-mail is already used by another account.")})
     request.user.email = email
     request.user.save(update_fields=["email"])
     return _out(request.user)
@@ -265,7 +266,7 @@ def change_email(request, data: EmailIn):
 def change_password(request, data: PasswordIn):
     user = request.user
     if not user.check_password(data.current_password):
-        return Status(400, {"detail": "Wrong current password"})
+        return Status(400, {"detail": _("Wrong current password.")})
     try:
         password_validation.validate_password(data.new_password, user)
     except ValidationError as e:

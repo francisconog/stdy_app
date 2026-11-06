@@ -1,6 +1,6 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useLogout, useMe, useSyncTimeZone } from "../api/hooks";
-import { useLang } from "../lib/lang";
+import { LangToggle, useT } from "../lib/lang";
 import { SECTIONS, useAvailableSections } from "../lib/sections";
 import { ThemeToggle } from "../lib/theme";
 
@@ -8,8 +8,9 @@ import { ThemeToggle } from "../lib/theme";
 export function RequireAuth() {
   const { data: me, isPending, isError } = useMe();
   const location = useLocation();
-  if (isPending) return <p className="center muted">Loading…</p>;
-  if (isError) return <p className="center error">Can't reach the server. Is Django running?</p>;
+  const t = useT();
+  if (isPending) return <p className="center muted">{t.common.loading}</p>;
+  if (isError) return <p className="center error">{t.common.serverDown}</p>;
   if (!me) return <Navigate to="/login" replace state={{ from: location }} />;
   return <Outlet />;
 }
@@ -19,7 +20,7 @@ export function Layout() {
   const sections = useAvailableSections() ?? [];
   const logout = useLogout();
   const navigate = useNavigate();
-  const { lang, setLang } = useLang();
+  const t = useT();
   useSyncTimeZone(!!me);
   return (
     <div className="app">
@@ -29,28 +30,22 @@ export function Layout() {
         </Link>
         <nav>
           <NavLink to="/" end>
-            Home
+            {t.nav.home}
           </NavLink>
           {sections.map((s) => (
             <NavLink key={s} to={SECTIONS[s].path}>
-              {SECTIONS[s].label}
+              {t.nav[SECTIONS[s].label]}
             </NavLink>
           ))}
         </nav>
         <div className="spacer" />
         <ThemeToggle />
-        <div className="segmented" role="group" aria-label="Subject names language">
-          {(["en", "pt"] as const).map((l) => (
-            <button key={l} className={l === lang ? "active" : ""} onClick={() => setLang(l)}>
-              {l.toUpperCase()}
-            </button>
-          ))}
-        </div>
-        <NavLink to="/account" className="account-link" title="Your account">
+        <LangToggle />
+        <NavLink to="/account" className="account-link" title={t.nav.account}>
           {me?.display_name ?? me?.username}
         </NavLink>
         <button className="link" onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/login") })}>
-          Log out
+          {t.nav.logout}
         </button>
       </header>
       <main>

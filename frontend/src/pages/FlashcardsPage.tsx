@@ -10,7 +10,8 @@ import type { Schemas } from "../api/client";
 import { useDecks, useOverview, useStartSession, useTaxonomy, type QuestionFilters } from "../api/hooks";
 import { QuestionList } from "../components/QuestionList";
 import { SubjectFilter } from "../components/SubjectFilter";
-import { formatDue } from "../lib/time";
+import { useT } from "../lib/lang";
+import { useTimeFormat } from "../lib/time";
 
 type Deck = Schemas["DeckOut"];
 const LEARN_AHEAD_MS = 20 * 60_000; // a session serves cards in a learning step this early (study/services.py)
@@ -27,11 +28,12 @@ export function FlashcardsPage() {
   const exam = params.get("exam");
   const edition = params.get("edition");
   const deck = decks.data?.find((d) => d.exam === exam && d.edition === edition);
+  const t = useT();
 
-  if (decks.isPending) return <p className="muted">Loading…</p>;
+  if (decks.isPending) return <p className="muted">{t.common.loading}</p>;
   if (decks.isError) return <p className="error">{decks.error.message}</p>;
   if (exam && edition) {
-    if (!deck) return <p className="error">Deck not found.</p>;
+    if (!deck) return <p className="error">{t.decks.notFound}</p>;
     return <DeckCards deck={deck} />;
   }
   return <DeckList decks={decks.data} />;
@@ -51,11 +53,13 @@ function DeckList({ decks }: { decks: Deck[] }) {
   const study = useStudy();
   const due = decks.reduce((n, d) => n + d.due, 0);
   const fresh = decks.reduce((n, d) => n + d.new, 0);
+  const t = useT();
+  const time = useTimeFormat();
 
   if (!decks.length)
     return (
       <div className="card empty">
-        <p>No flashcard decks yet.</p>
+        <p>{t.decks.none}</p>
       </div>
     );
 
@@ -64,11 +68,9 @@ function DeckList({ decks }: { decks: Deck[] }) {
       <section className="card study-panel">
         <div>
           <p className="study-count">
-            <strong>{due}</strong> card{due === 1 ? "" : "s"} due
+            <strong>{due}</strong> {t.decks.cardsDue(due)}
           </p>
-          <p className="muted">
-            {fresh} new across {decks.length} deck{decks.length === 1 ? "" : "s"}
-          </p>
+          <p className="muted">{t.decks.newAcross(fresh, decks.length)}</p>
           {study.error && <p className="error">{study.error}</p>}
         </div>
         {decks.length > 1 && (
@@ -78,7 +80,7 @@ function DeckList({ decks }: { decks: Deck[] }) {
               disabled={!decks.some(studiable) || study.pending}
               onClick={() => study.start({ type: "flashcard" })}
             >
-              Study all decks
+              {t.decks.studyAll}
             </button>
           </div>
         )}
@@ -89,23 +91,23 @@ function DeckList({ decks }: { decks: Deck[] }) {
           <li key={`${d.exam}/${d.edition}`} className="card deck">
             <h2>{d.title}</h2>
             <p className="deck-counts">
-              <span className={d.due ? "due" : "muted"}>{d.due} due</span>
-              {d.learning > 0 && <span className="muted"> ({d.learning} learning)</span>}
+              <span className={d.due ? "due" : "muted"}>{t.decks.due(d.due)}</span>
+              {d.learning > 0 && <span className="muted">{t.decks.learning(d.learning)}</span>}
               <span className="muted"> · </span>
-              <span className={d.new ? "new" : "muted"}>{d.new} new</span>
-              <span className="muted"> · {d.cards} cards</span>
+              <span className={d.new ? "new" : "muted"}>{t.decks.fresh(d.new)}</span>
+              <span className="muted">{t.decks.cards(d.cards)}</span>
             </p>
-            {!d.due && d.next_due && <p className="muted">Next review {formatDue(d.next_due)}</p>}
+            {!d.due && d.next_due && <p className="muted">{t.decks.nextReview(time.due(d.next_due))}</p>}
             <div className="actions">
               <button
                 className="primary"
                 disabled={!studiable(d) || study.pending}
                 onClick={() => study.start({ type: "flashcard", exam: d.exam, edition: d.edition })}
               >
-                Study
+                {t.decks.study}
               </button>
               <Link className="button" to={`/flashcards?exam=${d.exam}&edition=${d.edition}`}>
-                Browse
+                {t.decks.browse}
               </Link>
             </div>
           </li>
@@ -132,6 +134,7 @@ function DeckCards({ deck }: { deck: Deck }) {
   const narrowed = DECK_FILTERS.some((k) => filters[k]);
   const overview = useOverview(filters, narrowed);
   const [search, setSearch] = useState(filters.q ?? "");
+  const t = useT();
 
   /** Set one filter, clearing the ones that depend on it, and go back to page 1. */
   function set(key: (typeof DECK_FILTERS)[number], value: string) {
@@ -150,7 +153,7 @@ function DeckCards({ deck }: { deck: Deck }) {
     <div className="flashcards-page">
       <nav className="question-nav">
         <Link className="button" to="/flashcards">
-          ← All decks
+          {t.decks.allDecks}
         </Link>
       </nav>
       <section className="card study-panel">
@@ -158,16 +161,16 @@ function DeckCards({ deck }: { deck: Deck }) {
           <h1 className="deck-title">{deck.title}</h1>
           <p className="muted">
             {!narrowed
-              ? `${deck.due} due · ${deck.new} new · ${deck.cards} cards`
+              ? t.decks.deckCounts(deck.due, deck.new, deck.cards)
               : counts
-                ? `Matching: ${counts.due_flashcards} due · ${counts.new} new · ${counts.questions} card${counts.questions === 1 ? "" : "s"}`
-                : "Counting…"}
+                ? t.decks.matching(counts.due_flashcards, counts.new, counts.questions)
+                : t.exams.counting}
           </p>
           {study.error && <p className="error">{study.error}</p>}
         </div>
         <div className="study-actions">
           <button className="primary" disabled={!canStudy || study.pending} onClick={() => study.start(filters)}>
-            {narrowed ? "Study these cards" : "Study this deck"}
+            {narrowed ? t.decks.studyFiltered : t.decks.studyDeck}
           </button>
         </div>
       </section>
@@ -179,11 +182,13 @@ function DeckCards({ deck }: { deck: Deck }) {
           subject={filters.subject}
           onChange={set}
         />
-        <select value={filters.status ?? ""} onChange={(e) => set("status", e.target.value)} aria-label="Status">
-          <option value="">Any status</option>
-          <option value="unseen">Not answered yet</option>
-          <option value="seen">Answered</option>
-          <option value="wrong">Last answer wrong</option>
+        <select value={filters.status ?? ""} onChange={(e) => set("status", e.target.value)} aria-label={t.account.status}>
+          <option value="">{t.common.anyStatus}</option>
+          {(["unseen", "seen", "wrong"] as const).map((k) => (
+            <option key={k} value={k}>
+              {t.common.status[k]}
+            </option>
+          ))}
         </select>
         <form
           className="search"
@@ -192,7 +197,7 @@ function DeckCards({ deck }: { deck: Deck }) {
             set("q", search.trim());
           }}
         >
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search the cards…" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.filters.searchCards} />
         </form>
       </section>
       <QuestionList

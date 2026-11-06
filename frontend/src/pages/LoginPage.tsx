@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { useLogin, useMe } from "../api/hooks";
+import { LangToggle, useT } from "../lib/lang";
 import { ThemeToggle } from "../lib/theme";
 
 export function LoginPage() {
   const { data: me } = useMe();
   const login = useLogin();
+  const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: Location } | null)?.from?.pathname ?? "/";
@@ -21,15 +23,18 @@ export function LoginPage() {
 
   return (
     <div className="login">
-      <ThemeToggle />
+      <div className="login-toggles">
+        <ThemeToggle />
+        <LangToggle />
+      </div>
       <form onSubmit={submit} className="card">
         <h1>stdy</h1>
         <label>
-          Username
+          {t.login.username}
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus required />
         </label>
         <label>
-          Password
+          {t.login.password}
           <input
             type="password"
             value={password}
@@ -40,7 +45,7 @@ export function LoginPage() {
         </label>
         {login.isError && <p className="error">{login.error.message}</p>}
         <button type="submit" className="primary" disabled={login.isPending}>
-          {login.isPending ? "Logging in…" : "Log in"}
+          {login.isPending ? t.login.submitting : t.login.submit}
         </button>
       </form>
     </div>

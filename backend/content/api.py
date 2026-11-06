@@ -11,6 +11,7 @@ from datetime import datetime
 from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext as _
 from ninja import Field as SchemaField
 from ninja import Query, Router, Schema, Status
 from ninja.pagination import PageNumberPagination, paginate
@@ -319,7 +320,7 @@ def save_default_explanation(request, uid: str, data: ExplanationIn):
     """The default explanation, shown to everyone without their own. Only the question's owner may edit it."""
     question = get_object_or_404(Question.objects.visible_to(request.user), uid=uid)
     if not question.can_edit_explanation(request.user):
-        return Status(403, {"detail": "only the question's owner can edit its default explanation"})
+        return Status(403, {"detail": _("Only the question's owner can edit its default explanation.")})
     question.explanation = data.text.strip()
     question.explanation_updated_at, question.explanation_updated_by = timezone.now(), request.user
     question.save(update_fields=["explanation", "explanation_updated_at", "explanation_updated_by"])

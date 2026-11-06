@@ -4,7 +4,8 @@ frontend), interactive docs at /api/docs; both for admins only (they list every 
 Every endpoint requires a logged-in session (`django_auth`) unless it says `auth=None`. Session auth also
 enforces CSRF on unsafe methods: the SPA sends the `csrftoken` cookie back in the X-CSRFToken header.
 Routers live next to their app: accounts/api.py (auth), accounts/me.py (the user's own account), content/api.py,
-study/api.py (study/stats.py: the home page).
+study/api.py (study/stats.py: the home page). Errors are one readable sentence in the user's language
+(config/errors.py).
 """
 from django.contrib.auth.decorators import user_passes_test
 from ninja import NinjaAPI, Schema
@@ -12,11 +13,13 @@ from ninja.security import django_auth
 
 from accounts.api import router as auth_router
 from accounts.me import router as me_router
+from config import errors
 from content.api import router as content_router
 from study.api import router as study_router
 
 admins_only = user_passes_test(lambda u: u.is_active and u.is_superuser, login_url="/admin/login/")
 api = NinjaAPI(title="stdy API", version="0.2.0", auth=django_auth, docs_decorator=admins_only)
+errors.install(api)
 api.add_router("/auth", auth_router)
 api.add_router("/me", me_router)
 api.add_router("/", content_router)

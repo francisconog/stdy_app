@@ -6,7 +6,7 @@ import { RouterProvider } from "react-router/dom";
 import { ApiError } from "./api/client";
 import { keys } from "./api/hooks";
 import { Layout, RequireAuth } from "./components/Layout";
-import { LangProvider } from "./lib/lang";
+import { LangProvider, useT } from "./lib/lang";
 import { ThemeProvider } from "./lib/theme";
 import { AccountPage } from "./pages/AccountPage";
 import { HomePage } from "./pages/HomePage";
@@ -53,13 +53,18 @@ const router = createBrowserRouter([
   },
   {
     path: "*",
-    element: (
-      <p className="center">
-        Page not found. <Link to="/">Go to the home page</Link>
-      </p>
-    ),
+    element: <NotFound />,
   },
 ]);
+
+function NotFound() {
+  const t = useT().common;
+  return (
+    <p className="center">
+      {t.notFound} <Link to="/">{t.goHome}</Link>
+    </p>
+  );
+}
 
 /** /questions was the only list before the Exams and Flashcards sections: keep old links (and their filters). */
 function OldQuestionsLink() {

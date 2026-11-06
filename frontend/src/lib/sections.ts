@@ -4,9 +4,9 @@
  */
 import { useExams, type ItemType } from "../api/hooks";
 
-export const SECTIONS: Record<ItemType, { path: string; label: string }> = {
-  question: { path: "/exams", label: "Exams" },
-  flashcard: { path: "/flashcards", label: "Flashcards" },
+export const SECTIONS: Record<ItemType, { path: string; label: "exams" | "flashcards" }> = {
+  question: { path: "/exams", label: "exams" }, // label: the key in the catalog (i18n, `nav`)
+  flashcard: { path: "/flashcards", label: "flashcards" },
 };
 
 /** The sections this user has content in (exams first); undefined while loading. */
