@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-06 15:30+0000\n"
+"POT-Creation-Date: 2026-11-06 18:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -175,17 +175,52 @@ msgstr "Tentativas demais. Espere um minuto e tente de novo."
 msgid "Only the question's owner can edit its default explanation."
 msgstr "Só o dono da questão pode editar a explicação padrão."
 
-msgid "Home"
-msgstr "Início"
+msgid "Choose the correct answer, or mark the question as annulled."
+msgstr "Escolha a resposta correta ou marque a questão como anulada."
 
 #, python-format
 msgid "The answer must be one of %(letters)s."
 msgstr "A resposta deve ser uma destas: %(letters)s."
 
+#, python-format
+msgid "The answer must be one or more of %(letters)s."
+msgstr "A resposta deve ter uma ou mais destas: %(letters)s."
+
+msgid "Mark each item as true or false."
+msgstr "Marque cada item como verdadeiro ou falso."
+
+msgid "The answer must be a number."
+msgstr "A resposta deve ser um número."
+
+msgid "The reference answer must be text."
+msgstr "A resposta de referência deve ser um texto."
+
+#, python-format
+msgid "The alternatives must stay %(letters)s, in this order."
+msgstr "As alternativas devem continuar %(letters)s, nesta ordem."
+
+#, python-format
+msgid "The items must stay %(labels)s, in this order."
+msgstr "Os itens devem continuar %(labels)s, nesta ordem."
+
+msgid "The statement can't be empty."
+msgstr "O enunciado não pode ficar vazio."
+
+msgid "An alternative or item can't be empty."
+msgstr "Uma alternativa ou item não pode ficar vazio."
+
+msgid "Only admins can edit questions."
+msgstr "Só administradores podem editar questões."
+
+msgid "Home"
+msgstr "Início"
+
 msgid ""
 "This answer doesn't count for the schedule (ungradable, no subject, or the "
 "same question was answered in the previous 24 hours)."
-msgstr "Esta resposta não conta para o agendamento (sem correção, sem assunto, ou a mesma questão foi respondida nas últimas 24 horas)."
+msgstr ""
+"Esta resposta não conta para o agendamento (sem correção, sem assunto, ou a "
+"mesma questão foi respondida nas últimas 24 horas)."
 
 msgid "This answer was already rated."
 msgstr "Esta resposta já foi avaliada."

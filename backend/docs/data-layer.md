@@ -180,7 +180,7 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `content_hash` | varchar | sha256 of stem + alternatives; tells when a label is stale |
 | `warnings` | json | Parse warnings for this question |
 | `license` | varchar, null | Overrides the edition's license for this question |
-| `locked` | bool | Edited in the admin: re-imports leave its content alone |
+| `locked` | bool | Edited in the admin or in the app ("Edit question", admins only): re-imports leave its content alone |
 | `updated_at` | timestamp | |
 
 ### `content_figure`
@@ -401,7 +401,7 @@ The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` /
 | anonymous | `GET /api/health`, `GET /api/auth/csrf`, `POST /api/auth/login`; nothing else |
 | `student` (default) | Studies decks with an active access grant; owns their study data |
 | `owner` (content owner) | Their own decks: upload, rename, publish/archive, view cards, edit default explanations, give students access (not revoke it), in the admin limited to their rows |
-| `admin` | Everything (superuser), including users, revoking access, and all content |
+| `admin` | Everything (superuser), including users, revoking access, and all content (also editing questions in the app) |
 
 Who sees which question (`Question.objects.visible_to`, the single gate for the API, media files and study
 sessions; fails closed):

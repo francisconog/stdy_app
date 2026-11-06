@@ -11,6 +11,7 @@ export const keys = {
   questions: (filters: QuestionFilters) => ["questions", filters] as const,
   question: (uid: string) => ["question", uid] as const,
   explanation: (uid: string) => ["question", uid, "explanation"] as const,
+  content: (uid: string) => ["question", uid, "content"] as const,
   overview: (filters: QuestionFilters) => ["overview", filters] as const,
   session: (id: number) => ["session", id] as const,
   sessionNext: (id: number) => ["session", id, "next"] as const,
@@ -184,6 +185,30 @@ export function useSaveExplanation(uid: string, which: "mine" | "default") {
     onSuccess: (data) => {
       client.setQueryData(keys.explanation(uid), data);
       client.invalidateQueries({ queryKey: keys.question(uid), exact: true }); // has_explanation flags
+    },
+  });
+}
+
+/** A question as stored, answer key included, for editing (admins only). */
+export function useQuestionContent(uid: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.content(uid),
+    queryFn: () => unwrap(api.GET("/api/questions/{uid}/content", { params: { path: { uid } } })),
+    enabled,
+    staleTime: 0,
+  });
+}
+
+/** Save an edited question (admins only); the page and the lists show the new text. */
+export function useSaveQuestionContent(uid: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["ContentIn"]) =>
+      unwrap(api.PUT("/api/questions/{uid}/content", { params: { path: { uid } }, body })),
+    onSuccess: (data) => {
+      client.setQueryData(keys.content(uid), data);
+      client.invalidateQueries({ queryKey: keys.question(uid), exact: true });
+      client.invalidateQueries({ queryKey: ["questions"] }); // excerpts
     },
   });
 }

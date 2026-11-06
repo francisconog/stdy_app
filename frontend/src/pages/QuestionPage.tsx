@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type { Schemas } from "../api/client";
 import { useQuestion } from "../api/hooks";
 import { Explanation } from "../components/Explanation";
-import { Markdown } from "../components/Markdown";
+import { EditableQuestion } from "../components/QuestionEditor";
 import { QuestionSolver } from "../components/QuestionSolver";
 import { useName, useT } from "../lib/lang";
 
@@ -41,12 +41,13 @@ function QuestionView({ uid }: { uid: string }) {
         </div>
       </nav>
       <QuestionHeader q={q} />
-      <Markdown className="stem">{q.stem}</Markdown>
-      <QuestionSolver
-        q={q}
-        onDone={q.next_uid ? () => navigate(`/questions/${q.next_uid}${listQuery}`) : undefined}
-        continueLabel={t.question.nextQuestion}
-      />
+      <EditableQuestion q={q}>
+        <QuestionSolver
+          q={q}
+          onDone={q.next_uid ? () => navigate(`/questions/${q.next_uid}${listQuery}`) : undefined}
+          continueLabel={t.question.nextQuestion}
+        />
+      </EditableQuestion>
       <Explanation q={q} />
     </article>
   );

@@ -120,7 +120,7 @@ language too.
   anything else -> `private`. Use `Question.objects.shareable()` for anything other users see and
   `Question.objects.for_paid_decks()` (only `public_domain` and `sellable`) for anything sold.
 - **Re-imports never undo app edits.** `import_ingest` upserts by id and deletes nothing. Questions edited
-  in the admin become `locked`; labels edited in the admin become `source=app, labeled_by=human`; an
+  in the admin or with "Edit question" in the app (admins) become `locked`; labels edited in the admin become `source=app, labeled_by=human`; an
   edition's license is only set when it is first created. All are left alone by later imports.
 - **Figures** are copied to `MEDIA_ROOT/questions/<exam>/<edition>/`. Question markdown keeps the ingest
   path (`media/<edition>/x.png`); `Figure.ref` maps it to the stored file, so the API can rewrite links.

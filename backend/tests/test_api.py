@@ -234,3 +234,84 @@ def test_explanations(owner, friend):
     assert friend.get("/api/questions?status=seen").json()["count"] == 0
     cleared = put(friend, url + "/mine", {"text": "  "}).json()
     assert (cleared["mine"], cleared["mine_updated_at"]) == (None, None)
+
+
+def test_only_admins_edit_questions(owner, friend):
+    """`owner` here is an admin; a deck owner and a student may not edit, even questions they can see."""
+    url = "/api/questions/poscomp-2026-31/content"
+    deck_owner = logged_in("deckowner", staff=False)
+    get_user_model().objects.filter(username="deckowner").update(role="owner", is_staff=True)
+    ExamEdition.objects.filter(exam_id="poscomp", edition="2026").update(owner=get_user_model().objects.get(username="deckowner"))
+    Question.objects.filter(uid="poscomp-2026-31").update(license=License.OWNED)
+    grant("friend", "poscomp", "2026")
+
+    assert owner.get("/api/questions/poscomp-2026-31").json()["can_edit"] is True
+    for client in (friend, deck_owner):
+        assert client.get("/api/questions/poscomp-2026-31").json()["can_edit"] is False
+        assert client.get(url).status_code == 403
+        assert put(client, url, {"stem": "x", "alternatives": [], "items": [], "answer": None,
+                                 "annulled": True}).status_code == 403
+    assert Question.objects.get(uid="poscomp-2026-31").locked is False
+
+
+def test_editing_a_question(owner):
+    url = "/api/questions/poscomp-2026-31/content"
+    q = Question.objects.get(uid="poscomp-2026-31")
+    content = owner.get(url).json()
+    # raw text: figure links keep their ingest paths, mapped to URLs for the preview; the key is included
+    assert content["stem"] == q.stem and content["answer"] == q.answer and content["locked"] is False
+    assert content["figures"][0]["url"].startswith("/media/questions/poscomp/2026/")
+    assert content["figures"][0]["ref"] in content["stem"]
+
+    other = next(a["letter"] for a in q.alternatives if a["letter"] != q.answer)
+    body = {**content, "stem": content["stem"] + "\n\nFixed typo.  ", "answer": other,
+            "alternatives": [{**a, "text": a["text"] + " (edited)"} if a["letter"] == "A" else a
+                             for a in content["alternatives"]]}
+    saved = put(owner, url, body).json()
+    assert saved["stem"].endswith("Fixed typo.") and saved["answer"] == other and saved["locked"] is True
+    assert saved["alternatives"][0]["text"].endswith("(edited)")
+    detail = owner.get("/api/questions/poscomp-2026-31").json()
+    assert detail["stem"].endswith("Fixed typo.") and "/media/questions/" in detail["stem"]
+
+    # grading follows the new key, and a re-import keeps the edit
+    r = post(owner, "/api/questions/poscomp-2026-31/attempts", {"response": other}).json()
+    assert r["is_correct"] is True
+    call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", stdout=StringIO())
+    assert Question.objects.get(uid="poscomp-2026-31").answer == other
+
+    # annulled: no key needed
+    annulled = put(owner, url, {**saved, "answer": None, "annulled": True}).json()
+    assert annulled["annulled"] is True and annulled["answer"] is None
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"answer": "Z"}, "The answer must be one of A, B, C, D."),
+    ({"answer": None}, "Choose the correct answer, or mark the question as annulled."),
+    ({"answer": ["A"]}, "The answer must be one of A, B, C, D."),
+    ({"stem": "  "}, "The statement can't be empty."),
+    ({"alternatives": [{"letter": "A", "text": "only one"}]}, "The alternatives must stay A, B, C, D, in this order."),
+    ({"items": [{"label": "1", "text": "x"}]}, "The items must stay –, in this order."),
+])
+def test_editing_rejects_what_doesnt_fit(owner, change, message):
+    url = "/api/questions/poscomp-2026-31/content"
+    content = owner.get(url).json()
+    alternatives = [{**a, "text": ""} if a["letter"] == "B" else a for a in content["alternatives"]]
+    assert put(owner, url, {**content, **change}).json() == {"detail": message}
+    assert put(owner, url, {**content, "alternatives": alternatives}).json() == {
+        "detail": "An alternative or item can't be empty."}
+    assert Question.objects.get(uid="poscomp-2026-31").locked is False
+
+
+def test_answer_shapes_per_kind():
+    from content.api import answer_problem
+    abcd = [{"letter": x, "text": x} for x in "ABCD"]
+    multi = Question(kind="multiple_select", alternatives=abcd)
+    assert answer_problem(multi, ["A", "C"], False) is None
+    assert answer_problem(multi, ["A", "A"], False) and answer_problem(multi, [], False)
+    tf = Question(kind="true_false_items", items=[{"label": "0", "text": "x"}, {"label": "1", "text": "y"}])
+    assert answer_problem(tf, [True, False], False) is None
+    assert answer_problem(tf, [True], False) and answer_problem(tf, ["V", "F"], False)
+    numeric = Question(kind="numeric")
+    assert answer_problem(numeric, 42, False) is None and answer_problem(numeric, "0.5", False) is None
+    assert answer_problem(numeric, "abc", False) and answer_problem(numeric, True, False)
+    assert answer_problem(Question(kind="open"), None, False) is None

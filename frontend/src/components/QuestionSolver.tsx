@@ -61,6 +61,7 @@ export function QuestionSolver({
     function onKey(e: KeyboardEvent) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.ctrlKey || e.metaKey) return;
       if (e.target instanceof Element && e.target.closest(".explanation")) return; // its own buttons and editor
+      if (document.querySelector(".question-editor")) return; // an admin is editing the question: solver hidden
       if (!result) {
         const letter = e.key.toUpperCase();
         if (letters.includes(letter)) setChoice(letter);

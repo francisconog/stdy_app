@@ -81,7 +81,8 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 - **Per-user data** is always looked up together with the user: attempts (`pk=…, user=request.user`),
   sessions (`_own_session`), records and cards (`user=request.user`).
 - **Writes**: editing a question's default explanation needs `Question.can_edit_explanation` (the deck's owner
-  or an admin), else 403.
+  or an admin), else 403. Editing a question itself (`GET` / `PUT .../content`, which carry the answer key)
+  needs `Question.can_edit_content` (admins only), else 403 (`test_only_admins_edit_questions`).
 - **Tests**: `tests/test_access.py` (`test_visibility`, `test_testing_grants_show_private_content_and_only_admins_give_them`, `test_api_hides_other_decks`,
   `test_default_explanation_is_edited_by_the_decks_owner`), `tests/test_api.py` (licensing, other users'
   sessions, explanations).

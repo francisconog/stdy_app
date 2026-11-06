@@ -9,7 +9,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import type { Schemas } from "../api/client";
 import { keys, useEndSession, useQuestion, useSession, useSessionNext, useSkip, useStartSession } from "../api/hooks";
 import { Explanation } from "../components/Explanation";
-import { Markdown } from "../components/Markdown";
+import { EditableQuestion } from "../components/QuestionEditor";
 import { QuestionSolver } from "../components/QuestionSolver";
 import { useLocale, useName, useT } from "../lib/lang";
 import { useSubjectIndex } from "../lib/taxonomy";
@@ -89,8 +89,9 @@ function SessionQuestion({
   return (
     <>
       <QuestionHeader q={q} extra={reason && <span className="tag reason">{t.study.reasons[reason] ?? reason}</span>} />
-      <Markdown className="stem">{q.stem}</Markdown>
-      <QuestionSolver q={q} sessionId={sessionId} onDone={onDone} continueLabel={t.question.nextQuestion} />
+      <EditableQuestion q={q}>
+        <QuestionSolver q={q} sessionId={sessionId} onDone={onDone} continueLabel={t.question.nextQuestion} />
+      </EditableQuestion>
       <Explanation q={q} />
     </>
   );

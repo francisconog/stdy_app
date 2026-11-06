@@ -906,6 +906,139 @@
         ]
       }
     },
+    "/api/questions/{uid}/content": {
+      "get": {
+        "operationId": "content_api_question_content",
+        "summary": "Question Content",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "content"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "content_api_save_question_content",
+        "summary": "Save Question Content",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Fix a question's text, answer key or annulment. The question becomes `locked`, so re-imports keep it.",
+        "tags": [
+          "content"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/questions/{uid}/attempts": {
       "post": {
         "operationId": "study_api_answer",
@@ -2806,6 +2939,11 @@
             "title": "Has My Explanation",
             "type": "boolean"
           },
+          "can_edit": {
+            "description": "The user may edit the question itself (admins: .../content)",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
           "previous_uid": {
             "anyOf": [
               {
@@ -2853,6 +2991,7 @@
           "flashcard",
           "has_explanation",
           "has_my_explanation",
+          "can_edit",
           "previous_uid",
           "next_uid"
         ],
@@ -3012,6 +3151,218 @@
           "text"
         ],
         "title": "ExplanationIn",
+        "type": "object"
+      },
+      "ContentOut": {
+        "description": "The question as stored, for editing: figure links keep their ingest paths (`figures` maps them to URLs),\nand the answer key is included, so only admins get it.",
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/Alternative"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "type": "boolean"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shape depends on kind (see ingest/model.py KINDS)",
+            "title": "Answer"
+          },
+          "annulled": {
+            "title": "Annulled",
+            "type": "boolean"
+          },
+          "locked": {
+            "description": "Edited here; re-imports leave it alone",
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/FigureRef"
+            },
+            "title": "Figures",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "stem",
+          "alternatives",
+          "items",
+          "answer",
+          "annulled",
+          "locked",
+          "figures"
+        ],
+        "title": "ContentOut",
+        "type": "object"
+      },
+      "FigureRef": {
+        "properties": {
+          "ref": {
+            "description": "As written in the markdown, e.g. media/2026/x.png",
+            "title": "Ref",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "url"
+        ],
+        "title": "FigureRef",
+        "type": "object"
+      },
+      "AlternativeIn": {
+        "properties": {
+          "letter": {
+            "maxLength": 5,
+            "title": "Letter",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "letter",
+          "text"
+        ],
+        "title": "AlternativeIn",
+        "type": "object"
+      },
+      "ContentIn": {
+        "description": "Text edits: the alternatives and items keep their letters and labels (the admin site changes structure).",
+        "properties": {
+          "stem": {
+            "maxLength": 50000,
+            "title": "Stem",
+            "type": "string"
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/AlternativeIn"
+            },
+            "maxItems": 26,
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemIn"
+            },
+            "maxItems": 50,
+            "title": "Items",
+            "type": "array"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "type": "boolean"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "annulled": {
+            "title": "Annulled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stem",
+          "alternatives",
+          "items",
+          "answer",
+          "annulled"
+        ],
+        "title": "ContentIn",
+        "type": "object"
+      },
+      "ItemIn": {
+        "properties": {
+          "label": {
+            "maxLength": 20,
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "ItemIn",
         "type": "object"
       },
       "AttemptOut": {

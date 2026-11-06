@@ -302,6 +302,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/questions/{uid}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Question Content */
+        get: operations["content_api_question_content"];
+        /**
+         * Save Question Content
+         * @description Fix a question's text, answer key or annulment. The question becomes `locked`, so re-imports keep it.
+         */
+        put: operations["content_api_save_question_content"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/questions/{uid}/attempts": {
         parameters: {
             query?: never;
@@ -1054,6 +1075,11 @@ export interface components {
              */
             has_my_explanation: boolean;
             /**
+             * Can Edit
+             * @description The user may edit the question itself (admins: .../content)
+             */
+            can_edit: boolean;
+            /**
              * Previous Uid
              * @description Previous visible question of the same edition
              */
@@ -1125,6 +1151,75 @@ export interface components {
              * Text
              * @description Markdown + LaTeX; empty to clear
              */
+            text: string;
+        };
+        /**
+         * ContentOut
+         * @description The question as stored, for editing: figure links keep their ingest paths (`figures` maps them to URLs),
+         *     and the answer key is included, so only admins get it.
+         */
+        ContentOut: {
+            /** Kind */
+            kind: string;
+            /** Stem */
+            stem: string;
+            /** Alternatives */
+            alternatives: components["schemas"]["Alternative"][];
+            /** Items */
+            items: components["schemas"]["Item"][];
+            /**
+             * Answer
+             * @description Shape depends on kind (see ingest/model.py KINDS)
+             */
+            answer: string | number | string[] | boolean[] | null;
+            /** Annulled */
+            annulled: boolean;
+            /**
+             * Locked
+             * @description Edited here; re-imports leave it alone
+             */
+            locked: boolean;
+            /** Figures */
+            figures: components["schemas"]["FigureRef"][];
+        };
+        /** FigureRef */
+        FigureRef: {
+            /**
+             * Ref
+             * @description As written in the markdown, e.g. media/2026/x.png
+             */
+            ref: string;
+            /** Url */
+            url: string;
+        };
+        /** AlternativeIn */
+        AlternativeIn: {
+            /** Letter */
+            letter: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * ContentIn
+         * @description Text edits: the alternatives and items keep their letters and labels (the admin site changes structure).
+         */
+        ContentIn: {
+            /** Stem */
+            stem: string;
+            /** Alternatives */
+            alternatives: components["schemas"]["AlternativeIn"][];
+            /** Items */
+            items: components["schemas"]["ItemIn"][];
+            /** Answer */
+            answer: string | number | string[] | boolean[] | null;
+            /** Annulled */
+            annulled: boolean;
+        };
+        /** ItemIn */
+        ItemIn: {
+            /** Label */
+            label: string;
+            /** Text */
             text: string;
         };
         /** AttemptOut */
@@ -2045,6 +2140,99 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    content_api_question_content: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    content_api_save_question_content: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

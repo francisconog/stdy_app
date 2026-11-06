@@ -239,6 +239,7 @@ class QuestionDetail(Schema):
                                               "(scheduled through its subject)")
     has_explanation: bool = SchemaField(description="A default explanation exists (fetch it from .../explanation)")
     has_my_explanation: bool = SchemaField(description="The user wrote their own explanation")
+    can_edit: bool = SchemaField(description="The user may edit the question itself (admins: .../content)")
     previous_uid: str | None = SchemaField(description="Previous visible question of the same edition")
     next_uid: str | None
 
@@ -278,6 +279,7 @@ def question_detail(request, uid: str):
         "secondary_subjects": [_subject_ref(s) for s in label.secondary_subjects.all()] if label else [],
         "record": record, "flashcard": q.is_flashcard, "has_explanation": bool(q.explanation.strip()),
         "has_my_explanation": bool(record and record.explanation.strip()),
+        "can_edit": Question.can_edit_content(request.user),
         "previous_uid": previous, "next_uid": following,
     }
 
@@ -325,3 +327,137 @@ def save_default_explanation(request, uid: str, data: ExplanationIn):
     question.explanation_updated_at, question.explanation_updated_by = timezone.now(), request.user
     question.save(update_fields=["explanation", "explanation_updated_at", "explanation_updated_by"])
     return Status(200, explanation_out(question, request.user))
+
+
+# --- editing a question (admins) -----------------------------------------------------------------------
+Answer = str | int | float | list[str] | list[bool] | None
+
+
+class FigureRef(Schema):
+    ref: str = SchemaField(description="As written in the markdown, e.g. media/2026/x.png")
+    url: str
+
+
+class ContentOut(Schema):
+    """The question as stored, for editing: figure links keep their ingest paths (`figures` maps them to URLs),
+    and the answer key is included, so only admins get it."""
+    kind: str
+    stem: str
+    alternatives: list[Alternative]
+    items: list[Item]
+    answer: Answer = SchemaField(description="Shape depends on kind (see ingest/model.py KINDS)")
+    annulled: bool
+    locked: bool = SchemaField(description="Edited here; re-imports leave it alone")
+    figures: list[FigureRef]
+
+
+class AlternativeIn(Schema):
+    letter: str = SchemaField(max_length=5)
+    text: str = SchemaField(max_length=10_000)
+
+
+class ItemIn(Schema):
+    label: str = SchemaField(max_length=20)
+    text: str = SchemaField(max_length=10_000)
+
+
+class ContentIn(Schema):
+    """Text edits: the alternatives and items keep their letters and labels (the admin site changes structure)."""
+    stem: str = SchemaField(max_length=50_000)
+    alternatives: list[AlternativeIn] = SchemaField(max_length=26)
+    items: list[ItemIn] = SchemaField(max_length=50)
+    answer: Answer
+    annulled: bool
+
+
+def content_out(question: Question) -> dict:
+    return {"kind": question.kind, "stem": question.stem, "alternatives": question.alternatives,
+            "items": question.items, "answer": question.answer, "annulled": question.annulled,
+            "locked": question.locked,
+            "figures": [{"ref": f.ref, "url": f.file.url} for f in question.figures.all()]}
+
+
+def _number(value) -> bool:
+    if isinstance(value, bool):
+        return False
+    try:
+        float(value)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def answer_problem(question: Question, answer, annulled: bool) -> str | None:
+    """Why the answer doesn't fit the question's kind, or None."""
+    letters = [a["letter"] for a in question.alternatives]
+    one_of = {"letters": ", ".join(letters)}
+    if answer is None:
+        if annulled or question.kind == "open":
+            return None
+        return _("Choose the correct answer, or mark the question as annulled.")
+    match question.kind:
+        case "single_choice":
+            if not (isinstance(answer, str) and answer in letters):
+                return _("The answer must be one of %(letters)s.") % one_of
+        case "multiple_select":
+            if not (isinstance(answer, list) and answer and all(isinstance(a, str) and a in letters for a in answer)
+                    and len(set(answer)) == len(answer)):
+                return _("The answer must be one or more of %(letters)s.") % one_of
+        case "true_false_items":
+            if not (isinstance(answer, list) and len(answer) == len(question.items)
+                    and all(isinstance(a, bool) for a in answer)):
+                return _("Mark each item as true or false.")
+        case "numeric":
+            if not _number(answer):
+                return _("The answer must be a number.")
+        case "open":
+            if not isinstance(answer, str):
+                return _("The reference answer must be text.")
+    return None
+
+
+def content_problem(question: Question, data: ContentIn) -> str | None:
+    letters = [a["letter"] for a in question.alternatives]
+    if [a.letter for a in data.alternatives] != letters:
+        return _("The alternatives must stay %(letters)s, in this order.") % {"letters": ", ".join(letters) or "–"}
+    labels = [i["label"] for i in question.items]
+    if [i.label for i in data.items] != labels:
+        return _("The items must stay %(labels)s, in this order.") % {"labels": ", ".join(labels) or "–"}
+    if not data.stem.strip():
+        return _("The statement can't be empty.")
+    if any(not a.text.strip() for a in data.alternatives) or any(not i.text.strip() for i in data.items):
+        return _("An alternative or item can't be empty.")
+    return answer_problem(question, data.answer, data.annulled)
+
+
+@router.get("/questions/{uid}/content", response={200: ContentOut, 403: Error, 404: Error})
+def question_content(request, uid: str):
+    question = get_object_or_404(Question.objects.visible_to(request.user).prefetch_related("figures"), uid=uid)
+    if not Question.can_edit_content(request.user):
+        return Status(403, {"detail": _("Only admins can edit questions.")})
+    return Status(200, content_out(question))
+
+
+@router.put("/questions/{uid}/content", response={200: ContentOut, 403: Error, 404: Error, 422: Error})
+def save_question_content(request, uid: str, data: ContentIn):
+    """Fix a question's text, answer key or annulment. The question becomes `locked`, so re-imports keep it."""
+    question = get_object_or_404(Question.objects.visible_to(request.user).prefetch_related("figures"), uid=uid)
+    if not Question.can_edit_content(request.user):
+        return Status(403, {"detail": _("Only admins can edit questions.")})
+    if problem := content_problem(question, data):
+        return Status(422, {"detail": problem})
+    answer = data.answer
+    if isinstance(answer, str) and question.kind != "open":
+        answer = answer.strip()
+    values = {
+        "stem": data.stem.strip(),
+        "alternatives": [{**old, "text": new.text.strip()} for old, new in zip(question.alternatives, data.alternatives)],
+        "items": [{**old, "text": new.text.strip()} for old, new in zip(question.items, data.items)],
+        "answer": answer, "annulled": data.annulled,
+    }
+    if any(getattr(question, f) != v for f, v in values.items()):
+        for f, v in values.items():
+            setattr(question, f, v)
+        question.locked = True
+        question.save(update_fields=[*values, "locked", "updated_at"])
+    return Status(200, content_out(question))

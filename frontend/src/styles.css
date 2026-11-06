@@ -250,12 +250,32 @@ main { max-width: 920px; margin: 0 auto; padding: 24px; }
 .explanation.card { padding: 12px 18px; }
 .explanation header, .explanation-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .explanation-actions { margin-top: 10px; }
-.explanation-editor textarea {
+.explanation-editor textarea, .question-editor textarea, .question-editor input[type="text"] {
   width: 100%; font: inherit; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.92em;
   color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
   resize: vertical;
 }
-.explanation-editor .preview { margin-top: 10px; padding: 8px 12px; border: 1px dashed var(--border); border-radius: 8px; }
+.explanation-editor .preview, .question-editor .preview { margin-top: 10px; padding: 8px 12px; border: 1px dashed var(--border); border-radius: 8px; }
+
+/* editing a question in place (admins: QuestionEditor) */
+.question-tools { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.question-editor { padding: 14px 18px; display: grid; gap: 14px; }
+.question-editor header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.question-editor p { margin: 0; }
+.question-editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; }
+.question-editor legend, .editor-field > span { font-weight: 600; padding: 0; margin-bottom: 6px; }
+.editor-field { display: grid; min-width: 0; }
+.editor-row { display: flex; gap: 10px; align-items: flex-start; }
+.editor-row textarea { flex: 1; min-width: 0; }
+.editor-row .pick { flex: none; display: flex; align-items: center; gap: 6px; padding-top: 4px; cursor: pointer; }
+.editor-row .letter {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--border); font-weight: 600;
+}
+.editor-row .letter.correct { background: var(--ok); color: var(--on-status); border-color: var(--ok); }
+.editor-check { display: flex; align-items: center; gap: 8px; }
+.question-editor .preview .alternatives { margin: 10px 0 4px; }
+.question-editor .preview .alternative { border: 1px solid var(--border); }
 
 /* Flashcards section: the deck list (FlashcardsPage) */
 .deck-list {
