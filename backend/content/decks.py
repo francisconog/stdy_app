@@ -17,6 +17,7 @@ from pathlib import Path
 from django.conf import settings
 from django.db import transaction
 from django.utils.text import slugify
+from django.utils.translation import gettext as _
 
 from content.models import DeckStatus, Exam, ExamEdition, License
 from ingest import sources
@@ -47,17 +48,17 @@ class UploadResult:
 def check_package(path: Path) -> None:
     """Reject anything that isn't a reasonable .apkg before parsing it."""
     if path.stat().st_size > MAX_UPLOAD_BYTES:
-        raise UploadError(f"the file is larger than {MAX_UPLOAD_BYTES // 2**20} MB")
+        raise UploadError(_("The file is larger than %(mb)d MB.") % {"mb": MAX_UPLOAD_BYTES // 2**20})
     if not zipfile.is_zipfile(path):
-        raise UploadError("not an Anki package (.apkg): export the deck from Anki")
+        raise UploadError(_("This is not an Anki package (.apkg): export the deck from Anki."))
     with zipfile.ZipFile(path) as z:
         entries = z.infolist()
         if len(entries) > MAX_ENTRIES:
-            raise UploadError("the package has too many files")
+            raise UploadError(_("The package has too many files."))
         if sum(e.file_size for e in entries) > MAX_UNPACKED_BYTES:
-            raise UploadError(f"the package unpacks to more than {MAX_UNPACKED_BYTES // 2**20} MB")
+            raise UploadError(_("The package unpacks to more than %(mb)d MB.") % {"mb": MAX_UNPACKED_BYTES // 2**20})
         if any(e.compress_size and e.file_size / e.compress_size > MAX_RATIO for e in entries):
-            raise UploadError("the package has a suspiciously compressed file")
+            raise UploadError(_("The package has a suspiciously compressed file."))
 
 
 def new_edition_name(title: str) -> str:
@@ -78,9 +79,9 @@ def upload_anki_deck(uploaded, *, owner, title: str = "", deck: ExamEdition | No
     Without a `title`, a new deck is named after the Anki deck. The caller checks that `owner` may update
     `deck`."""
     if not uploaded.name.lower().endswith(".apkg"):
-        raise UploadError("upload an Anki package (.apkg)")
+        raise UploadError(_("Upload an Anki package (.apkg)."))
     if uploaded.size > MAX_UPLOAD_BYTES:
-        raise UploadError(f"the file is larger than {MAX_UPLOAD_BYTES // 2**20} MB")
+        raise UploadError(_("The file is larger than %(mb)d MB.") % {"mb": MAX_UPLOAD_BYTES // 2**20})
     source = sources.get(SOURCE)
     paths = Paths(SOURCE, data_dir or settings.INGEST_DATA_DIR)
 
@@ -95,9 +96,9 @@ def upload_anki_deck(uploaded, *, owner, title: str = "", deck: ExamEdition | No
         except (PackageError, zipfile.BadZipFile, KeyError, ValueError) as e:
             raise UploadError(str(e)) from None
         except Exception:  # a corrupt collection (sqlite) and the like
-            raise UploadError("the deck can't be read: export it again from Anki") from None
+            raise UploadError(_("The deck can't be read: export it again from Anki.")) from None
         if not notes:
-            raise UploadError("the deck has no cards")
+            raise UploadError(_("The deck has no cards."))
 
         anki_name = deck_title(Counter(n.deck for n in notes).most_common(1)[0][0])
         name = deck.edition if deck else new_edition_name(title.strip() or anki_name)
@@ -111,7 +112,7 @@ def upload_anki_deck(uploaded, *, owner, title: str = "", deck: ExamEdition | No
     with redirect_stderr(log):
         source.extract(name, paths, ExtractOptions(questions=True, answers=False, force=True))
     if not source.can_parse(name, paths):
-        raise UploadError("no cards could be read: " + (log.getvalue().strip() or "unknown error"))
+        raise UploadError(_("No cards could be read: %(reason)s") % {"reason": log.getvalue().strip() or "?"})
     exam_data = source.parse(name, paths)
     write_json(paths.exam(name), exam_data)
 

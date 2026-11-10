@@ -249,10 +249,10 @@ class Question(models.Model):
             return False
         return user.is_superuser or (self.edition.owner_id is not None and self.edition.owner_id == user.pk)
 
-    @staticmethod
-    def can_edit_content(user) -> bool:
-        """Who may edit a question itself (statement, alternatives, answer key) in the app: admins only."""
-        return bool(user and user.is_authenticated and user.is_active and user.is_superuser)
+    def can_edit_content(self, user) -> bool:
+        """Who may edit the question itself (statement, alternatives, answer key) in the app: the same people as
+        its default explanation, i.e. the deck's owner or an admin."""
+        return self.can_edit_explanation(user)
 
 
 class AccessGrantQuerySet(models.QuerySet):

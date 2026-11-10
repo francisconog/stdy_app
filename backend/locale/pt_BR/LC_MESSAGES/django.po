@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-06 18:00+0000\n"
+"POT-Creation-Date: 2026-11-10 19:29+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -209,8 +209,38 @@ msgstr "O enunciado não pode ficar vazio."
 msgid "An alternative or item can't be empty."
 msgstr "Uma alternativa ou item não pode ficar vazio."
 
-msgid "Only admins can edit questions."
-msgstr "Só administradores podem editar questões."
+msgid "Only the deck's owner or an admin can edit this question."
+msgstr "Só o dono do baralho ou um administrador pode editar esta questão."
+
+#, python-format
+msgid "The file is larger than %(mb)d MB."
+msgstr "O arquivo tem mais de %(mb)d MB."
+
+msgid "This is not an Anki package (.apkg): export the deck from Anki."
+msgstr "Este não é um pacote do Anki (.apkg): exporte o baralho pelo Anki."
+
+msgid "The package has too many files."
+msgstr "O pacote tem arquivos demais."
+
+#, python-format
+msgid "The package unpacks to more than %(mb)d MB."
+msgstr "O pacote descompactado passa de %(mb)d MB."
+
+msgid "The package has a suspiciously compressed file."
+msgstr "O pacote tem um arquivo com compressão suspeita."
+
+msgid "Upload an Anki package (.apkg)."
+msgstr "Envie um pacote do Anki (.apkg)."
+
+msgid "The deck can't be read: export it again from Anki."
+msgstr "Não foi possível ler o baralho: exporte-o de novo pelo Anki."
+
+msgid "The deck has no cards."
+msgstr "O baralho não tem cartões."
+
+#, python-format
+msgid "No cards could be read: %(reason)s"
+msgstr "Nenhum cartão pôde ser lido: %(reason)s"
 
 msgid "Home"
 msgstr "Início"
@@ -224,3 +254,25 @@ msgstr ""
 
 msgid "This answer was already rated."
 msgstr "Esta resposta já foi avaliada."
+
+msgid "Only teachers have decks to manage."
+msgstr "Só professores têm baralhos para gerenciar."
+
+msgid "Confirm that you hold the rights to publish this deck."
+msgstr "Confirme que você tem os direitos para publicar este baralho."
+
+msgid "An archived deck takes no new students."
+msgstr "Um baralho arquivado não recebe novos alunos."
+
+msgid "No active account with that username or e-mail."
+msgstr "Nenhuma conta ativa com esse usuário ou e-mail."
+
+msgid "That's the deck's owner."
+msgstr "Essa é a conta dona do baralho."
+
+#, python-format
+msgid "%(name)s already has access to this deck."
+msgstr "%(name)s já tem acesso a este baralho."
+
+msgid "The end date must be in the future."
+msgstr "A data final deve ser no futuro."

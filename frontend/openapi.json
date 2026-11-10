@@ -1775,6 +1775,429 @@
           }
         ]
       }
+    },
+    "/api/teaching/decks": {
+      "get": {
+        "operationId": "teaching_api_decks",
+        "summary": "Decks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeachingDeckOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "teaching"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "teaching_api_upload_deck",
+        "summary": "Upload Deck",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "A new deck from an Anki package (.apkg): a draft, sellable (`rights`: the uploader declares they hold the\nrights, as in the admin's upload form).",
+        "tags": [
+          "teaching"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "title": {
+                    "default": "",
+                    "title": "Title",
+                    "type": "string"
+                  },
+                  "rights": {
+                    "default": false,
+                    "title": "Rights",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/decks/{deck_id}": {
+      "patch": {
+        "operationId": "teaching_api_update_deck",
+        "summary": "Update Deck",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deck_id",
+            "schema": {
+              "title": "Deck Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeachingDeckOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "teaching"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeachingDeckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/decks/{deck_id}/upload": {
+      "post": {
+        "operationId": "teaching_api_upload_version",
+        "summary": "Upload Version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deck_id",
+            "schema": {
+              "title": "Deck Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "A new version of a deck: cards keep their numbers, so students keep their progress, and cards edited in\nthe app keep the edit.",
+        "tags": [
+          "teaching"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "rights": {
+                    "default": false,
+                    "title": "Rights",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/decks/{deck_id}/students": {
+      "get": {
+        "operationId": "teaching_api_students",
+        "summary": "Students",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deck_id",
+            "schema": {
+              "title": "Deck Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StudentOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Who has access (not what they studied: statistics are aggregate only).",
+        "tags": [
+          "teaching"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "teaching_api_add_student",
+        "summary": "Add Student",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deck_id",
+            "schema": {
+              "title": "Deck Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "teaching"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/decks/{deck_id}/stats": {
+      "get": {
+        "operationId": "teaching_api_stats",
+        "summary": "Stats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deck_id",
+            "schema": {
+              "title": "Deck Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeckStatsOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "teaching"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2940,7 +3363,7 @@
             "type": "boolean"
           },
           "can_edit": {
-            "description": "The user may edit the question itself (admins: .../content)",
+            "description": "The user may edit the question itself (owner or admin: .../content)",
             "title": "Can Edit",
             "type": "boolean"
           },
@@ -3154,7 +3577,7 @@
         "type": "object"
       },
       "ContentOut": {
-        "description": "The question as stored, for editing: figure links keep their ingest paths (`figures` maps them to URLs),\nand the answer key is included, so only admins get it.",
+        "description": "The question as stored, for editing: figure links keep their ingest paths (`figures` maps them to URLs),\nand the answer key is included, so only those who may edit it (deck owner, admins) get it.",
         "properties": {
           "kind": {
             "title": "Kind",
@@ -4333,6 +4756,409 @@
           "due"
         ],
         "title": "SubjectProgress",
+        "type": "object"
+      },
+      "TeachingDeckOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "exam": {
+            "title": "Exam",
+            "type": "string"
+          },
+          "edition": {
+            "title": "Edition",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "status": {
+            "description": "draft (only you see it) | published | archived (no new students)",
+            "title": "Status",
+            "type": "string"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "students_can_see": {
+            "description": "Its license lets students with access see it (else only the owner and admins do)",
+            "title": "Students Can See",
+            "type": "boolean"
+          },
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "students": {
+            "description": "Students with active access, the owner excluded",
+            "title": "Students",
+            "type": "integer"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner's name: admins see everyone's decks",
+            "title": "Owner"
+          },
+          "imported_at": {
+            "format": "date-time",
+            "title": "Imported At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "exam",
+          "edition",
+          "title",
+          "status",
+          "license",
+          "students_can_see",
+          "cards",
+          "students",
+          "owner",
+          "imported_at"
+        ],
+        "title": "TeachingDeckOut",
+        "type": "object"
+      },
+      "UploadOut": {
+        "properties": {
+          "deck": {
+            "$ref": "#/components/schemas/TeachingDeckOut"
+          },
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "warnings": {
+            "description": "Cards skipped or imported with problems (at most 20)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "deck",
+          "created",
+          "cards",
+          "warnings"
+        ],
+        "title": "UploadOut",
+        "type": "object"
+      },
+      "TeachingDeckIn": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "draft",
+                  "published",
+                  "archived"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "TeachingDeckIn",
+        "type": "object"
+      },
+      "StudentOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "testing": {
+            "description": "A test account's access (given by an admin)",
+            "title": "Testing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "username",
+          "since",
+          "expires_at",
+          "testing"
+        ],
+        "title": "StudentOut",
+        "type": "object"
+      },
+      "StudentIn": {
+        "properties": {
+          "student": {
+            "description": "The student's exact username or e-mail",
+            "maxLength": 254,
+            "minLength": 1,
+            "title": "Student",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last day of access; empty: no end",
+            "title": "Expires At"
+          }
+        },
+        "required": [
+          "student"
+        ],
+        "title": "StudentIn",
+        "type": "object"
+      },
+      "DayCount": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "answers"
+        ],
+        "title": "DayCount",
+        "type": "object"
+      },
+      "DeckStatsOut": {
+        "description": "Aggregates over the deck's students; empty until it has `min_students` of them.",
+        "properties": {
+          "students": {
+            "title": "Students",
+            "type": "integer"
+          },
+          "min_students": {
+            "title": "Min Students",
+            "type": "integer"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "active_7d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Students who answered in the last 7 days",
+            "title": "Active 7D"
+          },
+          "active_30d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active 30D"
+          },
+          "answers_30d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answers 30D"
+          },
+          "correct_rate_30d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0–1, over graded answers",
+            "title": "Correct Rate 30D"
+          },
+          "per_day": {
+            "description": "Answers per day, the last 30 days, in the viewer's days",
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "Per Day",
+            "type": "array"
+          },
+          "hardest": {
+            "description": "Cards answered wrong most often (at least 3 answers)",
+            "items": {
+              "$ref": "#/components/schemas/HardCard"
+            },
+            "title": "Hardest",
+            "type": "array"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectStat"
+            },
+            "title": "Subjects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "students",
+          "min_students",
+          "available",
+          "active_7d",
+          "active_30d",
+          "answers_30d",
+          "correct_rate_30d",
+          "per_day",
+          "hardest",
+          "subjects"
+        ],
+        "title": "DeckStatsOut",
+        "type": "object"
+      },
+      "HardCard": {
+        "properties": {
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "wrong_rate": {
+            "title": "Wrong Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "uid",
+          "number",
+          "excerpt",
+          "answers",
+          "wrong_rate"
+        ],
+        "title": "HardCard",
+        "type": "object"
+      },
+      "SubjectStat": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "object"
+          },
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "correct_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct Rate"
+          }
+        },
+        "required": [
+          "id",
+          "names",
+          "answers",
+          "correct_rate"
+        ],
+        "title": "SubjectStat",
         "type": "object"
       }
     },

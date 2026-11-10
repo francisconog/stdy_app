@@ -416,3 +416,24 @@ input[aria-invalid="true"] { border-color: var(--bad); }
   .progress-row.subject { padding-left: 16px; }
   .weak-list li { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* the teacher's area (TeachingPage) */
+.teaching h1 { margin: 0 0 4px; }
+.teaching h3 { font-size: 0.95rem; margin: 18px 0 0; }
+.teaching-form { display: grid; gap: 10px; margin-top: 10px; }
+.teaching-form.row { display: flex; gap: 10px 12px; align-items: end; flex-wrap: wrap; }
+.teaching-form .grow { flex: 1 1 220px; min-width: 0; }
+.teaching-form input[type="file"] { max-width: 100%; }
+.warn-note { color: var(--warn); font-size: 0.9rem; }
+.status-choice { border: 0; padding: 0; margin: 14px 0 0; display: grid; gap: 6px; min-width: 0; }
+.status-choice legend { font-weight: 500; font-size: 0.9rem; padding: 0; margin-bottom: 4px; }
+.status-choice label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+.tag.status-draft { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.upload-result { border: 1px dashed var(--border); border-radius: 8px; padding: 8px 12px; }
+.upload-result p { margin: 0; }
+.upload-result ul { margin: 6px 0 0; padding-left: 18px; font-size: 0.85rem; }
+.table-scroll { overflow-x: auto; margin-top: 10px; }
+.columns.days-30 { grid-template-columns: repeat(30, 1fr); }
+.columns.days-30 .column { width: min(12px, 70%); }
+.hardest { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 10px; }
+.hardest .excerpt { margin-top: 2px; }

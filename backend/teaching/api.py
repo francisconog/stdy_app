@@ -1,0 +1,214 @@
+"""The teacher's area ("Professor(a)" in the app): a deck owner manages their flashcard decks: upload a new deck
+or a new version, rename, publish or archive, give students access, and see aggregate statistics.
+
+Owners see only their own decks (anything else is a 404); admins see every deck. Revoking access stays with the
+admins (the admin site), as giving and revoking are kept apart until payments do both. Cards are browsed and
+edited in the Flashcards section like any deck: its owner gets the "Edit card" button there
+(`Question.can_edit_content`).
+"""
+from datetime import date, datetime, time
+from typing import Literal
+
+from django.contrib.auth import get_user_model
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from ninja import Field as SchemaField
+from ninja import File, Form, Router, Schema, Status, UploadedFile
+
+from content.decks import UploadError, upload_anki_deck
+from content.models import AccessGrant, DeckStatus, ExamEdition, ItemType, License
+from study.stats import user_tz
+from teaching.stats import deck_stats, students_of
+
+router = Router(tags=["teaching"])
+
+
+class Error(Schema):
+    detail: str
+
+
+def is_teacher(user) -> bool:
+    return bool(user.is_active and (user.is_superuser or user.is_owner))
+
+
+def my_decks(user):
+    decks = ExamEdition.objects.filter(exam__item_type=ItemType.FLASHCARD)
+    return decks if user.is_superuser else decks.filter(owner=user)
+
+
+def _deck(request, deck_id: int) -> ExamEdition:
+    return get_object_or_404(my_decks(request.user).select_related("owner"), pk=deck_id)
+
+
+# --- decks ---------------------------------------------------------------------------------------------
+class TeachingDeckOut(Schema):
+    id: int
+    exam: str
+    edition: str
+    title: str
+    status: str = SchemaField(description="draft (only you see it) | published | archived (no new students)")
+    license: str
+    students_can_see: bool = SchemaField(description="Its license lets students with access see it (else only "
+                                                     "the owner and admins do)")
+    cards: int
+    students: int = SchemaField(description="Students with active access, the owner excluded")
+    owner: str | None = SchemaField(description="The owner's name: admins see everyone's decks")
+    imported_at: datetime
+
+
+def deck_out(deck: ExamEdition) -> dict:
+    return {"id": deck.pk, "exam": deck.exam_id, "edition": deck.edition, "title": deck.title or deck.edition,
+            "status": deck.status, "license": deck.license,
+            "students_can_see": deck.license in License.shareable(),
+            "cards": deck.questions.count(), "students": students_of(deck).count(),
+            "owner": deck.owner.display_name if deck.owner else None, "imported_at": deck.imported_at}
+
+
+@router.get("/teaching/decks", response={200: list[TeachingDeckOut], 403: Error})
+def decks(request):
+    if not is_teacher(request.user):
+        return Status(403, {"detail": _("Only teachers have decks to manage.")})
+    return Status(200, [deck_out(d) for d in my_decks(request.user).select_related("owner").order_by("title", "edition")])
+
+
+class TeachingDeckIn(Schema):
+    title: str | None = SchemaField(None, min_length=1, max_length=200)
+    status: Literal["draft", "published", "archived"] | None = None
+
+
+@router.patch("/teaching/decks/{deck_id}", response={200: TeachingDeckOut, 404: Error})
+def update_deck(request, deck_id: int, data: TeachingDeckIn):
+    deck = _deck(request, deck_id)
+    if data.title is not None:
+        deck.title = data.title.strip() or deck.title
+    if data.status is not None:
+        deck.status = data.status
+    deck.save(update_fields=["title", "status"])
+    return Status(200, deck_out(deck))
+
+
+class UploadOut(Schema):
+    deck: TeachingDeckOut
+    created: bool
+    cards: int
+    warnings: list[str] = SchemaField(description="Cards skipped or imported with problems (at most 20)")
+
+
+def _upload(request, file, title: str, deck: ExamEdition | None, rights: bool):
+    if not rights:
+        return Status(422, {"detail": _("Confirm that you hold the rights to publish this deck.")})
+    try:
+        result = upload_anki_deck(file, owner=request.user, title=title, deck=deck)
+    except UploadError as e:
+        return Status(422, {"detail": str(e)})
+    edition = ExamEdition.objects.select_related("owner").get(pk=result.edition.pk)
+    return Status(201 if result.created else 200, {"deck": deck_out(edition), "created": result.created,
+                                                   "cards": result.cards, "warnings": result.warnings[:20]})
+
+
+@router.post("/teaching/decks", response={201: UploadOut, 403: Error, 422: Error})
+def upload_deck(request, file: File[UploadedFile], title: Form[str] = "", rights: Form[bool] = False):
+    """A new deck from an Anki package (.apkg): a draft, sellable (`rights`: the uploader declares they hold the
+    rights, as in the admin's upload form)."""
+    if not is_teacher(request.user):
+        return Status(403, {"detail": _("Only teachers have decks to manage.")})
+    return _upload(request, file, title, None, rights)
+
+
+@router.post("/teaching/decks/{deck_id}/upload", response={200: UploadOut, 404: Error, 422: Error})
+def upload_version(request, deck_id: int, file: File[UploadedFile], rights: Form[bool] = False):
+    """A new version of a deck: cards keep their numbers, so students keep their progress, and cards edited in
+    the app keep the edit."""
+    return _upload(request, file, "", _deck(request, deck_id), rights)
+
+
+# --- students ------------------------------------------------------------------------------------------
+class StudentOut(Schema):
+    name: str
+    username: str
+    since: datetime
+    expires_at: datetime | None
+    testing: bool = SchemaField(description="A test account's access (given by an admin)")
+
+
+class StudentIn(Schema):
+    student: str = SchemaField(min_length=1, max_length=254, description="The student's exact username or e-mail")
+    expires_at: date | None = SchemaField(None, description="Last day of access; empty: no end")
+
+
+def student_out(grant: AccessGrant) -> dict:
+    return {"name": grant.user.display_name, "username": grant.user.username, "since": grant.created_at,
+            "expires_at": grant.expires_at, "testing": grant.source == AccessGrant.Source.TESTING}
+
+
+@router.get("/teaching/decks/{deck_id}/students", response={200: list[StudentOut], 404: Error})
+def students(request, deck_id: int):
+    """Who has access (not what they studied: statistics are aggregate only)."""
+    deck = _deck(request, deck_id)
+    grants = (AccessGrant.objects.active().filter(edition=deck).exclude(user_id=deck.owner_id)
+              .select_related("user").order_by("-created_at"))
+    return Status(200, [student_out(g) for g in grants])
+
+
+@router.post("/teaching/decks/{deck_id}/students", response={201: StudentOut, 404: Error, 422: Error})
+def add_student(request, deck_id: int, data: StudentIn):
+    deck = _deck(request, deck_id)
+    if deck.status == DeckStatus.ARCHIVED:
+        return Status(422, {"detail": _("An archived deck takes no new students.")})
+    value = data.student.strip()
+    user = get_user_model().objects.filter(Q(username=value) | Q(email__iexact=value), is_active=True).first()
+    if user is None:
+        return Status(422, {"detail": _("No active account with that username or e-mail.")})
+    if user.pk == deck.owner_id:
+        return Status(422, {"detail": _("That's the deck's owner.")})
+    if AccessGrant.objects.active().filter(user=user, edition=deck).exists():
+        return Status(422, {"detail": _("%(name)s already has access to this deck.") % {"name": user.username}})
+    expires_at = None
+    if data.expires_at:
+        expires_at = datetime.combine(data.expires_at, time.max, tzinfo=user_tz(request.user))
+        if expires_at <= timezone.now():
+            return Status(422, {"detail": _("The end date must be in the future.")})
+    grant = AccessGrant.objects.create(user=user, edition=deck, granted_by=request.user, expires_at=expires_at)
+    return Status(201, student_out(grant))
+
+
+# --- statistics ----------------------------------------------------------------------------------------
+class DayCount(Schema):
+    day: date
+    answers: int
+
+
+class HardCard(Schema):
+    uid: str
+    number: int
+    excerpt: str
+    answers: int
+    wrong_rate: float
+
+
+class SubjectStat(Schema):
+    id: str
+    names: dict[str, str]
+    answers: int
+    correct_rate: float | None
+
+
+class DeckStatsOut(Schema):
+    """Aggregates over the deck's students; empty until it has `min_students` of them."""
+    students: int
+    min_students: int
+    available: bool
+    active_7d: int | None = SchemaField(description="Students who answered in the last 7 days")
+    active_30d: int | None
+    answers_30d: int | None
+    correct_rate_30d: float | None = SchemaField(description="0–1, over graded answers")
+    per_day: list[DayCount] = SchemaField(description="Answers per day, the last 30 days, in the viewer's days")
+    hardest: list[HardCard] = SchemaField(description="Cards answered wrong most often (at least 3 answers)")
+    subjects: list[SubjectStat]
+
+
+@router.get("/teaching/decks/{deck_id}/stats", response={200: DeckStatsOut, 404: Error})
+def stats(request, deck_id: int):
+    return Status(200, deck_stats(_deck(request, deck_id), request.user))

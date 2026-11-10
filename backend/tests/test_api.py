@@ -236,8 +236,8 @@ def test_explanations(owner, friend):
     assert (cleared["mine"], cleared["mine_updated_at"]) == (None, None)
 
 
-def test_only_admins_edit_questions(owner, friend):
-    """`owner` here is an admin; a deck owner and a student may not edit, even questions they can see."""
+def test_only_the_decks_owner_and_admins_edit_questions(owner, friend):
+    """`owner` here is an admin. A deck's owner edits its questions; a student with access may not."""
     url = "/api/questions/poscomp-2026-31/content"
     deck_owner = logged_in("deckowner", staff=False)
     get_user_model().objects.filter(username="deckowner").update(role="owner", is_staff=True)
@@ -246,12 +246,17 @@ def test_only_admins_edit_questions(owner, friend):
     grant("friend", "poscomp", "2026")
 
     assert owner.get("/api/questions/poscomp-2026-31").json()["can_edit"] is True
-    for client in (friend, deck_owner):
-        assert client.get("/api/questions/poscomp-2026-31").json()["can_edit"] is False
-        assert client.get(url).status_code == 403
-        assert put(client, url, {"stem": "x", "alternatives": [], "items": [], "answer": None,
-                                 "annulled": True}).status_code == 403
+    assert friend.get("/api/questions/poscomp-2026-31").json()["can_edit"] is False
+    assert friend.get(url).status_code == 403
+    assert put(friend, url, {"stem": "x", "alternatives": [], "items": [], "answer": None,
+                             "annulled": True}).status_code == 403
     assert Question.objects.get(uid="poscomp-2026-31").locked is False
+
+    assert deck_owner.get("/api/questions/poscomp-2026-31").json()["can_edit"] is True
+    content = deck_owner.get(url).json()
+    assert put(deck_owner, url, {**content, "stem": "Fixed by its owner."}).json()["locked"] is True
+    ExamEdition.objects.filter(exam_id="poscomp", edition="2026").update(owner=None)  # not theirs any more
+    assert deck_owner.get(url).status_code == 404
 
 
 def test_editing_a_question(owner):

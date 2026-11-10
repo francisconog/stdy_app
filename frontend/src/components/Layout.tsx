@@ -37,6 +37,7 @@ export function Layout() {
               {t.nav[SECTIONS[s].label]}
             </NavLink>
           ))}
+          {(me?.role === "owner" || me?.role === "admin") && <NavLink to="/teaching">{t.nav.teaching}</NavLink>}
         </nav>
         <div className="spacer" />
         <ThemeToggle />

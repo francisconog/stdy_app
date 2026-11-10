@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "accounts",
     "content",
     "study",
+    "teaching",
 ]
 
 MIDDLEWARE = [
@@ -100,4 +101,7 @@ MAILERS = {
 }
 
 # Outputs of the ingest pipeline (python -m ingest) that `manage.py import_ingest` loads
+# A deck's statistics need this many students first (teaching/stats.py): fewer would identify them. 1 in
+# development, so the page can be tried with one test account.
+TEACHING_MIN_STUDENTS = env.int("DJANGO_TEACHING_MIN_STUDENTS", default=1 if DEBUG else 5)
 INGEST_DATA_DIR = Path(env("INGEST_DATA_DIR", default=str(BASE_DIR / "data")))

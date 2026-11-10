@@ -400,7 +400,7 @@ The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` /
 |---|---|
 | anonymous | `GET /api/health`, `GET /api/auth/csrf`, `POST /api/auth/login`; nothing else |
 | `student` (default) | Studies decks with an active access grant; owns their study data |
-| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view cards, edit default explanations, give students access (not revoke it), in the admin limited to their rows |
+| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students access (not revoke it), see aggregate statistics (from 5 students); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
 | `admin` | Everything (superuser), including users, revoking access, and all content (also editing questions in the app) |
 
 Who sees which question (`Question.objects.visible_to`, the single gate for the API, media files and study

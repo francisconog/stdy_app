@@ -562,6 +562,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teaching/decks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Decks */
+        get: operations["teaching_api_decks"];
+        put?: never;
+        /**
+         * Upload Deck
+         * @description A new deck from an Anki package (.apkg): a draft, sellable (`rights`: the uploader declares they hold the
+         *     rights, as in the admin's upload form).
+         */
+        post: operations["teaching_api_upload_deck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/decks/{deck_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Deck */
+        patch: operations["teaching_api_update_deck"];
+        trace?: never;
+    };
+    "/api/teaching/decks/{deck_id}/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Version
+         * @description A new version of a deck: cards keep their numbers, so students keep their progress, and cards edited in
+         *     the app keep the edit.
+         */
+        post: operations["teaching_api_upload_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/decks/{deck_id}/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Students
+         * @description Who has access (not what they studied: statistics are aggregate only).
+         */
+        get: operations["teaching_api_students"];
+        put?: never;
+        /** Add Student */
+        post: operations["teaching_api_add_student"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/decks/{deck_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stats */
+        get: operations["teaching_api_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1076,7 +1174,7 @@ export interface components {
             has_my_explanation: boolean;
             /**
              * Can Edit
-             * @description The user may edit the question itself (admins: .../content)
+             * @description The user may edit the question itself (owner or admin: .../content)
              */
             can_edit: boolean;
             /**
@@ -1156,7 +1254,7 @@ export interface components {
         /**
          * ContentOut
          * @description The question as stored, for editing: figure links keep their ingest paths (`figures` maps them to URLs),
-         *     and the answer key is included, so only admins get it.
+         *     and the answer key is included, so only those who may edit it (deck owner, admins) get it.
          */
         ContentOut: {
             /** Kind */
@@ -1639,6 +1737,172 @@ export interface components {
              * @description The subject's next review
              */
             due: string | null;
+        };
+        /** TeachingDeckOut */
+        TeachingDeckOut: {
+            /** Id */
+            id: number;
+            /** Exam */
+            exam: string;
+            /** Edition */
+            edition: string;
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @description draft (only you see it) | published | archived (no new students)
+             */
+            status: string;
+            /** License */
+            license: string;
+            /**
+             * Students Can See
+             * @description Its license lets students with access see it (else only the owner and admins do)
+             */
+            students_can_see: boolean;
+            /** Cards */
+            cards: number;
+            /**
+             * Students
+             * @description Students with active access, the owner excluded
+             */
+            students: number;
+            /**
+             * Owner
+             * @description The owner's name: admins see everyone's decks
+             */
+            owner: string | null;
+            /**
+             * Imported At
+             * Format: date-time
+             */
+            imported_at: string;
+        };
+        /** UploadOut */
+        UploadOut: {
+            deck: components["schemas"]["TeachingDeckOut"];
+            /** Created */
+            created: boolean;
+            /** Cards */
+            cards: number;
+            /**
+             * Warnings
+             * @description Cards skipped or imported with problems (at most 20)
+             */
+            warnings: string[];
+        };
+        /** TeachingDeckIn */
+        TeachingDeckIn: {
+            /** Title */
+            title?: string | null;
+            /** Status */
+            status?: ("draft" | "published" | "archived") | null;
+        };
+        /** StudentOut */
+        StudentOut: {
+            /** Name */
+            name: string;
+            /** Username */
+            username: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Testing
+             * @description A test account's access (given by an admin)
+             */
+            testing: boolean;
+        };
+        /** StudentIn */
+        StudentIn: {
+            /**
+             * Student
+             * @description The student's exact username or e-mail
+             */
+            student: string;
+            /**
+             * Expires At
+             * @description Last day of access; empty: no end
+             */
+            expires_at?: string | null;
+        };
+        /** DayCount */
+        DayCount: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Answers */
+            answers: number;
+        };
+        /**
+         * DeckStatsOut
+         * @description Aggregates over the deck's students; empty until it has `min_students` of them.
+         */
+        DeckStatsOut: {
+            /** Students */
+            students: number;
+            /** Min Students */
+            min_students: number;
+            /** Available */
+            available: boolean;
+            /**
+             * Active 7D
+             * @description Students who answered in the last 7 days
+             */
+            active_7d: number | null;
+            /** Active 30D */
+            active_30d: number | null;
+            /** Answers 30D */
+            answers_30d: number | null;
+            /**
+             * Correct Rate 30D
+             * @description 0–1, over graded answers
+             */
+            correct_rate_30d: number | null;
+            /**
+             * Per Day
+             * @description Answers per day, the last 30 days, in the viewer's days
+             */
+            per_day: components["schemas"]["DayCount"][];
+            /**
+             * Hardest
+             * @description Cards answered wrong most often (at least 3 answers)
+             */
+            hardest: components["schemas"]["HardCard"][];
+            /** Subjects */
+            subjects: components["schemas"]["SubjectStat"][];
+        };
+        /** HardCard */
+        HardCard: {
+            /** Uid */
+            uid: string;
+            /** Number */
+            number: number;
+            /** Excerpt */
+            excerpt: string;
+            /** Answers */
+            answers: number;
+            /** Wrong Rate */
+            wrong_rate: number;
+        };
+        /** SubjectStat */
+        SubjectStat: {
+            /** Id */
+            id: string;
+            /** Names */
+            names: {
+                [key: string]: string;
+            };
+            /** Answers */
+            answers: number;
+            /** Correct Rate */
+            correct_rate: number | null;
         };
     };
     responses: never;
@@ -2615,6 +2879,289 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubjectProgress"][];
+                };
+            };
+        };
+    };
+    teaching_api_decks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeachingDeckOut"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_upload_deck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                    /**
+                     * Title
+                     * @default
+                     */
+                    title?: string;
+                    /**
+                     * Rights
+                     * @default false
+                     */
+                    rights?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_update_deck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeachingDeckIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeachingDeckOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_upload_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                    /**
+                     * Rights
+                     * @default false
+                     */
+                    rights?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_students: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_add_student: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudentIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckStatsOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

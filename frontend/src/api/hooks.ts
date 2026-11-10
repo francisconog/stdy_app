@@ -18,6 +18,9 @@ export const keys = {
   profile: ["profile"] as const,
   home: ["home"] as const,
   progress: (exam?: string) => ["progress", exam ?? "all"] as const,
+  teachingDecks: ["teaching", "decks"] as const,
+  teachingStudents: (deck: number) => ["teaching", deck, "students"] as const,
+  teachingStats: (deck: number) => ["teaching", deck, "stats"] as const,
 };
 
 /** The two kinds of content, and the app's two sections: Exams (questions) and Flashcards (decks). */
@@ -356,5 +359,89 @@ export function useProgress(exam?: string) {
     queryKey: keys.progress(exam),
     queryFn: () => unwrap(api.GET("/api/study/progress", { params: { query: { exam } } })),
     placeholderData: keepPreviousData,
+  });
+}
+
+// --- teaching (deck owners: "Professor(a)") ---------------------------------------------------------------
+/** The decks this user manages: their own (admins: every deck). */
+export function useTeachingDecks() {
+  return useQuery({
+    queryKey: keys.teachingDecks,
+    queryFn: () => unwrap(api.GET("/api/teaching/decks")),
+  });
+}
+
+/** Rename a deck, or publish, archive or turn it back into a draft. */
+export function useUpdateDeck(deck: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["TeachingDeckIn"]) =>
+      unwrap(api.PATCH("/api/teaching/decks/{deck_id}", { params: { path: { deck_id: deck } }, body })),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.teachingDecks });
+      client.invalidateQueries({ queryKey: keys.decks }); // the Flashcards section shows the title
+      client.invalidateQueries({ queryKey: keys.exams });
+    },
+  });
+}
+
+export type DeckUpload = { file: File; title?: string; rights: boolean };
+
+function uploadForm({ file, title, rights }: DeckUpload): FormData {
+  const form = new FormData();
+  form.append("file", file);
+  if (title) form.append("title", title);
+  form.append("rights", String(rights));
+  return form;
+}
+
+/** Upload an Anki package: a new deck (a draft), or with `deck` a new version of it. */
+export function useUploadDeck(deck?: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (upload: DeckUpload) => {
+      const options = { body: upload as never, bodySerializer: () => uploadForm(upload) };
+      return unwrap(
+        deck === undefined
+          ? api.POST("/api/teaching/decks", options)
+          : api.POST("/api/teaching/decks/{deck_id}/upload", { ...options, params: { path: { deck_id: deck } } }),
+      );
+    },
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["teaching"] });
+      client.invalidateQueries({ queryKey: keys.decks });
+      client.invalidateQueries({ queryKey: keys.exams });
+      client.invalidateQueries({ queryKey: ["questions"] });
+      client.invalidateQueries({ queryKey: ["question"] });
+    },
+  });
+}
+
+/** Who has access to a deck (not what they studied: statistics are aggregate only). */
+export function useDeckStudents(deck: number) {
+  return useQuery({
+    queryKey: keys.teachingStudents(deck),
+    queryFn: () => unwrap(api.GET("/api/teaching/decks/{deck_id}/students", { params: { path: { deck_id: deck } } })),
+  });
+}
+
+export function useAddStudent(deck: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["StudentIn"]) =>
+      unwrap(api.POST("/api/teaching/decks/{deck_id}/students", { params: { path: { deck_id: deck } }, body })),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.teachingStudents(deck) });
+      client.invalidateQueries({ queryKey: keys.teachingDecks });
+      client.invalidateQueries({ queryKey: keys.teachingStats(deck) });
+    },
+  });
+}
+
+/** A deck's statistics over its students; `available` is false below the minimum number of students. */
+export function useDeckStats(deck: number) {
+  return useQuery({
+    queryKey: keys.teachingStats(deck),
+    queryFn: () => unwrap(api.GET("/api/teaching/decks/{deck_id}/stats", { params: { path: { deck_id: deck } } })),
   });
 }

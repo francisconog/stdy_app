@@ -2,7 +2,7 @@
 
 What every Python file in `backend/` contains and does. Two independent parts:
 
-- **The Django app** (`config/`, `accounts/`, `content/`, `study/`): database, admin and the JSON API.
+- **The Django app** (`config/`, `accounts/`, `content/`, `study/`, `teaching/`): database, admin and the JSON API.
 - **The ingest pipeline** (`ingest/`): turns exam PDFs into structured, labeled questions as JSON files.
   It doesn't use Django; the app only reads its outputs (`manage.py import_ingest`) and a few constants.
 
@@ -68,6 +68,16 @@ Per-user study data with FSRS (library `fsrs`): per subject for exam questions, 
 | `apps.py` | App config |
 | `migrations/0001_initial.py` | Creates the `study_*` tables, constraints and indexes |
 
+## Teaching: `teaching/`
+
+The teacher's area ("Professor(a)" in the app). No tables of its own: it reads and writes `content` (decks, access grants) and reads `study` (answers).
+
+| file | what |
+|---|---|
+| `api.py` | Router (`/api/teaching`): `GET decks` (the owner's flashcard decks; admins: all; 403 for students), `PATCH decks/{id}` (title, status), `POST decks` and `POST decks/{id}/upload` (an `.apkg` through `content.decks.upload_anki_deck`, with the rights declaration), `GET`/`POST decks/{id}/students` (who has access; give access by username or e-mail, optional last day; revoking stays with admins), `GET decks/{id}/stats`. Another owner's deck is a 404 |
+| `stats.py` | `deck_stats()`: aggregates over the deck's students (active grants, owner excluded): active in 7 / 30 days, answers and right rate in 30 days, answers per day (30 days, the viewer's days), hardest cards (at least 3 graded answers), per subject. Empty below `TEACHING_MIN_STUDENTS` (setting: 5, or 1 with `DEBUG`) |
+| `apps.py` | App config |
+
 ## Ingest pipeline: `ingest/`
 
 Run as `python -m ingest <command>`; full usage in [ingest/README.md](../ingest/README.md).
@@ -131,6 +141,12 @@ Run as `python -m ingest <command>`; full usage in [ingest/README.md](../ingest/
 | GET | `/api/questions/{uid}/explanation` | session | the default explanation and the user's own (on demand) |
 | PUT | `/api/questions/{uid}/explanation` | owner | save the default explanation (403 otherwise) |
 | PUT | `/api/questions/{uid}/explanation/mine` | session | save the user's own explanation; empty text removes it |
+| GET / PUT | `/api/questions/{uid}/content` | deck owner or admin | the question as stored, answer key included; save an edit (sets `locked`) |
+| GET | `/api/teaching/decks` | owner or admin | the decks they manage, with cards, students, status, whether students can see it |
+| PATCH | `/api/teaching/decks/{id}` | the deck's owner | title, status (draft / published / archived) |
+| POST | `/api/teaching/decks`, `/api/teaching/decks/{id}/upload` | owner / the deck's owner | upload an `.apkg`: a new deck (draft) or a new version (multipart: `file`, `title`, `rights`) |
+| GET / POST | `/api/teaching/decks/{id}/students` | the deck's owner | who has access; give access (username or e-mail, optional last day) |
+| GET | `/api/teaching/decks/{id}/stats` | the deck's owner | aggregate statistics, empty below the minimum number of students |
 | GET | `/api/study/overview` | session | for given filters: questions, new, due subjects, repeat queue |
 | GET | `/api/study/decks` | session | the flashcard decks the user can study: cards, new, due, learning, next review, in learning steps, learned |
 | GET | `/api/study/home` | session | the home page: today, activity (calendar, streaks, last 7 days), 7-day forecast, decks, weak spots, flagged, next exam |
@@ -151,7 +167,7 @@ the API share one origin (session cookie + CSRF, as in production).
 |---|---|
 | `openapi.json`, `src/api/schema.d.ts` | The API schema exported from Django and the TypeScript types generated from it (`npm run gen:api`). `tests/test_api.py` fails when `openapi.json` is out of date |
 | `src/api/client.ts` | openapi-fetch client typed by `schema.d.ts`; middleware adding X-CSRFToken (fetching the cookie first if needed); `unwrap()` turning error responses into `ApiError` |
-| `src/api/hooks.ts` | TanStack Query hooks and query keys: `useMe`, `useLogin`, `useLogout`, `useTaxonomy`, `useExams`, `useQuestions`, `useQuestion`, `useAnswer` (invalidates lists and the question after answering), `useRate`, `useSetRepeat`, `useExplanation` (only fetched once enabled), `useSaveExplanation`, `useQuestionContent` / `useSaveQuestionContent` (admins editing a question), study sessions (`useOverview`, `useStartSession`, `useSession`, `useSessionNext`, `useSkip`, `useEndSession`), the account (`useProfile`, `useSaveProfile`, `useSaveEducation`, `useSaveTargetExams`, `useChangeEmail`, `useChangePassword`, `useSyncTimeZone`: saves the browser's time zone when it differs), the home page (`useHome`, `useProgress`); answering and rating refresh the home numbers |
+| `src/api/hooks.ts` | TanStack Query hooks and query keys: `useMe`, `useLogin`, `useLogout`, `useTaxonomy`, `useExams`, `useQuestions`, `useQuestion`, `useAnswer` (invalidates lists and the question after answering), `useRate`, `useSetRepeat`, `useExplanation` (only fetched once enabled), `useSaveExplanation`, `useQuestionContent` / `useSaveQuestionContent` (a deck's owner or an admin editing a question), the teacher's area (`useTeachingDecks`, `useUpdateDeck`, `useUploadDeck`: multipart, `useDeckStudents`, `useAddStudent`, `useDeckStats`), study sessions (`useOverview`, `useStartSession`, `useSession`, `useSessionNext`, `useSkip`, `useEndSession`), the account (`useProfile`, `useSaveProfile`, `useSaveEducation`, `useSaveTargetExams`, `useChangeEmail`, `useChangePassword`, `useSyncTimeZone`: saves the browser's time zone when it differs), the home page (`useHome`, `useProgress`); answering and rating refresh the home numbers |
 | `src/main.tsx` | Query client (a 401 anywhere logs out), routes (`/login`; `/` = `HomePage`; `/account`; the two sections `/exams` and `/flashcards`; `/questions/:uid` for one question or card; `/study/:id`; old `/questions` links go to `/exams`), providers |
 | `src/components/Layout.tsx` | `RequireAuth` (redirects to /login and back) and the app shell (Home and a nav link per section the user has content in, theme and EN/PT switches, the user's name linking to the account page, logout; syncs the time zone) |
 | `src/components/QuestionList.tsx` | A page of questions or cards with their status, and the pager; used by both sections |
@@ -161,7 +177,7 @@ the API share one origin (session cookie + CSRF, as in production).
 | `src/lib/stats.ts` (+ `.test.ts`, also covering `cep.ts`) | Home page helpers: the activity calendar's weeks and shade levels, `pct`, `delta`, `shortDate` |
 | `src/components/QuestionSolver.tsx` | Answering, shared by browsing and study sessions: alternatives (click or A–E, Enter), result, Repeat soon/Hard/Good/Easy with their intervals (keys 1–4; Enter = Good if right, Repeat soon if wrong), the 24 h note with a plain "Repeat soon" toggle when the answer can't be rated, continue |
 | `src/lib/time.ts` (+ `.test.ts`) | `interval()` ("10 min", "5 h", "3 d") and `formatDue()` for review dates, in a given language; `useTimeFormat()` binds them to the current one |
-| `src/components/QuestionEditor.tsx` | `EditableQuestion`: the statement with an "Edit question" button for admins (`can_edit`); the editor (statement, alternatives or items, correct answer per kind, annulled) with a live Markdown + KaTeX preview, figures resolved by `withFigures`. The solver stays mounted but hidden while editing (an answer given isn't lost) and its keys pause |
+| `src/components/QuestionEditor.tsx` | `EditableQuestion`: the statement with an "Edit question" button for the deck's owner and admins (`can_edit`); the editor (statement, alternatives or items, correct answer per kind, annulled) with a live Markdown + KaTeX preview, figures resolved by `withFigures`. The solver stays mounted but hidden while editing (an answer given isn't lost) and its keys pause |
 | `src/components/Explanation.tsx` | "Show explanation" (fetched only on click): the user's own or the default (toggle between them), editors for both (own: anyone; default: owner) with a live Markdown + KaTeX preview. The solver's keyboard shortcuts ignore it |
 | `src/components/Markdown.tsx` (+ `.test.tsx`) | Question renderer: Markdown, GFM tables (line breaks inside cells, empty header rows hidden), KaTeX math, lazy images |
 | `src/lib/markdown.ts` (+ `.test.tsx`) | `prepareMarkdown`: keeps indented PDF lines (pseudocode) as lines instead of code blocks, escapes `R$` so it isn't read as math. `withCellBreaks` (U+2028 in a table cell → `<br>`, written by the Anki ingest) and `isBlank` (drops an all-empty table header) |
@@ -175,6 +191,7 @@ the API share one origin (session cookie + CSRF, as in production).
 | `src/pages/ExamsPage.tsx` | The Exams section (exam questions only, `type=question`): filters (in the URL: board, exam, edition, field > course > subject with counts of the chosen exam, status, search), the study panel (what a session would draw from; **Start studying**), and the browse list (**Browse questions**) |
 | `src/pages/FlashcardsPage.tsx` | The Flashcards section: the deck list (due / new / cards per deck, next review; **Study**, **Study all decks**) and one deck's cards (**Browse**: subject, status and search filters, in the URL; once narrowed, the panel counts the matching cards and **Study these cards** studies only those) |
 | `src/pages/QuestionPage.tsx` | One question while browsing: navigation (all questions, previous/next), header (`QuestionHeader`, also used by sessions), statement and `QuestionSolver` inside `EditableQuestion`, `Explanation` |
+| `src/pages/TeachingPage.tsx` | The teacher's area: `/teaching` (`TeachingPage`: the decks with status, counts and a warning when students can't see one; upload a new deck) and `/teaching/:deckId` (`TeachingDeckPage`: title and status, a link to browse and edit its cards, upload a new version, students and giving access, statistics: tiles, answers per day, hardest cards, per subject). Linked in the top bar for owners and admins |
 | `src/pages/StudyPage.tsx` | A study session (`/study/:id`): progress, Skip, End session, the served question with why it was picked (and its `Explanation`), and the summary |
 | `src/styles.css` | Styles: palette (#f1f1f1, tan #c4a77d, burgundy #8c1b28, wine #4c1c24, charcoal #2e2e2e) as CSS variables, light and complementary dark theme; chart colors (`--series-*` for the two series, `--ord-*` for new < learning < learned), checked for color-blind separation and contrast in both themes |
 | `vite.config.ts`, `tsconfig.json`, `package.json` | Build config (`VITE_USE_POLLING`: watch by polling, set in Docker because a Windows drive sends no file events); scripts `dev`, `build`, `test`, `typecheck`, `gen:api` |
@@ -196,6 +213,7 @@ the API share one origin (session cookie + CSRF, as in production).
 | `tests/test_me.py` | The account endpoints: login required, normalization and validation, lists replaced, target exams linked only to visible exams, time zone, e-mail (password, unique ignoring case, database constraint), password (validators, stays logged in), throttle, each user sees only their own |
 | `tests/test_i18n.py` | Messages follow Accept-Language (login, our validators, pydantic's errors as one sentence, Django's password rules); every `.po` entry translated and the `.mo` compiled from it |
 | `tests/test_stats.py` | Home page: streaks, days in the user's time zone (an answer at 22:00 in Fortaleza counts that day), time cap, forecast, next exam, weak spots, progress per subject and per exam, endpoints |
+| `tests/test_teaching.py` | The teacher's area: only one's own decks (another owner's is a 404), renaming and status, giving access (unknown account, oneself, past end date, twice, archived deck), uploads through the API (rights required, translated errors), statistics hidden below the minimum and aggregate only |
 | `tests/conftest.py` | Clears the cache before each test (login throttle counts) |
 | `tests/test_anki_cards.py` | Anki decks on a synthetic `.apkg`: package reading, HTML → Markdown (tables, sup, links, lists, escapes), media names, verdicts, extract/parse, deck labels imported as human, `import_ingest` explanation (figure links, app edits kept); the real decks (Criminologia, Legislação Penal Extravagante) when present |
 | `tests/test_study.py` | Study layer: grading, the rating flow (waits for a rating, right or wrong; previews = applied intervals; rate once), the 24 h rule, history changing intervals, lapses, the repeat queue (Repeat soon queues, counts within 24 h, Hard/Good/Easy unqueue), distinct sub-day intervals after many same-day reviews, flashcards (own card, learning steps, no 24 h rule, no queue; session steps and learn-ahead; every 4th item new; separate from the subject's card), due subjects, question picking (unseen, cool-down, licensing), sessions (order, skip, summary), mastery, protected history |

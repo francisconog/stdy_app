@@ -255,7 +255,7 @@ def test_upload_rejects_bad_files(world, tmp_path):
     assert r.status_code == 200 and "not an Anki package" in r.content.decode()
     r = ana.post("/admin/content/examedition/upload/",
                  {"title": "T", "file": SimpleUploadedFile("deck.exe", b"MZ"), "rights": "on"})
-    assert "upload an Anki package" in r.content.decode()
+    assert "Upload an Anki package" in r.content.decode()
 
     bomb = BytesIO()
     with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as z:

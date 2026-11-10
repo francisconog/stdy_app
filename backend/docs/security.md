@@ -82,7 +82,13 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   sessions (`_own_session`), records and cards (`user=request.user`).
 - **Writes**: editing a question's default explanation needs `Question.can_edit_explanation` (the deck's owner
   or an admin), else 403. Editing a question itself (`GET` / `PUT .../content`, which carry the answer key)
-  needs `Question.can_edit_content` (admins only), else 403 (`test_only_admins_edit_questions`).
+  needs `Question.can_edit_content` (the deck's owner or an admin, like the explanation), else 403
+  (`test_only_the_decks_owner_and_admins_edit_questions`).
+- **The teacher's area** (`teaching/api.py`): every deck endpoint looks the deck up among the user's own
+  (`my_decks`: admins see all), so another owner's deck is a 404, never a 403 that confirms it exists. Owners
+  give access, never revoke it. Statistics are aggregates over the deck's students and are empty below
+  `TEACHING_MIN_STUDENTS` (5 in production): with fewer, totals would describe identifiable people. No endpoint
+  gives an owner one student's answers (`tests/test_teaching.py`).
 - **Tests**: `tests/test_access.py` (`test_visibility`, `test_testing_grants_show_private_content_and_only_admins_give_them`, `test_api_hides_other_decks`,
   `test_default_explanation_is_edited_by_the_decks_owner`), `tests/test_api.py` (licensing, other users'
   sessions, explanations).

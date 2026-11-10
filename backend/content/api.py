@@ -239,7 +239,7 @@ class QuestionDetail(Schema):
                                               "(scheduled through its subject)")
     has_explanation: bool = SchemaField(description="A default explanation exists (fetch it from .../explanation)")
     has_my_explanation: bool = SchemaField(description="The user wrote their own explanation")
-    can_edit: bool = SchemaField(description="The user may edit the question itself (admins: .../content)")
+    can_edit: bool = SchemaField(description="The user may edit the question itself (owner or admin: .../content)")
     previous_uid: str | None = SchemaField(description="Previous visible question of the same edition")
     next_uid: str | None
 
@@ -279,7 +279,7 @@ def question_detail(request, uid: str):
         "secondary_subjects": [_subject_ref(s) for s in label.secondary_subjects.all()] if label else [],
         "record": record, "flashcard": q.is_flashcard, "has_explanation": bool(q.explanation.strip()),
         "has_my_explanation": bool(record and record.explanation.strip()),
-        "can_edit": Question.can_edit_content(request.user),
+        "can_edit": q.can_edit_content(request.user),
         "previous_uid": previous, "next_uid": following,
     }
 
@@ -329,7 +329,7 @@ def save_default_explanation(request, uid: str, data: ExplanationIn):
     return Status(200, explanation_out(question, request.user))
 
 
-# --- editing a question (admins) -----------------------------------------------------------------------
+# --- editing a question (deck owner, admins) ------------------------------------------------------------
 Answer = str | int | float | list[str] | list[bool] | None
 
 
@@ -340,7 +340,7 @@ class FigureRef(Schema):
 
 class ContentOut(Schema):
     """The question as stored, for editing: figure links keep their ingest paths (`figures` maps them to URLs),
-    and the answer key is included, so only admins get it."""
+    and the answer key is included, so only those who may edit it (deck owner, admins) get it."""
     kind: str
     stem: str
     alternatives: list[Alternative]
@@ -433,8 +433,8 @@ def content_problem(question: Question, data: ContentIn) -> str | None:
 @router.get("/questions/{uid}/content", response={200: ContentOut, 403: Error, 404: Error})
 def question_content(request, uid: str):
     question = get_object_or_404(Question.objects.visible_to(request.user).prefetch_related("figures"), uid=uid)
-    if not Question.can_edit_content(request.user):
-        return Status(403, {"detail": _("Only admins can edit questions.")})
+    if not question.can_edit_content(request.user):
+        return Status(403, {"detail": _("Only the deck's owner or an admin can edit this question.")})
     return Status(200, content_out(question))
 
 
@@ -442,8 +442,8 @@ def question_content(request, uid: str):
 def save_question_content(request, uid: str, data: ContentIn):
     """Fix a question's text, answer key or annulment. The question becomes `locked`, so re-imports keep it."""
     question = get_object_or_404(Question.objects.visible_to(request.user).prefetch_related("figures"), uid=uid)
-    if not Question.can_edit_content(request.user):
-        return Status(403, {"detail": _("Only admins can edit questions.")})
+    if not question.can_edit_content(request.user):
+        return Status(403, {"detail": _("Only the deck's owner or an admin can edit this question.")})
     if problem := content_problem(question, data):
         return Status(422, {"detail": problem})
     answer = data.answer
