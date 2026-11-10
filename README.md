@@ -27,6 +27,7 @@ Then open http://localhost:5173 (the app) or http://localhost:8000/admin/.
 
 ## Where to look
 
+- **What's done and what's left before release:** [ROADMAP.md](ROADMAP.md).
 - **Accounts, roles and common commands** (importing with an owner, test access, resetting stats):
   [backend/README.md](backend/README.md#accounts-and-everyday-commands).
 - **Adding a new exam:** [backend/docs/adding-an-exam.md](backend/docs/adding-an-exam.md), also available as
