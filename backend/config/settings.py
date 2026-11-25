@@ -59,6 +59,10 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # Postgres via DATABASE_URL (docker-compose.yml); SQLite when unset
 DATABASES = {"default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
+# Keep each worker's connection open between requests instead of reconnecting on every one (Postgres forks a
+# backend process per connection); the health check drops a connection the server closed before reusing it.
+DATABASES["default"]["CONN_MAX_AGE"] = env.int("DJANGO_CONN_MAX_AGE", default=60)
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "accounts.User"

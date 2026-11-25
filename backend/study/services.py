@@ -222,10 +222,18 @@ def with_my_record(qs: QuerySet, user) -> QuerySet:
                        my_repeat_at=Subquery(mine.values("repeat_requested_at")[:1]))
 
 
+def random_one(qs: QuerySet):
+    """A random row of `qs`, or None. Not `order_by("?")`: that has Postgres draw a random number for every
+    matching row (joins and annotations included) and sort them all; this reads only the ids, picks one here and
+    loads that row."""
+    ids = list(qs.order_by().values_list("pk", flat=True))
+    return qs.filter(pk=random.choice(ids)).first() if ids else None
+
+
 def pick(qs: QuerySet, user, now: datetime, cooldown: timedelta = QUESTION_COOLDOWN) -> Question | None:
     """Never seen > seen longest ago outside the cool-down > seen longest ago."""
     qs = with_my_record(qs, user)
-    return (qs.filter(my_last_seen__isnull=True).order_by("?").first()
+    return (random_one(qs.filter(my_last_seen__isnull=True))
             or qs.filter(my_last_seen__lte=now - cooldown).order_by("my_last_seen").first()
             or qs.order_by("my_last_seen").first())
 
@@ -306,7 +314,7 @@ def next_in_session(session: StudySession, now: datetime | None = None) -> Pick:
 def _new_item(flashcards: QuerySet, fresh_questions: QuerySet) -> Question | None:
     """A never-answered item: flashcards in deck order, questions at random."""
     candidates = [q for q in (flashcards.filter(my_last_seen__isnull=True).order_by("edition", "number").first(),
-                              fresh_questions.filter(my_last_seen__isnull=True).order_by("?").first()) if q]
+                              random_one(fresh_questions.filter(my_last_seen__isnull=True))) if q]
     return random.choice(candidates) if candidates else None
 
 
