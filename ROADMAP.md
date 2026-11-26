@@ -1,7 +1,6 @@
 # Roadmap
 
-What the app does today (with the commit that added it), what is in progress, and what is left before it can be
-released. Status as of 2026-11-10.
+What the app does today (with the commit that added it) and what is left before it can be released. Status as of 2026-11-25.
 
 The release happens in three stages, each one building on the one before:
 
@@ -32,20 +31,12 @@ The release happens in three stages, each one building on the one before:
 | Portuguese | The whole interface in English or Portuguese (browser language first, then the EN/PT switch); dates, numbers and server messages translated; readable validation errors | `fc90905` |
 | Question editor | Admins fix a question's statement, alternatives, answer key and annulment in the app, with a live preview; re-imports keep the edit | `c2ca13f` |
 | Teacher's area ("Professor(a)") | Deck owners manage their decks in the app: upload a new deck or version, rename, publish or archive, give students access, and edit their own cards. Aggregate statistics: active students, answers per day, hardest cards, per subject; shown only from 5 students (1 in development) | `488c3b4` |
-| Environments | `APP_ENV` (development, staging, production; unset: production) sets debug pages, HTTPS, HSTS, allowed hosts, e-mail, testing access (none in production) and the statistics minimum, and refuses unsafe production settings at startup. `DEV_LAN_IP` opens the development app to the Wi-Fi. Development and staging are marked in the app. [backend/docs/environments.md](backend/docs/environments.md) | not committed yet |
 | Study loop performance | Persistent database connections (`CONN_MAX_AGE`), new questions picked without `ORDER BY random()`, query budgets per study request (`tests/test_query_counts.py`) | `23bef55` |
-| Architecture docs | The parts, where state lives, development today and the planned staging/production stack, with diagrams: [backend/docs/architecture.md](backend/docs/architecture.md) | not committed yet |
-
-## In progress (not committed yet)
-
-Work in the working tree, as of 2026-11-10:
-
-- **POSCOMP transcribed page by page** with a vision model (`extract --llm`). Each page is checked against the
-  PDF's text layer, so a page the model invented is rejected. This fixes the tables, matrices, fractions and
-  symbols that the text layer loses.
-- **Figures:** better placement (`extract --figures-only`), hand-fixed figures (`fixed_figures/`), and a
-  content digest in figure URLs, so browsers fetch a corrected figure instead of the cached one
-  (migration `0008_figure_digest`).
+| POSCOMP transcription and figures | Booklets transcribed page by page with a vision model (`extract --llm`), each page checked against the PDF's text layer so an invented page is rejected: fixes the tables, matrices, fractions and symbols the text layer loses. Better figure placement (`extract --figures-only`), figures fixed by hand (`fixed_figures/`), figure URLs that change with the picture (`?v=<digest>`) | `eefb254` |
+| Environments | `APP_ENV` (development, staging, production; unset: production) sets debug pages, HTTPS, HSTS, allowed hosts, e-mail, testing access (none in production) and the statistics minimum, and refuses unsafe production settings at startup. `DEV_LAN_IP` opens the development app to the Wi-Fi. Development and staging are marked in the app. [backend/docs/environments.md](backend/docs/environments.md) | `38c499c` |
+| Architecture docs | The parts, where state lives, development today and the planned staging/production stack, with diagrams: [backend/docs/architecture.md](backend/docs/architecture.md) | `38c499c` |
+| Flashcard flow (first teacher's feedback) | Home's "Review flashcards" opens the deck list; deck boxes "Study all" / "Filter deck"; a card's explanation opens by itself after answering, above the rating; "Repeat" instead of "Repeat soon"; new cards: <1 min / <6 min / <10 min / 3 d, as in Anki | `40a57ae` |
+| Anki colors | Text colors, highlights and underlines from the decks, mapped to a palette drawn in both themes; the only HTML the renderer accepts | `841846e` |
 
 ## Decisions that shape the release
 
@@ -106,8 +97,8 @@ Needed before anyone can sign up on their own.
 Not needed for a release:
 
 - Per-student statistics for teachers, as a paid extra (mentorship), once the terms of service allow it.
-- POSCOMP fixes (done by hand, locally): 10 questions without a subject, 18 with parser warnings, and the
-  page-by-page transcription in progress. Questions marked `locked` ignore re-imports: untick it in the admin
+- POSCOMP fixes (done by hand, locally): questions without a subject or with parser warnings (10 and 18 as of
+  2026-11-10, before the page-by-page transcription). Questions marked `locked` ignore re-imports: untick it in the admin
   for a fix made in the source files to reach the app.
 
 - Answering other kinds of questions: the solver handles single choice only, while the data format also
