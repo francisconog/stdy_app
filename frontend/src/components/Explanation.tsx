@@ -1,5 +1,6 @@
 /**
- * A question's explanation, only loaded when the user asks to see it (before or after answering). Shows the
+ * A question's explanation, only loaded when the user asks to see it (before or after answering), or right away
+ * with `defaultOpen` (a flashcard after answering: QuestionSolver). Shows the
  * user's own explanation when they wrote one (the default stays one click away), otherwise the default one
  * written by the question's owner. Both are edited here: Markdown + LaTeX with a live preview.
  */
@@ -11,8 +12,8 @@ import { Markdown } from "./Markdown";
 
 type Which = "mine" | "default";
 
-export function Explanation({ q }: { q: Schemas["QuestionDetail"] }) {
-  const [open, setOpen] = useState(false);
+export function Explanation({ q, defaultOpen = false }: { q: Schemas["QuestionDetail"]; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [showDefault, setShowDefault] = useState(false);
   const [editing, setEditing] = useState<Which | null>(null);
   const explanation = useExplanation(q.uid, open);
@@ -34,7 +35,8 @@ export function Explanation({ q }: { q: Schemas["QuestionDetail"] }) {
   return (
     <section className="explanation card" aria-label={t.title}>
       <header>
-        <strong>{viewing === "mine" ? t.yours : t.title}</strong>
+        {/* no heading for the default one: it's plainly the explanation; yours is named, as it replaces it */}
+        {viewing === "mine" && <strong>{t.yours}</strong>}
         <span className="spacer" />
         <button className="link" onClick={() => (setOpen(false), setEditing(null))}>
           {t.hide}

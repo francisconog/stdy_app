@@ -13,7 +13,7 @@ review their *own* card, with Anki-like short learning steps (recall is the poin
   question whose answer you just saw isn't learning. The exception is a question from the user's repeat
   queue: bringing it back soon is what they asked for, so it counts. A flashcard answer always counts (FSRS
   handles same-day reviews). Answers that don't count are still recorded and count in statistics;
-- an answer that counts waits for the user's rating (`rate_attempt`), right or wrong: Again ("Repeat soon") /
+- an answer that counts waits for the user's rating (`rate_attempt`), right or wrong: Again ("Repeat") /
   Hard / Good / Easy, each previewed with the next review it would give the subject (`rating_options`). A
   wrong answer may be rated Good (misread it, or the explanation showed it was easy). An unrated answer
   leaves the schedule alone;
@@ -131,7 +131,7 @@ def is_rated(attempt: Attempt) -> bool:
 @transaction.atomic  # the card row is locked (select_for_update) while it's updated
 def rate_attempt(attempt: Attempt, rating: fsrs.Rating | int) -> Card:
     """Apply the user's rating of an answer to its FSRS card: the flashcard's own, or the question's subject's
-    (once per attempt). For a question, Again also puts it in the repeat queue ("Repeat soon") and Hard/Good/Easy
+    (once per attempt). For a question, Again also puts it in the repeat queue ("Repeat") and Hard/Good/Easy
     take it out."""
     rating = fsrs.Rating(rating)
     if not attempt.counts_for_schedule:

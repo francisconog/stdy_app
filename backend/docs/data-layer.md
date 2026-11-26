@@ -231,7 +231,7 @@ FSRS (Free Spaced Repetition Scheduler, library `fsrs`) works on `study_card` ro
 | same item within 24 h | doesn't count, unless it's in the repeat queue | counts (FSRS handles same-day reviews) |
 | when it comes back | a *different* question is preferred (never-seen, then the least recently seen outside a 2-day hold-back) | the same card, when due |
 | learning steps | none | 1 min, 10 min; 10 min after a lapse (Anki's defaults) |
-| Repeat soon (Again) | lapses the subject and queues the question | the card's own 10-minute step brings it back |
+| Repeat (Again) | lapses the subject and queues the question | the card's own 10-minute step brings it back |
 
 So for questions what's learned is the skill, not "question X is (a)"; for flashcards recall is the point. A
 subject with both keeps them apart: its subject card moves only with question answers. FSRS runs without
@@ -247,12 +247,12 @@ How one answer flows (`study.services`), the same whether browsing or in a study
    flashcard, or the question has a subject and the user didn't answer that same question in the previous
    24 h (re-answering a question whose answer you just saw isn't learning) unless it was in the user's repeat
    queue. Attempts that don't count are still stored and appear in statistics;
-3. an answer that counts, right or wrong, waits for the user's rating (`rate_attempt`): **Repeat soon**
+3. an answer that counts, right or wrong, waits for the user's rating (`rate_attempt`): **Repeat**
    (FSRS Again) / **Hard / Good / Easy**, offered with the next review each would give (`rating_options`).
    A wrong answer may be rated Good (misread, or easy once explained). Each review writes a
    `study_reviewlog` row. An answer that is never rated leaves the schedule alone.
 
-**Repeat queue** (questions only). The user can ask to see a specific question again soon: rating it Repeat soon (Again) sets
+**Repeat queue** (questions only). The user can ask to see a specific question again soon: rating it Repeat (Again) sets
 `study_questionrecord.repeat_requested_at`; Hard/Good/Easy clear it, and so does a right answer that doesn't
 count (`set_repeat` toggles it directly, for answers that can't be rated). It is never set automatically (that
 would train answer memorization).
@@ -335,7 +335,7 @@ Indexes: (`user`, `question`), (`user`, `-created_at`), (`user`, `subject`).
 | `flagged` | bool | The user marked it (doubt, error, revisit) |
 | `explanation` | text | The user's own explanation, shown to them instead of the default; empty = none |
 | `explanation_updated_at` | timestamp, null | Set while there is one |
-| `repeat_requested_at` | timestamp, null | In the user's repeat queue since then; set by the user (rating Repeat soon, or the toggle), cleared by Hard/Good/Easy or a right answer |
+| `repeat_requested_at` | timestamp, null | In the user's repeat queue since then; set by the user (rating Repeat, or the toggle), cleared by Hard/Good/Easy or a right answer |
 
 ### `study_card`
 
@@ -365,7 +365,7 @@ Append-only: the history FSRS needs to fit a user's parameters.
 | `user_id` | FK → `accounts_user` | |
 | `card_id` | FK → `study_card` | CASCADE |
 | `attempt_id` | FK unique → `study_attempt`, null | The answer that caused the review (one review per answer) |
-| `rating` | smallint | 1 Again ("Repeat soon"), 2 Hard, 3 Good, 4 Easy: chosen by the user, for right or wrong answers |
+| `rating` | smallint | 1 Again ("Repeat"), 2 Hard, 3 Good, 4 Easy: chosen by the user, for right or wrong answers |
 | `reviewed_at` | timestamp | |
 | `review_duration_ms` | int, null | |
 | `state_before` | smallint | Card state before the review |

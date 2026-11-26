@@ -149,9 +149,9 @@ function Today({ h, hasExams, hasCards }: { h: Home; hasExams: boolean; hasCards
           </button>
         )}
         {hasCards && (
-          <button className={hasExams ? "" : "primary"} disabled={start.isPending} onClick={() => study({ type: "flashcard" })}>
+          <Link className={hasExams ? "button" : "button primary"} to="/flashcards">
             {m.reviewFlashcards}
-          </button>
+          </Link>
         )}
         {start.isError && <span className="error">{start.error.message}</span>}
       </div>

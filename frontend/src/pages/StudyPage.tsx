@@ -92,7 +92,8 @@ function SessionQuestion({
       <EditableQuestion q={q}>
         <QuestionSolver q={q} sessionId={sessionId} onDone={onDone} continueLabel={t.question.nextQuestion} />
       </EditableQuestion>
-      <Explanation q={q} />
+      {/* a flashcard's explanation opens after answering, above the rating (QuestionSolver) */}
+      {!q.flashcard && <Explanation q={q} />}
     </>
   );
 }

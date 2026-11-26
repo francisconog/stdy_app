@@ -286,7 +286,7 @@ main { max-width: 920px; margin: 0 auto; padding: 24px; }
 /* Flashcards section: the deck list (FlashcardsPage) */
 .deck-list {
   list-style: none; padding: 0; margin: 0;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; /* both buttons on one line */
 }
 .deck { padding: 14px 18px; display: flex; flex-direction: column; gap: 6px; }
 .deck h2 { font-size: 1.1rem; margin: 0; }

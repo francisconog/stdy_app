@@ -1,13 +1,15 @@
 /**
  * Answering a question, shared by browsing (QuestionPage) and study sessions (StudyPage):
- * pick an alternative → see the result → rate it, right or wrong: Repeat soon (FSRS Again; a question also goes to
+ * pick an alternative → see the result → rate it, right or wrong: Repeat (FSRS Again; a question also goes to
  * the repeat queue) / Hard / Good / Easy, each showing the next review: of the question's subject, or of the
- * flashcard itself → continue.
- * Keyboard: A–E choose, Enter answers; then 1/2/3/4 rate (Enter = Good if right, Repeat soon if wrong), as in Anki.
+ * flashcard itself → continue. A flashcard's explanation opens by itself after answering, above the rating, so the
+ * card is rated after reading it (exam questions keep theirs below, on request: the pages render it).
+ * Keyboard: A–E choose, Enter answers; then 1/2/3/4 rate (Enter = Good if right, Repeat if wrong), as in Anki.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Schemas } from "../api/client";
 import { useAnswer, useRate, useSetRepeat } from "../api/hooks";
+import { Explanation } from "./Explanation";
 import { Markdown } from "./Markdown";
 import { useName, useT } from "../lib/lang";
 import { useTimeFormat } from "../lib/time";
@@ -131,7 +133,7 @@ export function QuestionSolver({
   );
 }
 
-/** What Enter picks: Good after a right answer, Repeat soon after a wrong one. */
+/** What Enter picks: Good after a right answer, Repeat after a wrong one. */
 function defaultRating(result: Attempt): number {
   return result.is_correct ? 3 : 1;
 }
@@ -179,6 +181,8 @@ function Result({
         </strong>
         {pCorrect !== undefined && <span className="muted">{t.examinees(pCorrect)}</span>}
       </p>
+
+      {q.flashcard && <Explanation q={q} defaultOpen={q.has_explanation || q.has_my_explanation} />}
 
       {pendingRating && (
         <div className="rating">

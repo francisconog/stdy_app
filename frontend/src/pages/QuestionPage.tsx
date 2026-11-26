@@ -48,7 +48,8 @@ function QuestionView({ uid }: { uid: string }) {
           continueLabel={t.question.nextQuestion}
         />
       </EditableQuestion>
-      <Explanation q={q} />
+      {/* a flashcard's explanation opens after answering, above the rating (QuestionSolver) */}
+      {!q.flashcard && <Explanation q={q} />}
     </article>
   );
 }

@@ -26,6 +26,9 @@ class Mode(models.TextChoices):
 MIN_INTERVAL = timedelta(minutes=10)
 FLASHCARD_LEARNING_STEPS = (timedelta(minutes=1), timedelta(minutes=10))  # Anki's defaults
 FLASHCARD_RELEARNING_STEPS = (timedelta(minutes=10),)
+# FSRS's defaults, except Easy on a new flashcard: a first stability of 3 days instead of 8.3 (weight w[3]), so a
+# new card answered Easy comes back in 3 days, close to what Anki shows, not 8. Fitted parameters replace these.
+FLASHCARD_DEFAULT_PARAMETERS = (*fsrs.scheduler.DEFAULT_PARAMETERS[:3], 3.0, *fsrs.scheduler.DEFAULT_PARAMETERS[4:])
 
 
 class Scheduler(fsrs.Scheduler):
@@ -50,9 +53,11 @@ class FsrsProfile(models.Model):
 
     def scheduler(self, flashcard: bool = False) -> fsrs.Scheduler:
         # Subjects: no fixed learning/relearning steps; intervals follow stability, even when it's under a day.
-        # Flashcards: Anki's short steps (1 min, 10 min; 10 min after a lapse), then the same.
+        # Flashcards: Anki's short steps (1 min, 10 min; 10 min after a lapse), then the same; Easy on a new card:
+        # 3 days (FLASHCARD_DEFAULT_PARAMETERS).
         # No fuzzing: the intervals previewed on the rating buttons must be the ones applied.
-        kwargs = {"parameters": self.parameters} if self.parameters else {}
+        parameters = self.parameters or (FLASHCARD_DEFAULT_PARAMETERS if flashcard else None)
+        kwargs = {"parameters": parameters} if parameters else {}
         return Scheduler(**kwargs, desired_retention=self.desired_retention,
                          learning_steps=FLASHCARD_LEARNING_STEPS if flashcard else (),
                          relearning_steps=FLASHCARD_RELEARNING_STEPS if flashcard else (),
