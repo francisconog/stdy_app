@@ -311,10 +311,17 @@ class Figure(models.Model):
     file = models.FileField(upload_to=figure_path)
     caption = models.CharField(max_length=300, blank=True)
     position = models.PositiveSmallIntegerField(default=0)
+    digest = models.CharField(max_length=16, blank=True, help_text="Start of the file's SHA-256, set on import.")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["question", "ref"], name="unique_question_figure")]
         ordering = ["question", "position"]
+
+    @property
+    def url(self) -> str:
+        """The file's URL with its content digest: a figure fixed and re-imported keeps its file name, and
+        browsers cache figures (see content/views.py), so a new digest makes them fetch the new picture."""
+        return f"{self.file.url}?v={self.digest}" if self.digest else self.file.url
 
 
 class Label(models.Model):

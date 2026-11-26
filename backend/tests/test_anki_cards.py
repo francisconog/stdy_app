@@ -250,7 +250,7 @@ def test_import_sets_the_explanation_and_keeps_app_edits(parsed, settings, tmp_p
     client.force_login(owner)
     assert client.get(f"/api/questions/{q3.uid}").json()["has_explanation"] is True
     default = client.get(f"/api/questions/{q3.uid}/explanation").json()["default"]
-    assert "](/media/questions/anki_cards/1/nova_defesa.png)" in default  # figure links work there too
+    assert "](/media/questions/anki_cards/1/nova_defesa.png?v=" in default  # figure links work there too
 
     q1.explanation, q1.explanation_updated_by = "edited in the app", owner
     q1.save()

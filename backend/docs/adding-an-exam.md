@@ -138,7 +138,7 @@ Report the findings to the user in a short table before writing code.
 | Clean single-column text, little math | MarkItDown: `core/markitdown.convert` (+ `--fix-equations`) | `poscomp/modern.py` |
 | Text layer OK but messy (glued words, LaTeX accents, varied numbering, columns) | layout extractor: `layout.document_rows` → `find_headers` → `render` with your header styles and format | `poscomp/legacy.py` |
 | Scanned, garbled fonts, or math everywhere | vision transcription per page, stored per page in `raw/<edition>/transcripts/`, figures cropped from model-reported boxes | `gre_math/__init__.py` |
-| Some booklets unreadable | layout for the readable ones + `layout.transcribe_pages` for the rest | `poscomp/legacy.py` |
+| Some booklets unreadable, or text layers that lose tables, matrices and symbols | the text-layer extractor by default, page transcription with `--llm` (per booklet, stored per page) | `poscomp/transcribe.py` |
 
 Prefer the cheapest strategy that gives correct text. Text-layer extraction is free and exact when the PDF is
 good; vision transcription costs one call per page but is the only reliable option for scans and dense math.
@@ -303,8 +303,28 @@ Update in the same change:
 
 ## Lessons from POSCOMP, GRE and Anki
 
+- **Vision models invent pages.** On POSCOMP 2013, `glm-5.3-flash` returned 3 of 24 pages as plausible
+  questions that aren't there, under other numbers (the duplicates/gaps error of `parse`). When the PDF has a
+  text layer, check each reply against it (`poscomp/transcribe.check`: question numbers, word overlap both ways;
+  real pages score 0.85+, invented ones under 0.4) and retry with the text layer as a reference.
+- **Models box small pictures badly**: a grid of pictured choices (2013 Q7) came back with boxes missing or
+  under the wrong letter with every model tried. Take what the PDF knows exactly instead (embedded images, the
+  `a)` labels beside them) and use model boxes only to say where a picture goes.
+- **Pictures MuPDF doesn't draw**: some PDFs paint an image under an empty clipping path (POSCOMP 2013 Q7's
+  choices A and D, the Q44 circuit, a 2014 code listing). Other viewers show it; MuPDF renders a blank box, so
+  the crop was blank and the vision model never saw the picture (and "missed" it). Render pages and crops with
+  `core/figures.pixmap`, which draws such images again, never `page.get_pixmap` directly.
+- **Fixing figures by hand** has one durable place per kind of fix (boxes in the stored transcripts, links in
+  the Markdown, edited pictures in `raw/<edition>/fixed_figures/`): see "Fixing a figure by hand" in
+  `ingest/README.md`. Point users there instead of editing the crops in `*_images/` or `media/`.
 - **MarkItDown** drops embedded images and splits super/subscripts onto separate lines; figures and scripts are
   repaired from the PDF spans (`core/markitdown.py`). For messy layouts use the layout extractor instead.
+- **Figures that find no anchor** are appended at the end of the Markdown, so the parser glues them to the last
+  question's last choice: check the `no anchor` warnings of `extract`. Pass your question-header regex to
+  `insert_pdf_figures` (`question=`) so a figure never lands in the next question. What still can't be placed:
+  cover logos (fine) and image-only choices (`a) b) c)` under the pictures). After improving the placement,
+  `extract --figures-only` moves the figures of already-extracted markdown without redoing (paid) text fixes;
+  implement `replace_figures` in your source to support it.
 - **Duplicated text** from fake-bold rendering or overlapping chunks (`Quesstão`) is removed in `page_rows`.
 - **Symbol-font math** is silently wrong as text (`3p` = 3π): don't trust it; transcribe.
 - **Choice markers inside LaTeX** (`(a, b, c)`) must not split alternatives: `split_inline_alternatives` skips

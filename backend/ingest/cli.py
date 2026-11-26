@@ -58,6 +58,13 @@ def cmd_validate_taxonomy(args) -> None:
 
 
 def cmd_extract(args) -> None:
+    if args.figures_only:
+        if args.force or args.llm or args.fix_equations or args.what != "all":
+            sys.exit("error: --figures-only takes no other extract options")
+        for e in editions(args, args.source, args.paths, "parse"):
+            print(f"{e}:", file=sys.stderr)
+            args.source.replace_figures(e, args.paths)
+        return
     opts = ExtractOptions(
         questions=args.what in ("all", "questions"), answers=args.what in ("all", "answers"),
         force=args.force, llm=args.llm, fix_equations=args.fix_equations, model=args.llm_model,
@@ -176,9 +183,11 @@ def main(argv: list[str] | None = None) -> None:
     p = command("extract", cmd_extract, "source PDFs -> markdown, figures and answer key JSON in raw/<edition>/")
     p.add_argument("--what", choices=["all", "questions", "answers"], default="all")
     p.add_argument("--force", action="store_true", help="redo outputs that already exist (they may hold paid LLM fixes)")
-    p.add_argument("--llm", action="store_true", help="transcribe unreadable or scanned pages with a vision model")
+    p.add_argument("--llm", action="store_true", help="transcribe pages with a vision model (scans; POSCOMP/GRE question pages)")
     p.add_argument("--fix-equations", action="store_true", help="rewrite flagged math as LaTeX with a vision model")
     p.add_argument("--llm-model", default=llm.DEFAULT_MODEL, help=f"OpenRouter model (default: {llm.DEFAULT_MODEL})")
+    p.add_argument("--figures-only", action="store_true",
+                   help="re-place the figures in the existing markdown, keeping its text (and paid LLM fixes); free")
 
     command("parse", cmd_parse, "extracted files -> exams/<edition>.json")
 

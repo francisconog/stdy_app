@@ -1,4 +1,5 @@
 """The interface every exam family implements. See ingest/README.md for how to add one."""
+import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
@@ -81,6 +82,11 @@ class ExamSource(ABC):
     def extract(self, edition: str, paths: Paths, opts: ExtractOptions) -> None:
         """Source files -> intermediate artifacts in raw/<edition>/ (markdown, figures, answer key JSON).
         The slow step, and the only one that may call an LLM."""
+
+    def replace_figures(self, edition: str, paths: Paths) -> None:
+        """Re-place the PDF figures in the extracted Markdown, keeping its text (`extract --figures-only`): free,
+        and keeps paid LLM fixes. Only for sources that anchor PDF figures in Markdown (core/figures.py)."""
+        print(f"  {self.name} doesn't anchor PDF figures in Markdown; nothing to do", file=sys.stderr)
 
     @abstractmethod
     def can_parse(self, edition: str, paths: Paths) -> bool:

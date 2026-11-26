@@ -62,4 +62,8 @@ def unreadable(text: str, threshold: float = 0.05) -> bool:
 
 
 def strip_fences(text: str) -> str:
-    return re.sub(r"^```\w*\n|\n?```\s*$", "", text.strip())
+    """Remove a code fence the model wrapped around its whole reply; code blocks inside the reply stay (a page
+    can start or end with one)."""
+    text = text.strip()
+    m = re.fullmatch(r"```\w*\n(.*?)\n?```", text, re.DOTALL)
+    return m[1] if m and m[1].count("```") % 2 == 0 else text

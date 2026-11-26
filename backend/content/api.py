@@ -253,7 +253,7 @@ def _subject_ref(subject) -> dict:
 def link_figures(question: Question, text: str) -> str:
     """Point figure links in the markdown at the stored files."""
     for fig in question.figures.all():
-        text = text.replace(f"]({fig.ref})", f"]({fig.file.url})")
+        text = text.replace(f"]({fig.ref})", f"]({fig.url})")
     return text
 
 
@@ -374,7 +374,7 @@ def content_out(question: Question) -> dict:
     return {"kind": question.kind, "stem": question.stem, "alternatives": question.alternatives,
             "items": question.items, "answer": question.answer, "annulled": question.annulled,
             "locked": question.locked,
-            "figures": [{"ref": f.ref, "url": f.file.url} for f in question.figures.all()]}
+            "figures": [{"ref": f.ref, "url": f.url} for f in question.figures.all()]}
 
 
 def _number(value) -> bool:

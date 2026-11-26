@@ -196,6 +196,7 @@ class Command(BaseCommand):
             figure, _ = Figure.objects.get_or_create(question=question, ref=fig["path"],
                                                      defaults={"caption": fig.get("caption", ""), "position": position})
             figure.caption, figure.position = fig.get("caption", ""), position
+            figure.digest = hashlib.sha256(content).hexdigest()[:16]
             # always the same file name (no storage suffixes), so a fresh database reuses files already in MEDIA_ROOT
             name = figure_path(figure, src.name)
             storage = figure.file.storage

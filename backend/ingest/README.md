@@ -6,6 +6,7 @@ command imports `data/<exam>/exams/*.json` and `data/<exam>/labels/*.json`.
 ```
 python -m ingest exams                                   # registered exam families
 python -m ingest extract  --exam poscomp --edition 2002-2015 [--llm] [--fix-equations] [--force]
+python -m ingest extract  --exam poscomp --all --figures-only     # free: re-place figures, keep the text
 python -m ingest parse    --exam poscomp --all
 python -m ingest label    --exam poscomp --edition 2026 --model <openrouter-id> [--vision] [--force]
 python -m ingest evaluate --exam poscomp --edition 2026
@@ -27,6 +28,8 @@ python -m ingest set-label --exam poscomp --edition 2026 --question 12 --subject
 | 5 | `review` | -> `review/<edition>.md`; corrections via `set-label` (`labeled_by: human`) | no |
 
 `extract` is slow and may cost money, so it never overwrites existing outputs without `--force`.
+`extract --figures-only` (POSCOMP) moves the figure links of existing markdown to where the current code
+anchors them, keeping the text and its paid fixes; figures it can't anchor stay where they are.
 `parse` is cheap and deterministic: re-run it freely. Labels are joined back to questions by number and
 `content_hash`, and human labels are never overwritten.
 
@@ -80,8 +83,8 @@ Which LLM options step 1 needs depends on the exam:
 
 | option | what it does | POSCOMP | GRE Mathematics | Anki decks |
 |---|---|---|---|---|
-| `--llm` | vision transcription of pages with no usable text (scans, garbled fonts) | only scanned booklets/answer keys (2002/2003 fundamentos, 2025 key) | required: every question page is transcribed | ignored (cards are text) |
-| `--fix-equations` | vision rewrite of math in questions flagged as broken, text otherwise kept | recommended (text comes from the PDF) | ignored (transcriptions already have LaTeX) | ignored |
+| `--llm` | vision transcription of pages (scans, garbled fonts, text layers that lose tables, matrices and symbols) | optional, recommended: every question page of the parsed booklet is transcribed (kept in `raw/<year>/transcripts/<booklet>/`; `extract` re-assembles them for free) instead of reading the text layer; also scanned answer keys (2025) | required: every question page is transcribed | ignored (cards are text) |
+| `--fix-equations` | vision rewrite of math in questions flagged as broken, text otherwise kept | only for booklets read from the text layer (no transcriptions) | ignored (transcriptions already have LaTeX) | ignored |
 | `--vision` (label) | also sends figures to the labeling model; otherwise their confidence is capped at medium | optional | optional | not needed: no `label` run, subjects come from the sub-decks |
 
 Things to check between steps:
@@ -89,11 +92,50 @@ Things to check between steps:
 - **After `extract`**: for GRE, the page transcriptions are kept in `raw/<form>/transcripts/page_NN.md`;
   fix a page by hand (or add a missing `[FIGURE: x0, y0, x1, y1]` box) and run `extract` again without
   `--llm` to rebuild for free.
+- **A page `extract --llm` couldn't transcribe** (`failed twice`, `no reply twice`) is skipped, and the booklet
+  isn't assembled until it exists. `no reply … finish_reason='length'` means the model spent its whole output
+  budget (thinking, or repeating itself), not a network error. Run `extract --llm` again **without `--force`**:
+  only the missing pages are paid for. If the same page fails again, try another `--llm-model` for that run.
 - **After `parse`**: warnings like `3 alternatives; most questions have 5` or `no alternatives found` usually
   mean an extraction problem; fix it before labeling, since a label built on a broken question is wasted.
 - **Before a big `label` run** with a new model or prompt: label one edition, `evaluate` it against the gold
   set, then the rest. The cache is keyed by model, prompt and taxonomy version, so changing any of them
   makes earlier replies useless.
+
+## Fixing a figure by hand
+
+The pixels of a figure always come from the PDF, never from a model: a vision model only says where a picture
+is (`[FIGURE: …]` boxes), and on POSCOMP a box that mostly covers one of the PDF's embedded images is cropped
+to that image exactly. So when a figure is wrong, retrying with another model or prompt rarely helps (and costs
+money); one of these does, all free. Check the result in `exams/<edition>.json` and in the app, never in
+the PDF viewer: some viewers show pictures that MuPDF, which the pipeline uses, doesn't draw.
+
+| what's wrong | where to fix it | then |
+|---|---|---|
+| a figure shows the wrong part of the page, or a picture is missing (transcribed pages: POSCOMP with `--llm`, GRE) | the `[FIGURE: x0, y0, x1, y1]` line in `raw/<edition>/transcripts/<booklet>/page_NN.md` (GRE: `raw/<form>/transcripts/page_NN.md`), in thousandths of the page width and height from the top-left corner. POSCOMP: a rough box is enough when it covers an embedded image, and `extract` prints the line to add for an embedded image no box covers (`caderno_2013.pdf p17: 1 embedded image(s) without a figure box; to add them, write [FIGURE: 565, 135, 893, 237] …`) | `extract` without `--llm`, then `parse` |
+| a figure sits in the wrong question, or at the very end (glued to the last question's last choice: `no anchor` warning; text-layer booklets) | first `extract --figures-only` (it crops every figure again: move pictures you edited to `fixed_figures/` before); if it still lands wrong, move the `![Figure N (page P)](…)` line in `raw/<edition>/caderno_<edition>.md` by hand (`extract --force` would undo it) | `parse` |
+| a figure was never extracted (text-layer booklets: a chart or diagram drawn with lines, not an embedded image, e.g. POSCOMP 2025 Q44) | crop it (a screenshot of the PDF works), save it as `raw/<edition>/fixed_figures/<name>.png` and add `![Figura 5](fixed_figures/<name>.png)` on its own line where it belongs in `raw/<edition>/caderno_<edition>.md` (keep the caption out of the `Figure N (page P)` form, which `--figures-only` treats as its own; `extract --force` would undo it) | `parse` |
+| the picture itself needs editing (cleaned up, cropped tighter, redrawn) | save the fixed PNG under the **same file name** in `raw/<edition>/fixed_figures/` (e.g. `fixed_figures/page_04_fig_01.png`); `parse` uses it instead of the extracted one, and `extract` never touches that folder | `parse` |
+
+Adding a figure link to a question's text in the app doesn't work: a question only shows the figures the
+import attached to it, so fix where the link is in the Markdown instead. Don't edit the files in `raw/<edition>/caderno_<edition>_images/` or `data/<exam>/media/`: `extract` and
+`parse` overwrite them. Figure names are numbered per page, so after an `extract` that adds or removes a
+figure on that page, check that each file in `fixed_figures/` still matches its figure.
+
+Then load the edition into the app:
+
+```bash
+python manage.py import_ingest --exam <exam> --edition <edition>    # reports "figure files copied"
+```
+
+and reload the question in the browser: a figure's URL carries a digest of its content (`…png?v=…`), so a
+changed picture is fetched again even though browsers cache figures for an hour. A question saved in the app's editor (or the admin) is **locked**: re-imports
+skip it, figures included, and report `questions locked (kept)`. Unlock it when the file's version should win
+(its edits in the app are then replaced), and don't save it in the editor before importing:
+
+```bash
+python manage.py shell -c "from content.models import Question; Question.objects.filter(uid='poscomp-2013-07').update(locked=False)"
+```
 
 ## Layout
 
@@ -149,7 +191,8 @@ Summary:
      language, section names, prompt examples, answer-key area aliases);
    - `extract(edition, paths, opts)`: PDFs -> artifacts in `raw/<edition>/`. Reuse the core:
      `markitdown.convert` for clean PDFs, `layout.document_rows` / `find_headers` / `render` for messy ones
-     (pass your own header styles and header format), `layout.transcribe_pages` for unreadable pages,
+     (pass your own header styles and header format), vision transcription per page for scans or dense math (`poscomp/transcribe.py`, `gre_math`; normalize with
+     `layout.normalize_transcription`, crop figures with `figures.crop_figure_boxes`),
      `equations.fix_equations` with your question-header regex and crop regions,
      `answer_keys.extract` for answer keys;
    - `parse(edition, paths, media_dir)`: artifacts -> exam dict. If your extraction writes markdown with

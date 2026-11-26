@@ -1,5 +1,6 @@
 """API: session login with CSRF, browsing with licensing, question details, answering."""
 import json
+import re
 
 from io import StringIO
 
@@ -108,7 +109,7 @@ def test_list_filters_and_pagination(owner):
 def test_detail_hides_answer_and_links_figures(owner):
     d = owner.get("/api/questions/poscomp-2026-31").json()
     assert "answer" not in d and "correct_answer" not in d
-    assert "](/media/questions/poscomp/2026/page_08_fig_001.png)" in d["stem"]
+    assert re.search(r"\]\(/media/questions/poscomp/2026/page_08_fig_001\.png\?v=[0-9a-f]{16}\)", d["stem"])
     assert [a["letter"] for a in d["alternatives"]] == list("ABCD")
     assert (d["previous_uid"], d["next_uid"]) == ("poscomp-2026-30", "poscomp-2026-32")
     assert d["subject"]["id"] and d["record"] is None

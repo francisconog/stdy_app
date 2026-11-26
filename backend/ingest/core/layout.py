@@ -5,13 +5,11 @@ header styles, and the result is rendered as markdown with uniform question head
 alternatives. The exam-specific parts (header styles, section names, header format) come from the source.
 """
 import re
-import sys
 from collections import Counter
 from dataclasses import dataclass
 
 import pymupdf
 
-from ingest.core import llm
 from ingest.core.text import RAISE_PT, SCRIPT_SIZE, SYMBOL_PIECES, fix_bullets, fix_text, fold, strip_fences, to_script
 
 MARGIN = 0.07  # top/bottom share of the page where running headers, footers and page numbers live
@@ -215,12 +213,14 @@ def question_clips(rows: list[Row], headers: dict[int, int], doc: pymupdf.Docume
     return clips
 
 
-def transcribe_pages(doc: pymupdf.Document, prompt: str, model: str, key: str, name: str) -> str:
-    """Vision-transcribe every page of an unreadable document."""
-    parts = []
-    for page in doc:
-        reply = llm.vision(model, key, prompt, [page.get_pixmap(dpi=200).tobytes("png")])
-        print(f"  {name} p{page.number + 1}: transcribed" + (f" (${reply.cost:.4f})" if reply.cost else ""),
-              file=sys.stderr)
-        parts.append(strip_fences(reply.text))
-    return "\n\n".join(parts)
+def normalize_transcription(text: str) -> str:
+    """One answer choice per line as "A) ...", whatever the model produced ("(A) 3 (B) 5" on one line too)."""
+    out = []
+    for line in strip_fences(text).split("\n"):
+        if not ALTERNATIVE.match(line.strip()):
+            out.append(line.rstrip())  # keeps indentation (pseudocode, display math)
+            continue
+        for part in split_inline_alternatives(line.strip()):
+            m = ALTERNATIVE.match(part)
+            out.append(f"{m[1].upper()}) {m[2]}".rstrip())
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()

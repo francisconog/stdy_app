@@ -77,8 +77,9 @@ def fix_scripts(pdf: Path, markdown: str) -> tuple[str, int]:
     return markdown, fixed
 
 
-def convert(pdf: Path, out_dir: Path) -> tuple[str, int]:
-    """Return (markdown, number of figures); figures go to out_dir/<pdf stem>_images/."""
+def convert(pdf: Path, out_dir: Path, question: re.Pattern | None = None) -> tuple[str, int]:
+    """Return (markdown, number of figures); figures go to out_dir/<pdf stem>_images/. `question` matches a
+    question's first line, so a figure never lands in the next question (see insert_pdf_figures)."""
     from markitdown import MarkItDown  # imported lazily: only this backend needs it
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -86,6 +87,6 @@ def convert(pdf: Path, out_dir: Path) -> tuple[str, int]:
     result = MarkItDown().convert(str(pdf), keep_data_uris=True)
     images_dir = out_dir / f"{pdf.stem}_images"
     text, n_inline = extract_data_uri_images(fix_bullets(result.markdown), images_dir, out_dir)
-    text, n_pdf = insert_pdf_figures(pdf, text, images_dir, out_dir)
+    text, n_pdf = insert_pdf_figures(pdf, text, images_dir, out_dir, question=question)
     text, _ = fix_scripts(pdf, text)
     return text, n_inline + n_pdf

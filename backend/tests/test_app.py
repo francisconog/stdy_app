@@ -111,6 +111,29 @@ def test_fresh_database_reuses_existing_figure_files(imported):
     assert all(f.file.name.endswith(f.ref.rsplit("/", 1)[-1]) for f in Figure.objects.all())
 
 
+def test_a_changed_figure_gets_a_new_url(imported, tmp_path):
+    # browsers cache figures for an hour; a picture fixed by hand keeps its file name, so its URL must change
+    import shutil
+
+    from django.conf import settings as django_settings
+
+    data = tmp_path / "data"
+    src = django_settings.INGEST_DATA_DIR / "poscomp"
+    (data / "poscomp" / "raw" / "2026").mkdir(parents=True)  # editions are the folders under raw/
+    (data / "poscomp" / "exams").mkdir()
+    shutil.copy(src / "exams" / "2026.json", data / "poscomp" / "exams")
+    shutil.copytree(src / "media" / "2026", data / "poscomp" / "media" / "2026")
+    figure = Figure.objects.filter(question__edition__edition="2026").first()
+    before = figure.url
+    assert "?v=" in before
+    (data / "poscomp" / figure.ref).write_bytes(b"\x89PNG fixed by hand")
+    call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", "--skip-taxonomy", "--data-dir", data,
+                 stdout=StringIO())
+    figure.refresh_from_db()
+    assert figure.url != before and figure.url.split("?")[0] == before.split("?")[0]
+    assert figure.file.read() == b"\x89PNG fixed by hand"
+
+
 def test_new_editions_inherit_the_exams_owner_and_board(imported):
     from django.contrib.auth import get_user_model
 

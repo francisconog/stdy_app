@@ -6,6 +6,7 @@ from collections import Counter
 import pymupdf
 
 from ingest.core import llm
+from ingest.core.figures import pixmap
 from ingest.core.text import strip_fences
 
 # Signs that the text layer flattened or scrambled math: math symbols, math-italic letters,
@@ -74,7 +75,7 @@ def fix_equations(markdown: str, header: re.Pattern, clips: Clips, model: str, k
             continue
 
         print(f"fixing equations in question {num}...", file=sys.stderr)
-        images = [page.get_pixmap(clip=r, dpi=200).tobytes("png") for page, r in clips[num]]
+        images = [pixmap(page, r).tobytes("png") for page, r in clips[num]]
         try:
             reply = llm.vision(model, key, PROMPT.format(num=num, markdown=body), images)
         except llm.LLMError as e:

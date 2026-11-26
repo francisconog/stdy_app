@@ -19,8 +19,8 @@ import pymupdf
 
 from ingest.core import answer_keys, layout, llm
 from ingest.core.assemble import MarkdownExamConfig, ParseError, build_exam
-from ingest.core.figures import crop_figure_boxes
-from ingest.core.text import strip_fences
+from ingest.core.figures import crop_figure_boxes, pixmap
+from ingest.core.layout import normalize_transcription
 from ingest.paths import Paths, parse_editions
 from ingest.sources.base import ExamSource, ExtractOptions
 from ingest.sources.gre_math import config
@@ -44,19 +44,6 @@ def question_pages(doc: pymupdf.Document, spec: str | None = None) -> list[int]:
         if scanned or (config.NUMBERED_QUESTION.search(text) and not config.SCRATCH_PAGE.fullmatch(text.strip())):
             pages.append(page.number)
     return pages
-
-
-def normalize_transcription(text: str) -> str:
-    """One answer choice per line as "A) ...", whatever the model produced ("(A) 3 (B) 5" on one line too)."""
-    out = []
-    for line in strip_fences(text).split("\n"):
-        if not layout.ALTERNATIVE.match(line.strip()):
-            out.append(line.rstrip())  # keeps indentation (pseudocode, display math)
-            continue
-        for part in layout.split_inline_alternatives(line.strip()):
-            m = layout.ALTERNATIVE.match(part)
-            out.append(f"{m[1].upper()}) {m[2]}".rstrip())
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
 
 
 def attach_shared_passages(markdown: str, edition: str) -> tuple[str, dict[int, str]]:
@@ -139,13 +126,30 @@ class GreMathSource(ExamSource):
             return
         cost = 0.0
         for p in missing:
-            reply = llm.vision(opts.model, opts.api_key, config.TRANSCRIBE_PROMPT,
-                               [doc[p].get_pixmap(dpi=200).tobytes("png")])
+            out = transcripts / f"page_{p + 1:02d}.md"
+            for attempt in (1, 2):  # no usable reply (e.g. the output budget ran out): try once more
+                try:
+                    reply = llm.vision(opts.model, opts.api_key, config.TRANSCRIBE_PROMPT,
+                                       [pixmap(doc[p]).tobytes("png")])
+                    break
+                except llm.LLMError as e:
+                    cost += e.cost
+                    error = e
+            else:
+                kept = f"kept the earlier {out.name}" if out.is_file() else "not saved"
+                print(f"  warning: {pdf.name} p{p + 1}: no reply twice ({error}); {kept}. Run --llm again (maybe "
+                      f"with another --llm-model) or write {out.name} by hand", file=sys.stderr)
+                continue
             cost += reply.cost
             transcripts.mkdir(exist_ok=True)
-            (transcripts / f"page_{p + 1:02d}.md").write_text(reply.text, encoding="utf-8")
-            print(f"  {pdf.name} p{p + 1}: transcribed" + (f" (${reply.cost:.4f})" if reply.cost else ""),
-                  file=sys.stderr)
+            out.write_text(reply.text, encoding="utf-8")
+            print(f"  {pdf.name} p{p + 1}: transcribed" + (" (second try)" if attempt == 2 else "")
+                  + (f" (${reply.cost:.4f})" if reply.cost else ""), file=sys.stderr)
+        if gaps := [p + 1 for p in pages if not (transcripts / f"page_{p + 1:02d}.md").is_file()]:
+            print(f"  {pdf.name}: pages {', '.join(map(str, gaps))} not transcribed; not assembled", file=sys.stderr)
+            if cost:
+                print(f"  cost: ${cost:.4f}", file=sys.stderr)
+            return
 
         # assemble from the stored transcriptions (cheap; also picks up hand corrections)
         images_dir = raw / f"{pdf.stem}_images"

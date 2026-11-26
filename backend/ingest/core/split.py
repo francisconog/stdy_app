@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
+FIXED_FIGURES = "fixed_figures"  # next to the Markdown: hand-made figures that replace the pipeline's (same name)
 ALTERNATIVE = re.compile(r"^\s*\(?([A-Ea-e])\)\s*")
 FIGURE = re.compile(r"!\[(?P<caption>[^\]]*)\]\((?P<path>[^)\s]+)\)")
 
@@ -32,6 +33,9 @@ def split_questions(text: str, expected: int, pattern: re.Pattern) -> tuple[list
         dupes = sorted({n for n in numbers if numbers.count(n) > 1})
         gaps = sorted(set(range(1, max(numbers, default=0) + 1)) - set(numbers))
         errors.append(f"question numbers are not 1..N in order (duplicates {dupes}, gaps {gaps})")
+        for n in gaps:  # a header damaged by a hand edit or the extractor ("Execução 34 – ..."): show where it is
+            if m := re.search(rf"^\W*[^\W\d]+\W*\s+0?{n}\s*[–-].*$", text, re.MULTILINE):
+                errors.append(f"Q{n}: this line looks like its header but doesn't match: {m[0].strip()[:80]!r}")
     if len(questions) != expected:
         errors.append(f"found {len(questions)} questions, expected {expected}")
     errors += [f"Q{q.number}: empty body" for q in questions if not q.body.strip()]
@@ -83,12 +87,15 @@ def copy_figure(src: Path, media_dir: Path) -> Path:
 
 
 def parse_question(raw: RawQuestion, uid: str, edition: str, md_dir: Path, media_dir: Path) -> dict:
-    """Figures are copied to media_dir and linked as media/<edition>/<file> (relative to data/<exam>/)."""
+    """Figures are copied to media_dir and linked as media/<edition>/<file> (relative to data/<exam>/). A file of
+    the same name in md_dir/fixed_figures/ (a figure fixed by hand) is used instead of the extracted one."""
     warnings, figures = [], []
 
     def relink(text: str) -> str:
         def sub(m: re.Match) -> str:
             src = md_dir / unquote(m["path"])
+            if (fixed := md_dir / FIXED_FIGURES / src.name).is_file():
+                src = fixed
             if not src.is_file():
                 warnings.append(f"figure file not found: {m['path']}")
                 return m.group(0)

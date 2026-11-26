@@ -72,6 +72,30 @@ def test_extract_and_parse_with_stub_model(tmp_path, monkeypatch):
     assert exam["exam"]["rights"]["status"] == "restricted"
 
 
+def test_a_page_without_reply_is_retried_then_skipped(tmp_path, monkeypatch, capsys):
+    import shutil
+
+    shutil.copytree(PATHS.raw("GR9768"), tmp_path / "gre_math" / "raw" / "GR9768",
+                    ignore=shutil.ignore_patterns("transcripts", "*.md"))
+    calls = []
+
+    def vision(model, key, prompt, images):  # the second page never gets a reply, the third only on retry
+        calls.append(images[0])
+        page = list(dict.fromkeys(calls)).index(images[0])
+        if page == 1 or (page == 2 and calls.count(images[0]) == 1):
+            raise llm.LLMError("empty reply (finish_reason='length')")
+        return llm.Reply("QUESTION 1 – x\n(A) 1 (B) 2 (C) 3 (D) 4 (E) 5")
+
+    monkeypatch.setattr(llm, "vision", vision)
+    paths = GRE.paths(tmp_path)
+    GRE.extract("GR9768", paths, ExtractOptions(llm=True, model="stub", api_key="k"))
+    raw = paths.raw("GR9768")
+    transcripts = sorted(f.name for f in (raw / "transcripts").glob("page_*.md"))
+    n_pages = len(set(calls))
+    assert len(calls) == n_pages + 2 and len(transcripts) == n_pages - 1
+    assert "no reply twice" in capsys.readouterr().err and not list(raw.glob("*.md"))
+
+
 def test_choice_markers_inside_latex_are_not_split():
     line = r"(B) $\{(a,\ 1 - 2a,\ c) \mid a, c \text{ real}\}$"
     assert normalize_transcription(line) == r"B) $\{(a,\ 1 - 2a,\ c) \mid a, c \text{ real}\}$"

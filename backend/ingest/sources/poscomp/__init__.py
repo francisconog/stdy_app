@@ -9,6 +9,10 @@ figures and gabarito*.json. Optional raw/<year>/exam.yaml keys:
   sections           {1: [1, 20], 2: [21, 50], 3: [51, 70]} by default (2008 differs)
   noise_patterns     extra page-furniture line regexes
   question_pattern   question header regex, number as group 1
+
+`extract --llm` transcribes the question pages with a vision model instead of reading the text layer (which
+flattens tables, matrices and fractions); see transcribe.py. Once a booklet is transcribed, `extract` rebuilds
+its markdown from the stored transcriptions (free) and --fix-equations no longer applies to it.
 """
 import re
 import sys
@@ -40,21 +44,25 @@ class PoscompSource(ExamSource):
     def extract(self, edition: str, paths: Paths, opts: ExtractOptions) -> None:
         raw = paths.raw(edition)
         if opts.questions:
+            # a transcription replaces the text-layer markdown, and is re-assembled whenever extract runs (free)
             if edition.isdigit() and int(edition) <= config.LAST_LEGACY_YEAR:
                 md = raw / f"caderno_{edition}.md"
-                if md.exists() and not opts.force:
+                if md.exists() and not opts.force and not opts.llm and not legacy.transcribed(raw):
                     print(f"  {md.name} exists; skipped (--force to redo)", file=sys.stderr)
                 else:
                     legacy.extract(edition, raw, opts)
             else:
+                parsed = self.caderno(edition, paths).stem
                 for pdf in sorted(raw.glob("caderno*.pdf")):
                     md = raw / f"{pdf.stem}.md"
                     if "marcado" in pdf.stem:
                         continue
-                    if md.exists() and not opts.force:
+                    # only the booklet parse reads is transcribed (2017 has two versions of the exam)
+                    transcribed = (opts.llm and pdf.stem == parsed) or modern.transcribed(pdf)
+                    if md.exists() and not opts.force and not transcribed:
                         print(f"  {md.name} exists; skipped (--force to redo)", file=sys.stderr)
                         continue
-                    modern.extract(pdf, raw, opts)
+                    modern.extract(pdf, raw, opts, transcribed=transcribed)
         if opts.answers:
             for pdf in sorted(raw.glob("gabarito*.pdf")):
                 out = raw / f"{pdf.stem}.json"
@@ -68,6 +76,15 @@ class PoscompSource(ExamSource):
                 for problem in answer_keys.check(keys):
                     print(f"  warning: {pdf.name} {problem}", file=sys.stderr)
                 print(f"  wrote {out.name} ({answer_keys.write(out, pdf.name, keys)})", file=sys.stderr)
+
+    def replace_figures(self, edition: str, paths: Paths) -> None:
+        raw = paths.raw(edition)
+        if edition.isdigit() and int(edition) <= config.LAST_LEGACY_YEAR:
+            legacy.replace_figures(edition, raw)
+            return
+        for pdf in sorted(raw.glob("caderno*.pdf")):
+            if "marcado" not in pdf.stem:
+                modern.replace_figures(pdf, raw)
 
     def caderno(self, edition: str, paths: Paths) -> Path:
         return paths.raw(edition) / paths.exam_config(edition).get("caderno", f"caderno_{edition}.md")
