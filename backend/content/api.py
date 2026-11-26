@@ -18,6 +18,7 @@ from ninja.pagination import PageNumberPagination, paginate
 
 from content.models import Exam, Field, ItemType, Question
 from content.queries import filter_questions
+from ingest.sources.anki_cards.apkg import STYLE_TAGS
 from study.models import QuestionRecord
 
 router = Router(tags=["content"])
@@ -185,6 +186,8 @@ def _visible_questions(request):
 
 
 def _excerpt(markdown: str, length: int = 180) -> str:
+    """The start of a question as one line, without images and colors (cutting could split a color's tags)."""
+    markdown = STYLE_TAGS.sub("", markdown)
     text = " ".join(line for line in markdown.split("\n") if not line.strip().startswith("!["))
     text = " ".join(text.split())
     return text if len(text) <= length else text[:length].rsplit(" ", 1)[0] + " …"

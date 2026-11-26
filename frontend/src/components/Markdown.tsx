@@ -1,15 +1,18 @@
-/** Renders question content: Markdown + GFM tables + LaTeX via KaTeX ($...$ inline, $$...$$ display).
+/** Renders question content: Markdown + GFM tables + LaTeX via KaTeX ($...$ inline, $$...$$ display), and a few
+ *  color/highlight/underline tags (rehypeInlineStyles).
  *  Table cells may hold several lines (CELL_BREAK); an all-empty header row is not shown. */
 import "katex/dist/katex.min.css";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import { isBlank, prepareMarkdown, withCellBreaks } from "../lib/markdown";
+import { isBlank, prepareMarkdown, rehypeInlineStyles, withCellBreaks } from "../lib/markdown";
 
 const remarkPlugins = [remarkGfm, remarkMath];
 // throwOnError: false shows a bad formula in red instead of breaking the whole question
+// rehypeInlineStyles: colors, highlights and underlines from Anki decks (the only HTML rendered)
 const rehypePlugins: Parameters<typeof ReactMarkdown>[0]["rehypePlugins"] = [
+  rehypeInlineStyles,
   [rehypeKatex, { throwOnError: false, strict: "ignore" }],
 ];
 

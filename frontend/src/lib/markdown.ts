@@ -75,3 +75,69 @@ export function isBlank(node: TreeNode): boolean {
   if (node.type === "element" && node.tagName === "img") return false;
   return (node.children ?? []).every(isBlank);
 }
+
+/**
+ * Colors, highlights and underlines (from Anki decks: backend/ingest/sources/anki_cards/apkg.py). Raw HTML is never
+ * rendered (react-markdown shows it as text), except these exact tags, which this rehype plugin turns into
+ * elements: `<span class="c-red">`, `<mark class="hl-yellow">` and `<u>`, with their closing tags, from a fixed
+ * palette (styles.css draws each one in both themes). Anything else stays text. A tag whose partner is missing (cut
+ * off, or split by emphasis) is dropped: the color is lost, nothing odd is shown.
+ */
+const TEXT_COLORS = new Set(["red", "orange", "green", "blue", "purple"]);
+const HIGHLIGHTS = new Set(["yellow", "orange", "green", "cyan", "blue", "purple", "red", "gray"]);
+const OPENING = /^<(?:(u)|(span) class="c-([a-z]+)"|(mark) class="hl-([a-z]+)")>$/;
+const CLOSING = /^<\/(u|span|mark)>$/;
+
+function opening(raw: string): { tagName: string; className?: string } | null {
+  const m = OPENING.exec(raw);
+  if (!m) return null;
+  if (m[1]) return { tagName: "u" };
+  if (m[2] && TEXT_COLORS.has(m[3])) return { tagName: "span", className: `c-${m[3]}` };
+  if (m[4] && HIGHLIGHTS.has(m[5])) return { tagName: "mark", className: `hl-${m[5]}` };
+  return null;
+}
+
+type HastNode = TreeNode & { properties?: Record<string, unknown> };
+
+function nest(children: HastNode[]): HastNode[] {
+  const root: HastNode[] = [];
+  const open: { element: HastNode; into: HastNode[] }[] = [];
+  let into = root;
+  for (const child of children) {
+    if (child.type === "raw") {
+      const tag = opening(child.value ?? "");
+      if (tag) {
+        const element: HastNode = {
+          type: "element",
+          tagName: tag.tagName,
+          properties: tag.className ? { className: [tag.className] } : {},
+          children: [],
+        };
+        into.push(element);
+        open.push({ element, into });
+        into = element.children!;
+        continue;
+      }
+      const closing = CLOSING.exec(child.value ?? "");
+      if (closing) {
+        const at = open.map((o) => o.element.tagName).lastIndexOf(closing[1]);
+        if (at >= 0) into = open.splice(at)[0].into; // also closes anything left open inside it
+        continue; // a closing tag without its opening one: dropped
+      }
+    }
+    if (child.children) child.children = nest(child.children);
+    into.push(child);
+  }
+  for (const { element, into: parent } of open.reverse()) {
+    // never closed: unwrap, so the text keeps its place without the style
+    const i = parent.indexOf(element);
+    parent.splice(i, 1, ...(element.children ?? []));
+  }
+  return root;
+}
+
+export function rehypeInlineStyles() {
+  return (tree: HastNode) => {
+    if (tree.children) tree.children = nest(tree.children);
+  };
+}

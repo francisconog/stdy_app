@@ -23,7 +23,7 @@ from ingest.core.assemble import ParseError
 from ingest.core.split import FIGURE, copy_figure
 from ingest.paths import Paths, read_json, write_json
 from ingest.sources.anki_cards import config
-from ingest.sources.anki_cards.apkg import Package, PackageError, html_to_markdown, plain_text
+from ingest.sources.anki_cards.apkg import STYLE_TAGS, Package, PackageError, html_to_markdown, plain_text
 from ingest.sources.base import ExamSource, ExtractOptions
 
 PARSER_VERSION = 1
@@ -66,21 +66,41 @@ def deck_title(deck: str) -> str:
     return " ".join(word(i, w) for i, w in enumerate(name.lower().split()))
 
 
+OPEN_TAG = r'<(?:u|mark|span)(?: class="[a-z-]+")?>'  # colors (apkg.STYLE_TAGS)
+
+
 def split_verdict(justification: str) -> tuple[str | None, str]:
-    """'**ERRADO.** Para o ...' -> ('ERRADO', 'Para o ...'): the first word, and the explanation that follows it."""
-    m = config.VERDICT.match(re.sub(r"[*\\]", "", justification))
+    """'**ERRADO.** Para o ...' -> ('ERRADO', 'Para o ...'): the first word, and the explanation that follows it.
+    The verdict may be colored ('<span class="c-red">**ERRADO.**</span>'): its emphasis and colors go with it."""
+    m = config.VERDICT.match(re.sub(r"[*\\]", "", STYLE_TAGS.sub("", justification)))
     word = m[1].upper() if m else None
     if word not in config.VERDICTS:
         return word, justification
     punctuation = r"(?:[ \t.,:;?–—-]|!(?!\[))*"  # "!" but not an image's "![...]"
-    m = re.match(rf"\s*(\*{{1,2}})?\s*{word}\b{punctuation}", justification, flags=re.IGNORECASE)
+    m = re.match(rf"\s*((?:{OPEN_TAG}|\*{{1,3}})*)\s*{word}\b{punctuation}", justification, flags=re.IGNORECASE)
     if m is None:  # the verdict is wrapped in something else; keep the text as it is
         return word, justification
-    rest, mark = justification[m.end():], m[1]
-    if mark and rest.startswith(mark):  # "**ERRADO.** ..." -> drop the verdict's own emphasis
-        rest = re.sub(rf"^{punctuation}", "", rest[len(mark):])
-    elif mark:  # "**ERRADO. A família** ..." -> the emphasis goes on after the verdict
-        rest = mark + rest
+    # what opened before the verdict and closes right after it goes with it ("**ERRADO.** ..."); what goes on after
+    # it stays open ("**ERRADO. A família** ..." -> "**A família** ...")
+    opened = re.findall(rf"{OPEN_TAG}|\*{{1,3}}", m[1])
+    rest = justification[m.end():]
+    while opened:
+        last = opened[-1]
+        closer = last if last.startswith("*") else f"</{re.match(r'<(\w+)', last)[1]}>"
+        after = re.sub(rf"^{punctuation}", "", rest)
+        if not after.startswith(closer) or (closer[0] == "*" and after[len(closer):].startswith("*")):
+            break
+        rest = after[len(closer):]
+        opened.pop()
+    rest = "".join(opened) + re.sub(rf"^{punctuation}", "", rest)
+    previous = None
+    while previous != rest:  # left empty: "**.**", "<span></span>"
+        previous = rest
+        rest = re.sub(rf"^(\s*(?:{OPEN_TAG})*)\s*(?<!\*)(\*{{1,3}})(?!\*)[ \t.,:;?–—-]+\2(?!\*){punctuation}", r"\1",
+                      rest)
+        rest = re.sub(rf"^(\s*(?:{OPEN_TAG})*)<(u|mark|span)(?: class=\"[a-z-]+\")?>{punctuation}</\2>{punctuation}",
+                      r"\1", rest)
+    rest = re.sub(rf"^((?:{OPEN_TAG}|\*{{1,3}})+)\s+", r"\1", rest)  # "** A família**" -> "**A família**"
     return word, rest.strip()
 
 

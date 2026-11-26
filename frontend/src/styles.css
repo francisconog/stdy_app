@@ -36,6 +36,20 @@
   color: var(--text);
   background: var(--bg);
   line-height: 1.5;
+  /* colors and highlights in Anki cards (src/lib/markdown.ts rehypeInlineStyles) */
+  --c-red: #c62828;
+  --c-orange: #a14a00;
+  --c-green: #27702b;
+  --c-blue: #1565c0;
+  --c-purple: #7b1fa2;
+  --hl-yellow: #fff176;
+  --hl-orange: #ffd8a8;
+  --hl-green: #c3efc5;
+  --hl-cyan: #c9f1f2;
+  --hl-blue: #d6e4ff;
+  --hl-purple: #f0d2ef;
+  --hl-red: #ffcdcd;
+  --hl-gray: #e0e0e0;
 }
 :root[data-theme="dark"] {
   --bg: #1f1d1c;
@@ -63,6 +77,20 @@
   --ord-2: #a08660;
   --ord-3: #d8c19f;
   color-scheme: dark;
+  /* colors and highlights in Anki cards (src/lib/markdown.ts rehypeInlineStyles) */
+  --c-red: #ff8a80;
+  --c-orange: #ffb86b;
+  --c-green: #81d98a;
+  --c-blue: #8cc4ff;
+  --c-purple: #d9adff;
+  --hl-yellow: #5a4f00;
+  --hl-orange: #5e3a10;
+  --hl-green: #1e4a29;
+  --hl-cyan: #12474a;
+  --hl-blue: #1f3a63;
+  --hl-purple: #4b2753;
+  --hl-red: #5e2222;
+  --hl-gray: #474747;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -91,6 +119,20 @@
     --ord-2: #a08660;
     --ord-3: #d8c19f;
     color-scheme: dark;
+    /* colors and highlights in Anki cards (src/lib/markdown.ts rehypeInlineStyles) */
+    --c-red: #ff8a80;
+    --c-orange: #ffb86b;
+    --c-green: #81d98a;
+    --c-blue: #8cc4ff;
+    --c-purple: #d9adff;
+    --hl-yellow: #5a4f00;
+    --hl-orange: #5e3a10;
+    --hl-green: #1e4a29;
+    --hl-cyan: #12474a;
+    --hl-blue: #1f3a63;
+    --hl-purple: #4b2753;
+    --hl-red: #5e2222;
+    --hl-gray: #474747;
   }
 }
 body { background: var(--bg); transition: background-color 0.15s ease, color 0.15s ease; }
@@ -202,6 +244,20 @@ main { max-width: 920px; margin: 0 auto; padding: 24px; }
 .markdown table { border-collapse: collapse; margin: 8px 0; }
 .markdown td, .markdown th { border: 1px solid var(--border); padding: 4px 8px; }
 .markdown .katex-display { overflow-x: auto; overflow-y: hidden; }
+.markdown .c-red { color: var(--c-red); }
+.markdown .c-orange { color: var(--c-orange); }
+.markdown .c-green { color: var(--c-green); }
+.markdown .c-blue { color: var(--c-blue); }
+.markdown .c-purple { color: var(--c-purple); }
+.markdown mark { color: inherit; padding: 0 2px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.markdown .hl-yellow { background: var(--hl-yellow); }
+.markdown .hl-orange { background: var(--hl-orange); }
+.markdown .hl-green { background: var(--hl-green); }
+.markdown .hl-cyan { background: var(--hl-cyan); }
+.markdown .hl-blue { background: var(--hl-blue); }
+.markdown .hl-purple { background: var(--hl-purple); }
+.markdown .hl-red { background: var(--hl-red); }
+.markdown .hl-gray { background: var(--hl-gray); }
 .alternatives { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; }
 .alternative {
   display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left;

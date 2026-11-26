@@ -14,6 +14,7 @@ from ingest.core.label import Context, import_labels
 from ingest.core.taxonomy import load_taxonomy
 from ingest.paths import DEFAULT_DATA_DIR, Paths, read_json, write_json
 from ingest.sources.anki_cards import config, safe_name, split_verdict, subdeck
+from ingest.sources.anki_cards.apkg import STYLE_TAGS
 from ingest.sources.anki_cards.apkg import CELL_BREAK, Package, PackageError, html_to_markdown
 from ingest.sources.base import ExtractOptions
 
@@ -197,7 +198,7 @@ def test_parse_builds_certo_errado_questions(parsed):
     assert q1["stem"] == "O *labelling approach* é etiológico."  # "CERTO ou ERRADO." is the alternatives
     assert q1["alternatives"] == [{"letter": "A", "text": "Certo"}, {"letter": "B", "text": "Errado"}]
     assert (q1["kind"], q1["answer"], q2["answer"], q3["answer"]) == ("single_choice", "B", "A", "A")
-    assert q1["explanation"] == "**Seletivo** e social." and q2["explanation"] == "Sim."
+    assert q1["explanation"] == '<span class="c-red">**Seletivo**</span> e social.' and q2["explanation"] == "Sim."
     assert q1["source_field"] == "CRIMINOLOGIA" and not q1["warnings"] and not q1["figures"]
     assert q2["warnings"] == []  # no subject is fine: flashcards are scheduled per card
     assert q3["figures"] == [{"path": "media/1/nova_defesa.png", "caption": ""}]
@@ -242,7 +243,7 @@ def test_import_sets_the_explanation_and_keeps_app_edits(parsed, settings, tmp_p
 
     assert ExamEdition.objects.get(exam_id="anki_cards", edition="1").license == License.PRIVATE
     q1, q3 = Question.objects.get(uid="anki_cards-1-001"), Question.objects.get(uid="anki_cards-1-003")
-    assert q1.explanation == "**Seletivo** e social." and q1.label.subject_id == "dir.crim.teorias"
+    assert q1.explanation == '<span class="c-red">**Seletivo**</span> e social.' and q1.label.subject_id == "dir.crim.teorias"
     assert q3.figures.count() == 1
 
     owner = get_user_model().objects.create_user("owner", password="x", role="admin")
@@ -284,7 +285,7 @@ def test_real_deck(tmp_path, edition, deck, n, n_certo, n_errado, n_images, n_ta
     assert sum(len(q["figures"]) for q in questions) == n_images
     assert all((paths.exam_dir / f["path"]).is_file() and f["path"].isascii() for q in questions for f in q["figures"])
     assert sum("| --- |" in q["explanation"] for q in questions) == n_tables
-    assert not any(t in q["explanation"] for q in questions for t in ("<td", "<tr", "<table", "</"))
+    assert not any(t in STYLE_TAGS.sub("", q["explanation"]) for q in questions for t in ("<td", "<tr", "<table", "</"))
     assert len(read_json(raw / "deck_labels.json")) == n  # every sub-deck has its subject
 
 

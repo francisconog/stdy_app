@@ -173,7 +173,9 @@ and an `explanation` (Anki: the card's justification), which `import_ingest` use
 
 Anki decks need no LLM at all: `extract` reads the `.apkg`, `parse` builds the questions, and the subjects come
 from the sub-decks: `python -m ingest import-labels --exam anki_cards --edition 1 --file
-data/anki_cards/raw/1/deck_labels.json --as-human` instead of `label`.
+data/anki_cards/raw/1/deck_labels.json --as-human` instead of `label`. Colors, highlights and underlines in the
+cards are kept, mapped to a small palette the app draws in both themes (`apkg.py`); re-running `extract --force`
+and `parse` for `anki_cards` costs nothing.
 
 ## Adding an exam family
 
