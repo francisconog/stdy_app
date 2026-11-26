@@ -2,6 +2,7 @@
 from io import StringIO
 
 import pytest
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 
@@ -89,7 +90,7 @@ def test_dry_run_saves_nothing(settings, tmp_path):
 
 
 def test_api_health_auth_and_schema(client):
-    assert client.get("/api/health").json() == {"status": "ok"}
+    assert client.get("/api/health").json() == {"status": "ok", "environment": settings.APP_ENV}
     assert client.get("/api/auth/me").status_code == 401
     get_user_model().objects.create_user("me", "me@example.com", "pw-123456789")
     client.login(username="me", password="pw-123456789")

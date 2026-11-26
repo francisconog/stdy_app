@@ -1,0 +1,88 @@
+# Environments
+
+`APP_ENV` in `.env` says where the app runs, and most settings follow from it (`config/settings.py`):
+
+- **development**: this machine, `docker compose up -d`.
+- **staging**: a copy of production for trying things out before they reach students (test accounts allowed).
+- **production**: the real app, Amanda's students.
+
+Unset means **production**, so a forgotten setting fails closed: no debug pages, no default secret key, HTTPS
+only, no testing access.
+
+## What changes
+
+| | development | staging | production |
+|---|---|---|---|
+| Debug pages (`DJANGO_DEBUG`) | on | off (can be turned on) | off, can't be turned on |
+| `DJANGO_SECRET_KEY` | optional | required, 50+ characters | required, 50+ characters |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` + `DEV_LAN_IP` | required | required |
+| HTTPS (`DJANGO_HTTPS`): secure cookies, redirect to HTTPS, trusts `X-Forwarded-Proto` | off | on (can be turned off) | on, can't be turned off |
+| HSTS (`DJANGO_HSTS_SECONDS`) | none | none | 30 days |
+| E-mail | printed to the console | SMTP (`DJANGO_EMAIL_*`) | SMTP (`DJANGO_EMAIL_*`) |
+| Testing grants (test accounts see private content) | yes | yes | no: can't be given, and existing ones open nothing |
+| Teacher statistics shown from (`DJANGO_TEACHING_MIN_STUDENTS`) | 1 student | 1 student | 5 students |
+| Marked in the app | "Development" badge, tab title, admin title | "Staging" badge, tab title, admin title | nothing |
+
+The app learns the environment from `GET /api/health` (`environment`), which needs no login.
+
+Settings that make production unsafe are refused at startup with a message saying what to fix: debug on, HTTPS
+off, a missing or short secret key, missing allowed hosts, an unknown `APP_ENV`. Before a deployment, also run
+`python manage.py check --deploy`; with production settings it should only warn about HSTS subdomains and
+preloading, decisions that wait for the domain.
+
+## Development: opening the app on another device
+
+Set this machine's Wi-Fi address in `.env` and restart:
+
+```bash
+# .env
+DEV_LAN_IP=192.168.5.52
+
+docker compose up -d   # recreates the frontend with the new port
+```
+
+Then open `http://192.168.5.52:5173` on the other device. One variable does both halves: `docker-compose.yml`
+publishes the frontend on that address too (Django, the admin on :8000, and Postgres stay on this machine), and
+Django accepts requests addressed to it. Leave it empty to close the app to the network again.
+
+- The address can change when the router restarts (DHCP): update `DEV_LAN_IP`, or reserve the address in the router.
+- Debug pages are on in development, so anyone on the network who triggers an error sees code and settings
+  (passwords masked). Share the development app only on a network you trust, and only while needed.
+- If the other device can't connect, Windows' firewall may block it: Docker Desktop's rules usually allow it,
+  otherwise mark the Wi-Fi as a private network or allow inbound TCP 5173.
+
+## Staging settings on this machine
+
+To try staging or production settings locally, point Django at another file: variables already set in the
+environment win over the file.
+
+```bash
+docker compose exec -e DJANGO_ENV_FILE=/app/.env.staging backend python manage.py check --deploy
+```
+
+Staging and production also need a production stack (gunicorn behind a web server that serves the built frontend
+and the figures via `X-Accel-Redirect`); that is still pending (ROADMAP, "Private beta"). How it is planned,
+next to the development stack, with diagrams: [architecture.md](architecture.md).
+
+## Accounts and data per environment
+
+- **Development** has the developer's accounts (`francisconog`, `francisco`, `teste`) and every exam.
+- **Staging** may have test accounts with testing grants, and a copy of production's content.
+- **Production** starts from an empty database: an admin, Amanda's account, then
+  `import_ingest --exam anki_cards --owner amanda`. Never restore a development dump there: it would bring the
+  development accounts and copyrighted exams. Testing grants that arrive anyway open nothing.
+
+## Code that depends on the environment
+
+Read the setting that names the behavior, not `APP_ENV` itself, so a test can switch one behavior at a time:
+
+| Setting | Used by |
+|---|---|
+| `TESTING_GRANTS` | `QuestionQuerySet.visible_to`, `AccessGrant.save`, the access grant admin form, `grant_access --testing` |
+| `TEACHING_MIN_STUDENTS` | `teaching/stats.py` |
+| `DEV_LAN_IP` | `ALLOWED_HOSTS` (settings), `docker-compose.yml` |
+| `APP_ENV` | `/api/health` (the badge), the admin's title (`config/urls.py`) |
+
+Tests: `tests/test_environments.py` loads the settings in a fresh interpreter for each environment, with no
+`.env` (`DJANGO_ENV_FILE=/dev/null`). The test suite itself runs with your `.env`, so it needs
+`APP_ENV=development` (or the variables production requires).

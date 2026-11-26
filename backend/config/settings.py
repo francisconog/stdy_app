@@ -1,17 +1,43 @@
-"""Django settings. Configuration comes from the environment / the repo's .env (see .env.example)."""
+"""Django settings. Configuration comes from the environment / the repo's .env (see .env.example).
+
+APP_ENV picks the environment, and most defaults follow from it (backend/docs/environments.md):
+development (this machine), staging (a copy of production for trying things out) or production.
+"""
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
 REPO_DIR = BASE_DIR.parent
 
 env = environ.Env()
-environ.Env.read_env(REPO_DIR / ".env")  # no-op when the file doesn't exist
+# DJANGO_ENV_FILE: another file, e.g. a .env.staging to try staging settings locally. No-op if it doesn't exist;
+# variables already set in the environment win over the file.
+environ.Env.read_env(env.str("DJANGO_ENV_FILE", default=str(REPO_DIR / ".env")))
+NOTSET = environ.Env.NOTSET
 
-DEBUG = env.bool("DJANGO_DEBUG", default=False)
-SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-only-insecure-key" if DEBUG else environ.Env.NOTSET)
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+# Unset means production: a forgotten setting fails closed (no debug pages, no default secret, HTTPS only)
+ENVIRONMENTS = ("development", "staging", "production")
+APP_ENV = env.str("APP_ENV", default="production")
+if APP_ENV not in ENVIRONMENTS:
+    raise ImproperlyConfigured(f"APP_ENV must be one of {', '.join(ENVIRONMENTS)}, not {APP_ENV!r}")
+DEVELOPMENT, PRODUCTION = APP_ENV == "development", APP_ENV == "production"
+
+DEBUG = env.bool("DJANGO_DEBUG", default=DEVELOPMENT)
+if DEBUG and PRODUCTION:
+    raise ImproperlyConfigured("DJANGO_DEBUG can't be on in production: error pages would show code and settings")
+SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-only-insecure-key" if DEVELOPMENT else NOTSET)
+if not DEVELOPMENT and len(SECRET_KEY) < 50:  # e.g. .env.example's "change-me"
+    raise ImproperlyConfigured("DJANGO_SECRET_KEY is too short: generate one with "
+                               "python -c \"import secrets; print(secrets.token_urlsafe(50))\"")
+# Development defaults to this machine; staging and production must name their domain(s)
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"] if DEVELOPMENT else NOTSET)
+# Development only: this machine's address on the local network (Wi-Fi), to open the app from other devices.
+# docker-compose.yml publishes the frontend on it too; empty: this machine only.
+DEV_LAN_IP = env.str("DEV_LAN_IP", default="") if DEVELOPMENT else ""
+if DEV_LAN_IP:
+    ALLOWED_HOSTS.append(DEV_LAN_IP)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -79,9 +105,25 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_HTTPONLY = False  # the SPA must read it
-SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
 LOGIN_THROTTLE_RATE = env("DJANGO_LOGIN_THROTTLE_RATE", default="10/m")  # login attempts per IP (accounts/api.py)
+
+# HTTPS everywhere but development. The web server in front of Django terminates TLS and must set (overwrite,
+# never pass on) X-Forwarded-Proto. Staging may turn it off to be tried over plain HTTP (e.g. on the local
+# network); production can't.
+HTTPS = env.bool("DJANGO_HTTPS", default=not DEVELOPMENT)
+if PRODUCTION and not HTTPS:
+    raise ImproperlyConfigured("DJANGO_HTTPS can't be off in production: logins would travel in the clear")
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = HTTPS
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if HTTPS else None
+SECURE_REDIRECT_EXEMPT = [r"^api/health$"]  # the container's health check calls it over plain HTTP
+# Browsers remember to use HTTPS only. Production starts at 30 days: raise it (and consider subdomains and
+# preloading) once the domain is settled.
+SECURE_HSTS_SECONDS = env.int("DJANGO_HSTS_SECONDS", default=60 * 60 * 24 * 30 if PRODUCTION else 0)
+
+# Testing grants (an admin lets a test account see a deck whatever its license) exist outside production only.
+# In production they can't be given and those that exist open nothing (content/models.py).
+TESTING_GRANTS = not PRODUCTION
 
 LANGUAGE_CODE = "en-us"  # without Accept-Language; the app sends the user's choice (frontend/src/lib/lang.tsx)
 LANGUAGES = [("en", "English"), ("pt-br", "Português (Brasil)")]
@@ -98,14 +140,21 @@ MEDIA_ROOT = Path(env("DJANGO_MEDIA_ROOT", default=str(BASE_DIR / "media")))
 # (X-Accel-Redirect, content/views.py). Empty: Django sends the file itself (development).
 MEDIA_ACCEL_REDIRECT = env("DJANGO_MEDIA_ACCEL_REDIRECT", default="")
 
-MAILERS = {
+# E-mail: printed to the console in development; sent through an SMTP server elsewhere (nothing sends e-mail
+# yet: set these with password reset and sign-up, security to-do #8)
+MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}} if DEVELOPMENT else {
     "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",  # password reset emails go to the console
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {"host": env.str("DJANGO_EMAIL_HOST", default="localhost"),
+                    "port": env.int("DJANGO_EMAIL_PORT", default=587),
+                    "username": env.str("DJANGO_EMAIL_USER", default=""),
+                    "password": env.str("DJANGO_EMAIL_PASSWORD", default=""),
+                    "use_tls": True},
     },
 }
 
 # Outputs of the ingest pipeline (python -m ingest) that `manage.py import_ingest` loads
-# A deck's statistics need this many students first (teaching/stats.py): fewer would identify them. 1 in
-# development, so the page can be tried with one test account.
-TEACHING_MIN_STUDENTS = env.int("DJANGO_TEACHING_MIN_STUDENTS", default=1 if DEBUG else 5)
+# A deck's statistics need this many students first (teaching/stats.py): fewer would identify them. 1 outside
+# production, so the page can be tried with one test account.
+TEACHING_MIN_STUDENTS = env.int("DJANGO_TEACHING_MIN_STUDENTS", default=5 if PRODUCTION else 1)
 INGEST_DATA_DIR = Path(env("INGEST_DATA_DIR", default=str(BASE_DIR / "data")))

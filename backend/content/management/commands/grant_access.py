@@ -5,9 +5,11 @@
     python manage.py grant_access --user ana@example.com --exam anki_cards --edition 1
 
 Without --testing it's a normal grant: the student sees the shareable questions of those editions. --testing
-(for test accounts) shows them whatever their license, private included. Drafts stay hidden either way.
+(for test accounts) shows them whatever their license, private included; it doesn't exist in production
+(APP_ENV). Drafts stay hidden either way.
 Editions the user already has active access to are skipped. Revoke grants in the admin.
 """
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
@@ -25,6 +27,8 @@ class Command(BaseCommand):
         parser.add_argument("--testing", action="store_true", help="test account: private content too")
 
     def handle(self, *args, user, exam, edition, testing, **options):
+        if testing and not settings.TESTING_GRANTS:
+            raise CommandError("testing access doesn't exist in production")
         account = get_user_model().objects.filter(Q(username=user) | Q(email__iexact=user), is_active=True).first()
         if account is None:
             raise CommandError(f"no active user {user!r}")

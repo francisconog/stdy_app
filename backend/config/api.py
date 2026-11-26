@@ -8,8 +8,11 @@ study/api.py (study/stats.py: the home page),
 teaching/api.py (the teacher's decks, students and statistics). Errors are one readable sentence in the user's language
 (config/errors.py).
 """
+from typing import Literal
+
+from django.conf import settings
 from django.contrib.auth.decorators import user_passes_test
-from ninja import NinjaAPI, Schema
+from ninja import Field, NinjaAPI, Schema
 from ninja.security import django_auth
 
 from accounts.api import router as auth_router
@@ -31,8 +34,10 @@ api.add_router("/", teaching_router)
 
 class Health(Schema):
     status: str
+    environment: Literal["development", "staging", "production"] = Field(
+        description="APP_ENV: the app marks development and staging, so they aren't mistaken for production")
 
 
 @api.get("/health", response=Health, auth=None, tags=["meta"])
 def health(request):
-    return {"status": "ok"}
+    return {"status": "ok", "environment": settings.APP_ENV}

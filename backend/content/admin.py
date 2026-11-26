@@ -3,6 +3,7 @@
 (read-only) and the access they've given (add only: revoking is for admins). Owners have no Django model
 permissions at all, so every other screen, users included, stays hidden from them."""
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.options import ActionLocation
 from django.contrib.auth import get_user_model
@@ -300,6 +301,11 @@ class AccessGrantAdmin(OwnerScoped, admin.ModelAdmin):
 
     def has_add_permission(self, request, *args):
         return super().has_add_permission(request, *args) or is_owner(request)
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        if db_field.name == "source" and not settings.TESTING_GRANTS:  # production: no testing access
+            kwargs["choices"] = [c for c in AccessGrant.Source.choices if c[0] != AccessGrant.Source.TESTING]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
 
     def get_form(self, request, obj=None, **kwargs):
         if is_admin(request):

@@ -32,6 +32,9 @@ The release happens in three stages, each one building on the one before:
 | Portuguese | The whole interface in English or Portuguese (browser language first, then the EN/PT switch); dates, numbers and server messages translated; readable validation errors | `fc90905` |
 | Question editor | Admins fix a question's statement, alternatives, answer key and annulment in the app, with a live preview; re-imports keep the edit | `c2ca13f` |
 | Teacher's area ("Professor(a)") | Deck owners manage their decks in the app: upload a new deck or version, rename, publish or archive, give students access, and edit their own cards. Aggregate statistics: active students, answers per day, hardest cards, per subject; shown only from 5 students (1 in development) | `488c3b4` |
+| Environments | `APP_ENV` (development, staging, production; unset: production) sets debug pages, HTTPS, HSTS, allowed hosts, e-mail, testing access (none in production) and the statistics minimum, and refuses unsafe production settings at startup. `DEV_LAN_IP` opens the development app to the Wi-Fi. Development and staging are marked in the app. [backend/docs/environments.md](backend/docs/environments.md) | not committed yet |
+| Study loop performance | Persistent database connections (`CONN_MAX_AGE`), new questions picked without `ORDER BY random()`, query budgets per study request (`tests/test_query_counts.py`) | `23bef55` |
+| Architecture docs | The parts, where state lives, development today and the planned staging/production stack, with diagrams: [backend/docs/architecture.md](backend/docs/architecture.md) | not committed yet |
 
 ## In progress (not committed yet)
 
@@ -49,6 +52,12 @@ Work in the working tree, as of 2026-11-10:
 - **Production is a separate environment** with a fresh database. It holds Amanda's decks only: POSCOMP stays
   local (its only student is its author) and GRE is copyrighted. Development accounts (`francisco`, `teste`)
   and their testing grants never reach it. Never restore a development dump there.
+- **One server per environment, files on its disk.** Staging and production each run the same Docker Compose
+  stack (nginx, gunicorn, Postgres, volumes for figures and deck uploads), with encrypted backups off the
+  server. Staging can share a server with production while traffic is small. Object storage (S3 and the like)
+  only if the app ever needs more than one server or a host without a persistent disk; the code already goes
+  through Django's storage API. Study progress stays in Postgres with no cache in front of it; Redis comes with
+  the public launch, for throttles. See [backend/docs/architecture.md](backend/docs/architecture.md).
 - **Statistics for teachers are aggregate only**, from 5 students in production. Per-student statistics may
   become a paid extra later (Amanda also sells mentorship), after updating the terms of service and privacy
   notice.
@@ -61,10 +70,10 @@ Needed before anyone outside this machine can use the app.
 
 | Item | Notes |
 |---|---|
-| Choose hosting and a domain | Nothing is deployed yet |
-| Production settings | HTTPS only, HSTS, a content security policy allowing `connect-src https://viacep.com.br`; pass `manage.py check --deploy` (security #2) |
-| Production stack | An app server (gunicorn) behind nginx serving the built frontend, figures served through X-Accel-Redirect with `MEDIA_ROOT` internal only (#3), an upload size limit (#4) |
-| Database | A least-privilege database user for the app, encrypted backups (#13) |
+| Choose hosting and a domain | Nothing is deployed yet. The plan fixes the shape (one server per environment with a persistent disk, [architecture.md](backend/docs/architecture.md#staging-and-production-planned)); left: the provider and the domain (staging on a subdomain) |
+| Production settings | Done through `APP_ENV=production` (HTTPS, HSTS, SMTP, no testing access). Left: a content security policy allowing `connect-src https://viacep.com.br` at the web server, HSTS subdomains/preload once the domain is settled (security #2) |
+| Production stack | A production Docker Compose file and image: gunicorn behind nginx serving the built frontend, figures served through X-Accel-Redirect with `MEDIA_ROOT` internal only (#3), an upload size limit (#4), migrations as a deploy step. The same stack runs staging ([architecture.md](backend/docs/architecture.md#what-runs)) |
+| Database and files | A least-privilege database user for the app; encrypted backups off the server of the database and of the figure and deck-upload volumes (#13) |
 | Back up `backend/data/` off this machine | Copyrighted PDFs, paid decks and paid LLM outputs exist only on this disk (#1) |
 | Automated checks | No CI yet: run the tests on every push, plus `pip-audit` and `npm audit` (#9) |
 | Logging and alerts | Failed logins, access given or revoked, uploads (#10) |

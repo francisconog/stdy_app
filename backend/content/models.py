@@ -184,17 +184,19 @@ class QuestionQuerySet(models.QuerySet):
         - a deck's owner: their whole deck, whatever its license or status;
         - anyone else: decks they have an active AccessGrant for, unless the deck is a draft, and only questions
           whose license may be shown to others (a grant never unlocks PRIVATE content), except a *testing*
-          grant: given by an admin to a test account, it shows the whole deck whatever its license."""
+          grant: given by an admin to a test account, it shows the whole deck whatever its license. Testing
+          grants count outside production only (settings.TESTING_GRANTS)."""
         if not (user and user.is_authenticated and user.is_active):
             return self.none()
         if user.is_superuser:
             return self
         granted = AccessGrant.objects.active().filter(user=user, edition=OuterRef("edition"))
-        testing = granted.filter(source=AccessGrant.Source.TESTING)
-        return self.with_effective_license().filter(
-            Q(edition__owner=user)
-            | Q(Exists(granted), resolved_license__in=License.shareable(), edition__status__in=DeckStatus.visible())
-            | Q(Exists(testing), edition__status__in=DeckStatus.visible()))
+        rule = (Q(edition__owner=user)
+                | Q(Exists(granted), resolved_license__in=License.shareable(), edition__status__in=DeckStatus.visible()))
+        if settings.TESTING_GRANTS:
+            testing = granted.filter(source=AccessGrant.Source.TESTING)
+            rule |= Q(Exists(testing), edition__status__in=DeckStatus.visible())
+        return self.with_effective_license().filter(rule)
 
 
 class Question(models.Model):
@@ -294,9 +296,13 @@ class AccessGrant(models.Model):
         return self.revoked_at is None and (self.expires_at is None or self.expires_at > timezone.now())
 
     def save(self, *args, **kwargs):
-        # a testing grant opens private content: only admins (or the command line, granted_by empty) give one
-        if self.source == self.Source.TESTING and self.granted_by is not None and not self.granted_by.is_superuser:
-            raise PermissionError("only admins can give testing access")
+        # a testing grant opens private content: only admins (or the command line, granted_by empty) give one,
+        # and never in production
+        if self.source == self.Source.TESTING:
+            if not settings.TESTING_GRANTS:
+                raise PermissionError("testing access doesn't exist in production")
+            if self.granted_by is not None and not self.granted_by.is_superuser:
+                raise PermissionError("only admins can give testing access")
         super().save(*args, **kwargs)
 
 

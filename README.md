@@ -17,17 +17,22 @@ The project has three parts:
 ## Quick start
 
 ```bash
-cp .env.example .env                                    # once; set DJANGO_SECRET_KEY
+cp .env.example .env                                    # once: APP_ENV=development
 docker compose up -d                                    # db + backend (:8000) + frontend (:5173), this machine only
 docker compose exec backend python manage.py createsuperuser
 docker compose exec backend python manage.py import_ingest
 ```
 
 Then open http://localhost:5173 (the app) or http://localhost:8000/admin/.
+To open the app from another device on your Wi-Fi, set `DEV_LAN_IP` in `.env` to this machine's address.
 
 ## Where to look
 
 - **What's done and what's left before release:** [ROADMAP.md](ROADMAP.md).
+- **Architecture:** the parts, where data and files live, development today and the planned staging and
+  production stack, with diagrams: [backend/docs/architecture.md](backend/docs/architecture.md).
+- **Development, staging and production** (`APP_ENV`): what each changes, opening the app on the local network:
+  [backend/docs/environments.md](backend/docs/environments.md).
 - **Accounts, roles and common commands** (importing with an owner, test access, resetting stats):
   [backend/README.md](backend/README.md#accounts-and-everyday-commands).
 - **Adding a new exam:** [backend/docs/adding-an-exam.md](backend/docs/adding-an-exam.md), also available as

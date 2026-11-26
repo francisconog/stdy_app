@@ -1,5 +1,6 @@
-# Development stack: `docker compose up -d` starts Postgres, Django (:8000) and Vite (:5173).
+# Development stack (APP_ENV=development): `docker compose up -d` starts Postgres, Django (:8000) and Vite (:5173).
 # Open http://localhost:5173 (the app; it proxies /api and /media to Django) or http://localhost:8000/admin/.
+# Everything listens on this machine only; DEV_LAN_IP opens the app (not Django or Postgres) to the local network.
 # Configuration comes from .env (copy .env.example). Code is mounted from the repo, so edits reload live.
 #
 # A fixed project name, so the devcontainer (VS Code) and plain `docker compose` share the same containers/volume.
@@ -57,6 +58,9 @@ services:
       VITE_USE_POLLING: "1"  # file changes on a Windows drive (WSL /mnt/c) don't reach the container otherwise
     ports:
       - "127.0.0.1:5173:5173"
+      # DEV_LAN_IP in .env (this machine's Wi-Fi address): other devices on the network open the app too.
+      # Unset, this line repeats the one above, and compose publishes it once.
+      - "${DEV_LAN_IP:-127.0.0.1}:5173:5173"
     depends_on:
       backend:
         condition: service_healthy

@@ -43,6 +43,11 @@ export const en = {
     light: "Light mode",
     dark: "Dark mode",
   },
+  env: {
+    development: "Development",
+    staging: "Staging",
+    title: "Not the real app: a copy for development and testing",
+  },
   login: {
     username: "Username",
     password: "Password",

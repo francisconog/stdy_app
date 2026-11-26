@@ -145,6 +145,12 @@ button.link { border: none; background: none; color: var(--accent); padding: 0; 
 }
 .topbar a, .topbar button.link, .topbar .muted { color: var(--topbar-text); }
 .brand { font-weight: 700; font-size: 1.2rem; letter-spacing: 0.02em; }
+/* development / staging marker (EnvBadge): never shown in production */
+.env-badge {
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle;
+  padding: 2px 8px; border-radius: 999px; color: #2e2e2e; background: #c4a77d;
+}
+.env-badge.env-staging { background: #8fb3d9; }
 .topbar nav { display: flex; gap: 20px; }
 .topbar nav a { opacity: 0.8; }
 .topbar nav a.active { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 #c4a77d; }

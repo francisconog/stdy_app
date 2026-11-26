@@ -2207,10 +2207,21 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "environment": {
+            "description": "APP_ENV: the app marks development and staging, so they aren't mistaken for production",
+            "enum": [
+              "development",
+              "staging",
+              "production"
+            ],
+            "title": "Environment",
+            "type": "string"
           }
         },
         "required": [
-          "status"
+          "status",
+          "environment"
         ],
         "title": "Health",
         "type": "object"

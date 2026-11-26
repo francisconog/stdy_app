@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { useLogin, useMe } from "../api/hooks";
+import { EnvBadge } from "../components/Layout";
 import { LangToggle, useT } from "../lib/lang";
 import { ThemeToggle } from "../lib/theme";
 
@@ -28,7 +29,9 @@ export function LoginPage() {
         <LangToggle />
       </div>
       <form onSubmit={submit} className="card">
-        <h1>stdy</h1>
+        <h1>
+          stdy <EnvBadge />
+        </h1>
         <label>
           {t.login.username}
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus required />

@@ -3,6 +3,9 @@
 Django app (admin, JSON API at `/api`) on top of the content produced by the ingest pipeline
 (`ingest/`, see [ingest/README.md](ingest/README.md)).
 
+- [docs/architecture.md](docs/architecture.md): the parts and how they connect, where state lives, development
+  today and the planned staging/production stack, with diagrams.
+- [docs/environments.md](docs/environments.md): what `APP_ENV` (development, staging, production) changes.
 - [docs/data-layer.md](docs/data-layer.md): every table and column, licensing rules, roles and access.
 - [docs/code-map.md](docs/code-map.md): what every Python file contains and does.
 - [docs/security.md](docs/security.md): roles, access rules, security checks and measures (with their risk), and
@@ -79,8 +82,11 @@ python manage.py reset_study_data --user teste                      # wipe an ac
   editions to inherit from: pass `--owner` on its first import; without it its editions have no owner and only
   admins see them (fix: set the owner per edition in the admin, Decks). Flashcard decks never get a guessed owner:
   they belong to whoever uploads them.
-- **Testing grants** show private content and only admins can give them. Revoke them before the app is public
-  (admin, Access grants, filter by source "testing"; [docs/security.md](docs/security.md) to-do #15).
+- **Testing grants** show private content and only admins can give them. They exist in development and staging
+  only: production refuses them, and any that arrive there open nothing ([docs/environments.md](docs/environments.md)).
+- **Development, staging, production:** `APP_ENV` in `.env` decides debug pages, HTTPS, allowed hosts, testing
+  access and more; `DEV_LAN_IP` opens the development app to other devices on the Wi-Fi. See
+  [docs/environments.md](docs/environments.md).
 - `reset_study_data` can't be undone. Back up first if the stats matter (from the repo root; `backups/` is
   git-ignored): `docker compose exec -T db pg_dump -U stdy stdy > backups/stdy_$(date +%Y%m%d_%H%M).sql`.
 

@@ -668,6 +668,12 @@ export interface components {
         Health: {
             /** Status */
             status: string;
+            /**
+             * Environment
+             * @description APP_ENV: the app marks development and staging, so they aren't mistaken for production
+             * @enum {string}
+             */
+            environment: "development" | "staging" | "production";
         };
         /** Me */
         Me: {

@@ -1,5 +1,6 @@
+import { useEffect } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { useLogout, useMe, useSyncTimeZone } from "../api/hooks";
+import { useEnvironment, useLogout, useMe, useSyncTimeZone } from "../api/hooks";
 import { LangToggle, useT } from "../lib/lang";
 import { SECTIONS, useAvailableSections } from "../lib/sections";
 import { ThemeToggle } from "../lib/theme";
@@ -15,6 +16,22 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
+/** Marks a development or staging server, in the page and in the tab's title, so it isn't taken for production. */
+export function EnvBadge() {
+  const env = useEnvironment();
+  const t = useT();
+  const label = env && env !== "production" ? t.env[env] : null;
+  useEffect(() => {
+    document.title = label ? `${label} · stdy` : "stdy";
+  }, [label]);
+  if (!env || !label) return null;
+  return (
+    <span className={`env-badge env-${env}`} title={t.env.title}>
+      {label}
+    </span>
+  );
+}
+
 export function Layout() {
   const { data: me } = useMe();
   const sections = useAvailableSections() ?? [];
@@ -28,6 +45,7 @@ export function Layout() {
         <Link to="/" className="brand">
           stdy
         </Link>
+        <EnvBadge />
         <nav>
           <NavLink to="/" end>
             {t.nav.home}

@@ -40,6 +40,11 @@ export const pt: Messages = {
     light: "Modo claro",
     dark: "Modo escuro",
   },
+  env: {
+    development: "Desenvolvimento",
+    staging: "Homologação",
+    title: "Não é o app de verdade: uma cópia para desenvolvimento e testes",
+  },
   login: {
     username: "Usuário",
     password: "Senha",

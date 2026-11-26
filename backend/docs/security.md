@@ -73,7 +73,8 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   - the one exception, a **testing** grant (`AccessGrant.Source.TESTING`): it shows the deck whatever its
     license, for test accounts (`teste`). Only admins can give one: it isn't in the owners' form, and
     `AccessGrant.save` refuses one given by a non-admin; the command line (`grant_access --testing`) is admin
-    access too. Accepted risk while the users are family and friends; see to-do #15.
+    access too. **Testing grants don't exist in production** (`settings.TESTING_GRANTS`, from `APP_ENV`): they
+    can't be given there, and any that arrive with copied data open nothing ([environments.md](environments.md)).
 - Every content endpoint uses it, and answers 404 (not 403) for anything outside it, so a URL doesn't reveal
   whether a question exists: `content/api.py` (list, detail, exams, taxonomy counts, explanations) and
   `study/api.py` (answering, repeat queue, own explanation, skip). Study sessions only pick from it
@@ -138,8 +139,9 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 - **Dev server**: requests outside the app are refused: `/@fs/app/.env`, `/@fs/app/backend/...` and
   `/@fs/etc/passwd` answer 403; `/.env` returns the app's `index.html`, not the file. The dev server is for
   development only: production serves the built files.
-- `.env` is git-ignored; Django refuses to start without `DJANGO_SECRET_KEY` when `DEBUG` is off
-  (`config/settings.py`).
+- `.env` is git-ignored. Outside development Django refuses to start without a secret key of 50+ characters or
+  without `DJANGO_ALLOWED_HOSTS`, and production refuses debug pages and plain HTTP (`config/settings.py`,
+  [environments.md](environments.md)). `APP_ENV` unset means production, so a forgotten setting fails closed.
 
 ### Authentication, sessions and CSRF: Low
 
@@ -228,7 +230,7 @@ Not done yet, most urgent first.
 | # | Item | Risk | Notes |
 |---|---|---|---|
 | 1 | Back up `backend/data/` (copyrighted GRE PDFs, paid `.apkg` decks, paid LLM outputs) outside git | Medium | Done: git ignores it except `taxonomy.yaml` and `LABELING_PIPELINE.md`; it now exists only on this disk |
-| 2 | Production settings: HTTPS only, HSTS, `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT`, a content security policy for the SPA (`connect-src 'self' https://viacep.com.br`); pass `manage.py check --deploy` | **High** at deployment | Nothing is deployed yet |
+| 2 | Production settings: a content security policy for the SPA (`connect-src 'self' https://viacep.com.br`), set by the web server; HSTS subdomains and preloading once the domain is settled | **High** at deployment | HTTPS only, HSTS (30 days), `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT` and SMTP mail are done (`APP_ENV=production`); `check --deploy` warns only about HSTS subdomains and preloading. The web server must overwrite `X-Forwarded-Proto` |
 | 3 | Production media: X-Accel-Redirect (or X-Sendfile) with `MEDIA_ROOT` internal-only | **High** at deployment | The view is ready (`DJANGO_MEDIA_ACCEL_REDIRECT`) |
 | 4 | Upload size limit at the web server (`client_max_body_size`) | Medium | Django checks the size, but only after receiving the file |
 | 5 | Brute force: shared cache (Redis) for throttles, per-account lockout, throttle the admin login (`/admin/login/`) too | Medium | Before going public |
@@ -239,9 +241,9 @@ Not done yet, most urgent first.
 | 10 | Logging and alerts: failed logins, grants given/revoked, uploads (admin's LogEntry covers admin edits only) | Low-Medium | |
 | 11 | Session lifetime: shorter `SESSION_COOKIE_AGE`, logout everywhere on password change | Low | Django default is 2 weeks |
 | 12 | Parse uploads in a background worker / separate process | Low | Owners are trusted today |
-| 13 | Database user with least privilege for the app (no superuser) and encrypted backups | Low | At deployment |
+| 13 | Database user with least privilege for the app (no superuser) and encrypted backups | Low | At deployment. Backups cover the database and the figure and deck-upload volumes (`MEDIA_ROOT`, `INGEST_DATA_DIR`: the app writes uploaded decks there), stored off the server ([architecture.md](architecture.md#staging-and-production-planned)) |
 | 14 | Account existence can be learned: owners' grant form (username/e-mail), and changing one's e-mail to an address in use | Low | Owners are trusted; the e-mail change needs the password and is throttled. Revisit with sign-up (answer the same way whether or not the address exists, and confirm by e-mail) |
-| 15 | Testing grants open private content to their account | Low now, **High** in production | Revoke them (admin, filter source = testing) before the app is public, or drop testing grants and use a copy of the database for tests |
+| 15 | Testing grants open private content to their account | Low | Done for production: they can't be given there and open nothing (`TESTING_GRANTS`). They remain in development and staging, where only test data should live |
 | 16 | Personal data rights (LGPD): download my data, delete my account; a privacy notice saying what is collected and why | Medium | Before the app is public |
 | 17 | CPF and billing address at checkout: validate the CPF check digits, store only what the payment provider and invoices need | Medium | With payments (#7) |
 | 18 | Verify a changed e-mail before it replaces the old one (link sent to the new address, notice to the old) | Medium | With sign-up and password reset (#8) |

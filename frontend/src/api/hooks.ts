@@ -5,6 +5,7 @@ import { api, ApiError, unwrap, type Schemas } from "./client";
 
 export const keys = {
   me: ["me"] as const,
+  health: ["health"] as const,
   taxonomy: (type?: ItemType, scope?: Scope) => ["taxonomy", type ?? "all", scope?.exam ?? "", scope?.edition ?? ""] as const,
   decks: ["decks"] as const,
   exams: ["exams"] as const,
@@ -45,6 +46,16 @@ export type Scope = { exam?: string; edition?: string };
 export const FILTER_KEYS = ["board", "exam", "edition", "field", "course", "subject", "status", "q"] as const;
 
 /** The logged-in user, or null when logged out (a 401 is not an error here). */
+/** Which environment the server runs in (APP_ENV): development and staging are marked in the app. */
+export function useEnvironment() {
+  const { data } = useQuery({
+    queryKey: keys.health,
+    queryFn: () => unwrap(api.GET("/api/health")),
+    staleTime: Infinity,
+  });
+  return data?.environment;
+}
+
 export function useMe() {
   return useQuery({
     queryKey: keys.me,
