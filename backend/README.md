@@ -12,6 +12,8 @@ Django app (admin, JSON API at `/api`) on top of the content produced by the ing
   the security to-do list.
 - [docs/adding-an-exam.md](docs/adding-an-exam.md): runbook for adding a new exam / set of questions (also a
   Claude Code skill: `/add-exam <exam>`).
+- [docs/adding-a-page.md](docs/adding-a-page.md): runbook for adding a page to the app or changing one (also a
+  Claude Code skill: `/add-page`).
 
 ## Setup
 

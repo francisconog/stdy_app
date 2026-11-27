@@ -37,6 +37,8 @@ To open the app from another device on your Wi-Fi, set `DEV_LAN_IP` in `.env` to
   [backend/README.md](backend/README.md#accounts-and-everyday-commands).
 - **Adding a new exam:** [backend/docs/adding-an-exam.md](backend/docs/adding-an-exam.md), also available as
   `/add-exam <exam>` in Claude Code. The first import of a brand-new exam needs `--owner`.
+- **Adding or changing a page:** [backend/docs/adding-a-page.md](backend/docs/adding-a-page.md), also available
+  as `/add-page` in Claude Code.
 - **Every table and column**, licensing and access rules: [backend/docs/data-layer.md](backend/docs/data-layer.md).
 - **What each file does:** [backend/docs/code-map.md](backend/docs/code-map.md).
 - **Security:** checks, measures and the to-do list: [backend/docs/security.md](backend/docs/security.md).
