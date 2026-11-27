@@ -37,6 +37,7 @@ The release happens in three stages, each one building on the one before:
 | Architecture docs | The parts, where state lives, development today and the planned staging/production stack, with diagrams: [backend/docs/architecture.md](backend/docs/architecture.md) | `38c499c` |
 | Flashcard flow (first teacher's feedback) | Home's "Review flashcards" opens the deck list; deck boxes "Study all" / "Filter deck"; a card's explanation opens by itself after answering, above the rating; "Repeat" instead of "Repeat soon"; new cards: <1 min / <6 min / <10 min / 3 d, as in Anki | `40a57ae` |
 | Anki colors | Text colors, highlights and underlines from the decks, mapped to a palette drawn in both themes; the only HTML the renderer accepts | `841846e` |
+| Page runbook | Adding or changing a page step by step, from access checks to the browser check ([backend/docs/adding-a-page.md](backend/docs/adding-a-page.md), `/add-page` in Claude Code); rules for every change in [CLAUDE.md](CLAUDE.md) | `d15d708` |
 
 ## Decisions that shape the release
 
