@@ -23,7 +23,8 @@ API types after an API change are covered in step 2 of
 Skills:
 
 - `/add-page`: a new page, or a substantial change to one;
-- `/add-exam`: a new exam source for the ingest pipeline.
+- `/add-exam`: a new exam source for the ingest pipeline;
+- `/check-docs`: audit the docs against the code (all, one doc, or `since <commit>`).
 
 ## Rules for every change
 
