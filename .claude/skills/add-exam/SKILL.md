@@ -13,5 +13,5 @@ Scope: extend the pipeline, don't run it. Never call paid models (`extract --llm
 `label`), never write pipeline outputs into `backend/data/` (develop on a scratch copy with `--data-dir`), and
 never run `label`, `review` or `import_ingest`: the user runs those with the commands you hand off at the end.
 The hand-off's `import_ingest` command includes `--owner <username>` (ask the user which account owns the exam):
-a brand-new exam has no owner to inherit, and editions without one are seen only by admins. Also: don't change what existing exams (POSCOMP, GRE) produce, never rename or remove taxonomy ids, and keep
+a brand-new exam has no owner to inherit, and editions without one are seen only by admins. Also: don't change what existing exams (POSCOMP, GRE, Anki) produce, never rename or remove taxonomy ids, and keep
 rights fail-closed.

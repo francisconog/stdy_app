@@ -3319,6 +3319,11 @@
             "title": "Annulled",
             "type": "boolean"
           },
+          "deck_in_revision": {
+            "description": "Its deck was moved back to draft by its teacher to revise it",
+            "title": "Deck In Revision",
+            "type": "boolean"
+          },
           "stats": {
             "anyOf": [
               {
@@ -3418,6 +3423,7 @@
           "alternatives",
           "items",
           "annulled",
+          "deck_in_revision",
           "stats",
           "subject",
           "secondary_subjects",
@@ -4179,6 +4185,11 @@
             "description": "Out of the learning steps",
             "title": "Learned",
             "type": "integer"
+          },
+          "in_revision": {
+            "description": "Its teacher moved it back to draft to revise it: cards may change",
+            "title": "In Revision",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4191,7 +4202,8 @@
           "learning",
           "next_due",
           "in_learning",
-          "learned"
+          "learned",
+          "in_revision"
         ],
         "title": "DeckOut",
         "type": "object"
@@ -4788,9 +4800,14 @@
             "type": "string"
           },
           "status": {
-            "description": "draft (only you see it) | published | archived (no new students)",
+            "description": "draft (only you see it; once published, your students keep it, marked as being revised) | published | archived (no new students)",
             "title": "Status",
             "type": "string"
+          },
+          "in_revision": {
+            "description": "Moved back to draft after being published: students still see it",
+            "title": "In Revision",
+            "type": "boolean"
           },
           "license": {
             "title": "License",
@@ -4834,6 +4851,7 @@
           "edition",
           "title",
           "status",
+          "in_revision",
           "license",
           "students_can_see",
           "cards",

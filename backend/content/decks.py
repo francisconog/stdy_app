@@ -75,7 +75,9 @@ def new_edition_name(title: str) -> str:
 def upload_anki_deck(uploaded, *, owner, title: str = "", deck: ExamEdition | None = None,
                      data_dir: Path | None = None) -> UploadResult:
     """Import an uploaded .apkg as a new deck owned by `owner` (a draft until published), or as a new version
-    of `deck` (cards keep their numbers, so students keep their progress). `uploaded` is a Django UploadedFile.
+    of `deck`, which replaces it: cards keep their numbers (matched by their Anki note), so students keep their
+    progress; edits made in the app are overwritten; cards the new version doesn't have are removed (hidden,
+    history kept). `uploaded` is a Django UploadedFile.
     Without a `title`, a new deck is named after the Anki deck. The caller checks that `owner` may update
     `deck`."""
     if not uploaded.name.lower().endswith(".apkg"):
@@ -120,12 +122,14 @@ def upload_anki_deck(uploaded, *, owner, title: str = "", deck: ExamEdition | No
 
     importer = Importer(stdout=StringIO())
     importer.dry_run, importer.stats, importer.owner = False, Counter(), owner if deck is None else None
+    importer.replace = deck is not None  # a new version replaces the deck: edits made in the app, dropped cards
     with transaction.atomic():
         importer.import_exam(source, paths, {name})
         edition = ExamEdition.objects.select_for_update().get(exam_id=SOURCE, edition=name)
         created = deck is None
         if created:  # the uploader declared they hold the rights: their deck, sellable, not shown until published
             edition.owner, edition.status, edition.license = owner, DeckStatus.DRAFT, License.SELLABLE
+            edition.published_at = None  # created as published by the importer: never was
         if title.strip():
             edition.title = title.strip()
         edition.save()

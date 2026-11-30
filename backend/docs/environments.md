@@ -18,6 +18,8 @@ only, no testing access.
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` + `DEV_LAN_IP` | required | required |
 | HTTPS (`DJANGO_HTTPS`): secure cookies, redirect to HTTPS, trusts `X-Forwarded-Proto` | off | on (can be turned off) | on, can't be turned off |
 | HSTS (`DJANGO_HSTS_SECONDS`) | none | none | 30 days |
+| Proxies in front (`DJANGO_NUM_PROXIES`): the login throttle keys on the client address from `X-Forwarded-For` | 0 | 1 (nginx) | 1 (nginx) |
+| Figures sent by (`DJANGO_MEDIA_ACCEL_REDIRECT`) | Django (empty) | the web server: must be set (e.g. `/protected-media/`), not defaulted or checked | the web server: must be set, not defaulted or checked |
 | E-mail | printed to the console | SMTP (`DJANGO_EMAIL_*`) | SMTP (`DJANGO_EMAIL_*`) |
 | Testing grants (test accounts see private content) | yes | yes | no: can't be given, and existing ones open nothing |
 | Teacher statistics shown from (`DJANGO_TEACHING_MIN_STUDENTS`) | 1 student | 1 student | 5 students |
@@ -60,6 +62,8 @@ environment win over the file.
 docker compose exec -e DJANGO_ENV_FILE=/app/.env.staging backend python manage.py check --deploy
 ```
 
+`.env.*` files are git-ignored (only `.env.example` is committed).
+
 Staging and production also need a production stack (gunicorn behind a web server that serves the built frontend
 and the figures via `X-Accel-Redirect`); that is still pending (ROADMAP, "Private beta"). How it is planned,
 next to the development stack, with diagrams: [architecture.md](architecture.md).
@@ -85,4 +89,4 @@ Read the setting that names the behavior, not `APP_ENV` itself, so a test can sw
 
 Tests: `tests/test_environments.py` loads the settings in a fresh interpreter for each environment, with no
 `.env` (`DJANGO_ENV_FILE=/dev/null`). The test suite itself runs with your `.env`, so it needs
-`APP_ENV=development` (or the variables production requires).
+`APP_ENV=development`: under staging or production settings tests fail (HTTPS redirects, no testing grants).

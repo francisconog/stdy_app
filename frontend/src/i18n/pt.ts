@@ -110,6 +110,8 @@ export const pt: Messages = {
     nextReview: (when) => `Próxima revisão ${when}`,
     study: "Estudar tudo",
     browse: "Filtrar baralho",
+    inRevision: "em revisão",
+    inRevisionHint: "Quem preparou este baralho está revisando: os cartões podem mudar.",
     notFound: "Baralho não encontrado.",
     allDecks: "← Todos os baralhos",
     deckCounts: (due, fresh, cards) =>
@@ -224,6 +226,8 @@ export const pt: Messages = {
       published: "Alunos com acesso veem",
       archived: "Quem já tem acesso continua tendo; ninguém novo recebe",
     } as Record<string, string>,
+    inRevision: "Em revisão",
+    revisionHint: "Seus alunos continuam com ele, marcado como em revisão",
     hidden: "Os alunos não veem este baralho: a licença dele é privada. Peça a um administrador para torná-lo vendável.",
     counts: (cards: number, students: number) =>
       `${cards} ${cards === 1 ? "cartão" : "cartões"} · ${students} ${students === 1 ? "aluno" : "alunos"}`,
@@ -234,7 +238,7 @@ export const pt: Messages = {
     uploadVersion: "Enviar uma nova versão",
     uploadHint: "Um pacote do Anki (.apkg): no Anki, Arquivo › Exportar, \"Pacote de Baralho do Anki\".",
     versionHint:
-      "Os cartões mantêm os números, então os alunos mantêm o progresso; cartões que você editou aqui mantêm a edição.",
+      "A nova versão substitui o baralho: os cartões mantêm os números, então os alunos mantêm o progresso; edições feitas aqui são substituídas, e os cartões que ela não tiver mais deixam de aparecer para os alunos (o progresso deles fica guardado).",
     file: "Pacote do Anki",
     deckTitle: "Título (opcional: senão, o nome do baralho no Anki)",
     rights: "Tenho os direitos sobre este conteúdo e posso publicá-lo aqui",

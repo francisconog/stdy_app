@@ -9,9 +9,10 @@ add tests and docs, and finish by handing the user the exact commands to run. Yo
 the real data, call paid models, label, or import into the app.
 
 Read first: [ingest/README.md](../ingest/README.md) (pipeline and commands), [code-map.md](code-map.md) (what each
-file does), [data-layer.md](data-layer.md) (how questions end up in the app). The two existing sources are the
-reference implementations: `ingest/sources/poscomp/` (text PDFs, many layouts, 2002–2026) and
-`ingest/sources/gre_math/` (vision transcription of math-heavy and scanned pages).
+file does), [data-layer.md](data-layer.md) (how questions end up in the app). The three existing sources are the
+reference implementations: `ingest/sources/poscomp/` (text PDFs, many layouts, 2002–2026),
+`ingest/sources/gre_math/` (vision transcription of math-heavy and scanned pages) and
+`ingest/sources/anki_cards/` (non-PDF `.apkg`, subjects from sub-decks).
 
 ## What "done" means
 
@@ -19,7 +20,7 @@ reference implementations: `ingest/sources/poscomp/` (text PDFs, many layouts, 2
   `exams/<edition>.json` in the format of `ingest/model.py`. Verified on a scratch copy of the data (free
   paths) and with stubbed LLM calls (paid paths), with no parse warnings left unexplained.
 - The exam's subjects are in the shared `data/taxonomy.yaml`, and `validate-taxonomy` passes.
-- Tests for the new source pass, **and all existing tests still pass** (POSCOMP and GRE outputs unchanged).
+- Tests for the new source pass, **and all existing tests still pass** (POSCOMP, GRE and Anki outputs unchanged).
 - Docs updated (see [step 11](#11-docs)).
 - A hand-off message with the commands for the user to run (see [step 10](#10-hand-off-to-the-user)).
 
@@ -222,7 +223,7 @@ The taxonomy is shared by all exams (`data/taxonomy.yaml`; schema and rules in i
    (`<field>.<course>.<subject>`, Portuguese-style abbreviations as in the existing ids), `name: {en, pt}`,
    `syllabus`, and `requires` (prerequisites; must stay acyclic, and a subject can only require subjects
    listed before it in the same course).
-4. `python -m ingest validate-taxonomy` must pass. Bump `version` if you changed existing entries' meaning
+4. `python -m ingest validate-taxonomy --exam <exam>` must pass. Bump `version` if you changed existing entries' meaning
    (adding subjects alone doesn't need it).
 5. Add to `tests/test_taxonomy.py`: the expected counts, and a test that every item of the exam's outline maps
    to at least one subject (like `test_every_gre_outline_item_is_covered`).

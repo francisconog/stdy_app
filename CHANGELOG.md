@@ -1,0 +1,187 @@
+# Changelog
+
+What changed and why, newest first. [ROADMAP.md](ROADMAP.md) says what is done and what is left; this file keeps
+the reasons, so a later change doesn't undo a decision by accident.
+
+Every change a student, a teacher or a developer would notice gets an entry: what changed, then why. Work not
+yet committed says so in its heading; the commit hash replaces that once it's committed.
+
+## 2026-11-28
+
+### Students are never cut off from a deck (not committed)
+
+A published deck can go back to draft: its students keep it, marked "being revised" on the deck list, the deck
+page and each card. Archiving a deck, or a change of its teacher's role, doesn't remove anyone's access either,
+and a deck with students can't be deleted. A deck that was never published stays hidden from everyone but its
+owner (`ExamEdition.published_at`, `open_to_students`).
+
+**Why.** Students pay for a quarter or a year. Losing a deck they paid for, because the teacher is revising it
+or stopped selling, would be a reputational and legal problem. The rule: what students see may change; how
+much they can reach may not. Every student with active access keeps the deck, not only those who had started
+it: a student who paid but hadn't opened it yet is owed it too.
+
+A role check on who may upload decks was considered and not added: teachers are people the platform knows, not
+an open marketplace.
+
+### A new version of a deck replaces it (not committed)
+
+When a teacher uploads a new `.apkg` for a deck, it replaces the deck, like a streaming catalog: edits made in
+the app are overwritten, and cards the new version doesn't have are hidden (`Question.removed`), their study
+history kept, back if a later version has them again. Cards keep their numbers from one version to the next,
+matched by their Anki note (`card_numbers`), so students' progress stays on the right card.
+
+**Why.** The teacher maintains the deck in Anki: a fix made there must reach the students, and an older edit in
+the app shouldn't hide it. Dropped cards are hidden rather than deleted so nobody's history is lost, and the
+numbers follow the note so a card added or removed doesn't shift every other card's progress.
+
+### Login throttle behind a proxy (not committed)
+
+The login throttle now reads the client's address that the proxy added (`NINJA_NUM_PROXIES`, set by
+`DJANGO_NUM_PROXIES`: 0 in development, 1 behind the web server).
+
+**Why.** It keyed on the whole `X-Forwarded-For` header, which the client writes: a new made-up value each
+time got a fresh limit, so password guessing was unlimited.
+
+### `.env.*` files kept out of git (not committed)
+
+**Why.** `DJANGO_ENV_FILE` points Django at other env files (staging, production settings), which hold secrets.
+Only `.env.example` is committed.
+
+### Docs audit (not committed)
+
+The first `/check-docs` audit: fixes across the code map, data layer, security, environments,
+architecture, the READMEs and runbooks (renamed or missing names, access rules, numbers, broken links).
+
+**Why.** Agents and developers act on the docs; a wrong access rule or command in them turns into a wrong
+change.
+
+### `/check-docs` skill (`39b2a6e`)
+
+A script checks links, file and code names, the endpoint table and commit hashes; a reading pass checks who can
+do what, numbers and behavior against the code.
+
+**Why.** The docs had drifted after a batch of features, and a check that runs in minutes gets run.
+
+## 2026-11-27
+
+### Rules for every change in `CLAUDE.md` (`1cb525a`)
+
+Security, data and money, code and git rules, read at the start of every Claude Code session.
+
+**Why.** The same rules (no paid models without asking, licensing fails closed, test accounts, both catalogs)
+were repeated in every request; written once, they apply every time.
+
+### Page runbook and `/add-page` (`d15d708`)
+
+[backend/docs/adding-a-page.md](backend/docs/adding-a-page.md): a page from the access checks to the look in
+the browser, with the teacher's area as the reference.
+
+**Why.** Each page had to get the same things right (rows through their gate, 404 for others' objects, both
+languages, both themes, phones); a runbook makes them a checklist instead of a memory.
+
+## 2026-11-25
+
+### Anki colors (`841846e`)
+
+Text colors, highlights and underlines from the decks are kept, mapped to a palette drawn in both themes.
+
+**Why.** The teacher's cards use colors to mark what matters; losing them lost part of the explanation. A fixed
+palette (not the raw colors) keeps them readable in the dark theme, and only these tags are rendered, so
+content can't bring in other HTML.
+
+### Flashcards, from the first teacher's feedback (`40a57ae`)
+
+Home opens the deck list; a card's explanation opens by itself after answering, above the rating; "Repeat"; new
+cards get Anki's first intervals (Easy: 3 days).
+
+**Why.** Amanda's feedback: students rate a card after reading why it's right or wrong, and they expect Anki's
+intervals. The explanation isn't offered before answering because it gives the answer away.
+
+### Environments (`38c499c`)
+
+`APP_ENV` (development, staging, production; unset means production) sets the defaults; production refuses
+unsafe settings at startup; testing grants exist outside production only.
+
+**Why.** Production must fail closed: a forgotten setting should stop the app, not open it. Testing grants show
+private content, so they can't exist where real students are.
+
+### POSCOMP transcription and figures (`eefb254`)
+
+Booklets transcribed page by page with a vision model, each page checked against the PDF's text; figures placed
+better and fixable by hand; figure URLs change with the picture.
+
+**Why.** The PDF's text layer loses tables, matrices and symbols. The check rejects invented pages, and only
+failed pages are paid for again.
+
+### Study loop performance (`23bef55`)
+
+Persistent database connections, random picks without `ORDER BY random()`, query budgets per request.
+
+**Why.** Each answer should feel instant; the budgets keep a later change from slowing the study loop unnoticed.
+
+## 2026-11-10
+
+### Teacher's area, "Professor(a)" (`488c3b4`)
+
+Deck owners manage their decks in the app: upload, rename, publish or archive, give access, edit their cards,
+and see aggregate statistics from 5 students.
+
+**Why.** Teachers shouldn't need the admin. Statistics are aggregate and need a minimum of students, so they
+can't reveal one student's answers.
+
+## 2026-11-06
+
+### Question editor (`c2ca13f`)
+
+Admins fix a question's statement, alternatives, answer key and annulment in the app; re-imports keep the edit.
+
+**Why.** Parsed PDFs have mistakes, and fixing them in the app is faster than in the pipeline. (For decks, a new
+version from the teacher now overrides these edits: see 2026-11-28.)
+
+### Portuguese (`fc90905`)
+
+The whole interface in English or Portuguese, including dates, numbers and server messages.
+
+**Why.** Amanda's students study for Brazilian public exams.
+
+### Deck filter (`eee2c7a`)
+
+Filter a deck by subject; studying then covers only the filtered cards.
+
+**Why.** Students prepare one subject at a time.
+
+## 2026-11-05
+
+### Home page and account page (`c9f6b47`)
+
+Today's count, goal, exam countdown, streaks, forecast and weak spots; profile, education, target exams.
+
+**Why.** Students need to see their progress to keep going; personal data is collected only where it's used
+(LGPD).
+
+### Owners on import, docs (`a9fdea2`)
+
+**Why.** A brand-new exam has no editions to inherit an owner from, and without one only admins see it.
+
+## 2026-11-04
+
+### Boards, owners and testing access (`22c0fc1`, `36359aa`)
+
+Who writes each exam (SBC, Fundatec, ETS…); new editions inherit their exam's owner; testing grants for test
+accounts.
+
+**Why.** Students preparing for one board's exam filter by it; inheriting owners means a new POSCOMP year needs
+no setup.
+
+### `reset_study_data` (`04c11b9`)
+
+**Why.** To clear a test account's answers and schedules without deleting the account.
+
+### First version (`557d635`)
+
+The ingest pipeline (PDFs and Anki decks to questions, with labels), the Django content and study apps (FSRS
+per subject for questions, per card for flashcards), roles and access grants, protected figures, and the Exams
+and Flashcards sections.
+
+**Why.** Licensing fails closed from the start: copyrighted or unknown content is `private`, seen only by its
+owner. Exam content stays out of git because it is copyrighted or was paid for.

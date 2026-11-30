@@ -1,7 +1,8 @@
 /**
- * Admins fix a question in place: statement, alternatives (or items), the answer key and whether it was annulled,
- * as Markdown + LaTeX with a live preview, like the explanation editor. The server marks the question `locked`,
- * so imports keep the edit. Letters and item labels stay fixed here (the admin site changes the structure).
+ * The deck's owner or an admin fixes a question in place: statement, alternatives (or items), the answer key and
+ * whether it was annulled, as Markdown + LaTeX with a live preview, like the explanation editor. The server marks
+ * the question `locked`, so imports keep the edit (a new version of a deck uploaded by its owner replaces it).
+ * Letters and item labels stay fixed here (the admin site changes the structure).
  */
 import { useState, type ReactNode } from "react";
 import type { Schemas } from "../api/client";
@@ -13,8 +14,8 @@ type Content = Schemas["ContentOut"];
 type Answer = Content["answer"];
 type Form = Pick<Content, "stem" | "alternatives" | "items" | "answer" | "annulled">;
 
-/** The question's statement, with an "Edit question" button for admins; `children` (the solver) stays mounted
- * but hidden while editing, so an answer already given isn't lost. */
+/** The question's statement, with an "Edit question" button for the deck's owner and admins; `children` (the
+ * solver) stays mounted but hidden while editing, so an answer already given isn't lost. */
 export function EditableQuestion({ q, children }: { q: Schemas["QuestionDetail"]; children: ReactNode }) {
   const [editing, setEditing] = useState(false);
   const t = useT().editor;

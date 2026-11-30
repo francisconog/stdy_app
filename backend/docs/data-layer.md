@@ -57,7 +57,7 @@ erDiagram
 | `study_attempt` | per user | Every answer to every question (append-only history) |
 | `study_questionrecord` | per user | Summary per user × question: times seen/correct, last seen, flag, repeat queue, own explanation |
 | `study_card` | per user | FSRS memory state per user × subject (exam questions) or × flashcard (what is scheduled) |
-| `study_reviewlog` | per user | Every FSRS review of a subject card (append-only) |
+| `study_reviewlog` | per user | Every FSRS review of a card, subject or flashcard (append-only) |
 | **Users** | | |
 | `accounts_user` | – | Users (custom model; all per-user data points here). E-mail unique ignoring case, when set |
 | `accounts_profile` | per user | Personal information, address, goals, time zone (all optional) |
@@ -65,7 +65,7 @@ erDiagram
 | `accounts_targetexam` | per user | Exams the user is preparing for, with dates |
 | `accounts_user_groups`, `accounts_user_user_permissions` | – | Django auth links (unused for now) |
 | **Django internals** | | |
-| `auth_group`, `auth_group_permissions`, `auth_permission` | 56 perms | Django permission system |
+| `auth_group`, `auth_group_permissions`, `auth_permission` | 100 perms | Django permission system |
 | `django_session` | – | Login sessions (session-cookie auth) |
 | `django_admin_log` | – | History of changes made in the admin |
 | `django_content_type`, `django_migrations` | – | Model registry, applied migrations |
@@ -144,7 +144,8 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `edition` | varchar | `2026`, `GR0568`, `criminologia`; unique together with `exam_id` |
 | `title` | varchar | Display name of a deck ("Criminologia"): the Anki deck's name on import (`edition_title`, without the author's handle, title-cased if all capitals) unless one was set in the admin or at upload; empty for exam editions |
 | `owner_id` | FK → `accounts_user`, null | The content owner (PROTECT); empty = the platform (admins). A newly imported edition of exam questions gets the owner of the exam's other editions (if they all have the same one), or `import_ingest --owner`; uploaded decks belong to their uploader |
-| `status` | varchar | `draft` (owner only), `published`, `archived` (students with access keep it; no new access) |
+| `status` | varchar | `draft` (owner only until first published; after that, a deck being revised: students with access keep it, marked "being revised", `in_revision`), `published`, `archived` (students with access keep it; no new access) |
+| `published_at` | timestamp, null | First time the deck left draft (set by `save()`, never cleared): from then on, students with access are never cut off (`open_to_students`) |
 | `board_id` | FK → `content_examboard`, null | Only when it differs from the exam's (the board changed that year: `ExamSource.board_for`, e.g. POSCOMP 2016+ Fundatec); owners may set it on their decks. The effective board is this, else the exam's |
 | `year` | smallint, null | Null for editions without a year (GRE forms) |
 | `license` | varchar | Default license of its questions (see [Licensing](#licensing-and-visibility)) |
@@ -180,7 +181,8 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `content_hash` | varchar | sha256 of stem + alternatives; tells when a label is stale |
 | `warnings` | json | Parse warnings for this question |
 | `license` | varchar, null | Overrides the edition's license for this question |
-| `locked` | bool | Edited in the admin or in the app ("Edit question", admins only): re-imports leave its content alone |
+| `locked` | bool | Edited in the admin or in the app ("Edit question": the deck's owner or an admin): re-imports leave its content alone, except a new version of the deck uploaded by its owner, which replaces it |
+| `removed` | bool | A new version of the deck dropped this card: hidden from everyone (`visible_to`), its study history kept; back if a later version has it again |
 | `updated_at` | timestamp | |
 
 ### `content_figure`
@@ -193,8 +195,9 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `file` | varchar (file path) | Stored file, under `MEDIA_ROOT/questions/<exam>/<edition>/` |
 | `caption` | varchar | |
 | `position` | smallint | Order in the question |
+| `digest` | varchar(16) | Start of the file's SHA-256, set on import; added to the URL as `?v=` so browsers fetch a changed figure |
 
-The question markdown keeps `ref`; the API maps it to `file.url` when serving a question.
+The question markdown keeps `ref`; the API maps it to `figure.url` (`file.url?v=<digest>`) when serving a question.
 
 ### `content_label`
 
@@ -253,8 +256,8 @@ How one answer flows (`study.services`), the same whether browsing or in a study
    `study_reviewlog` row. An answer that is never rated leaves the schedule alone.
 
 **Repeat queue** (questions only). The user can ask to see a specific question again soon: rating it Repeat (Again) sets
-`study_questionrecord.repeat_requested_at`; Hard/Good/Easy clear it, and so does a right answer that doesn't
-count (`set_repeat` toggles it directly, for answers that can't be rated). It is never set automatically (that
+`study_questionrecord.repeat_requested_at`; a right answer clears it (rating it Repeat puts it back), and so do
+Hard/Good/Easy (`set_repeat` toggles it directly, for answers that can't be rated). It is never set automatically (that
 would train answer memorization).
 
 **Explanations.** Each question has a default explanation (`content_question.explanation`) written by its
@@ -287,7 +290,7 @@ served again in it.
 |---|---|---|
 | `id` | bigint PK | |
 | `user_id` | FK unique → `accounts_user` | One per user, created on first use |
-| `parameters` | json, null | The 21 FSRS weights; null = library defaults. Can be fitted to the user's `study_reviewlog` later |
+| `parameters` | json, null | The 21 FSRS weights; null = library defaults (flashcards: the same with w[3] = 3, so Easy on a new card means 3 days, as in Anki). Can be fitted to the user's `study_reviewlog` later |
 | `desired_retention` | float | Target recall probability at review time (default 0.9) |
 | `maximum_interval_days` | int | Longest interval between reviews (default 365) |
 | `optimized_at` | timestamp, null | When `parameters` were last fitted |
@@ -301,7 +304,7 @@ served again in it.
 | `mode` | varchar | `study` (served questions), `review`, `mock_exam`; browsing has no session |
 | `edition_id` | FK → `content_examedition`, null | The edition of a mock exam (SET NULL) |
 | `started_at`, `ended_at` | timestamp | `ended_at` null while open |
-| `settings` | json | `{"filters": {exam, edition, field, course, subject, status, q}, "skipped": [uid, ...]}` |
+| `settings` | json | `{"filters": {type, board, exam, edition, field, course, subject, status, q}, "skipped": [uid, ...]}` |
 
 ### `study_attempt`
 
@@ -318,7 +321,7 @@ Append-only: the source of truth for statistics and mastery.
 | `is_correct` | bool, null | Null when it can't be graded (annulled or open questions) |
 | `time_spent_ms` | int, null | |
 | `subject_id` | FK → `content_subject`, null | The question's subject at the time (labels may change later) |
-| `counts_for_schedule` | bool | Gradable, has a subject, and the same question wasn't answered in the previous 24 h (or it was in the repeat queue) |
+| `counts_for_schedule` | bool | Gradable and either a flashcard, or has a subject and the same question wasn't answered in the previous 24 h (or it was in the repeat queue) |
 | `created_at` | timestamp | |
 
 Indexes: (`user`, `question`), (`user`, `-created_at`), (`user`, `subject`).
@@ -385,7 +388,8 @@ Every edition has a `license`; a question can override it (`question.license`). 
 
 - On first import, `rights.status` sets the edition license: `redistributable` → `public_domain`, anything
   else (`restricted`, `unknown`, missing) → `private`. Later imports keep whatever license the edition has.
-- Today every edition is `private` (POSCOMP: rights `unknown`; GRE: `restricted`).
+- An uploaded Anki deck is created `sellable`: the uploader declares they hold the rights.
+- Today every imported exam edition is `private` (POSCOMP: rights `unknown`; GRE: `restricted`).
 - Code must go through the queryset methods, never filter on `license` by hand (they annotate the
   effective license as `resolved_license`):
   - `Question.objects.shareable()`: what users other than the owner may see;
@@ -400,8 +404,8 @@ The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` /
 |---|---|
 | anonymous | `GET /api/health`, `GET /api/auth/csrf`, `POST /api/auth/login`; nothing else |
 | `student` (default) | Studies decks with an active access grant; owns their study data |
-| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students access (not revoke it), see aggregate statistics (from 5 students); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
-| `admin` | Everything (superuser), including users, revoking access, and all content (also editing questions in the app) |
+| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students access (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students: 5 in production, 1 in development); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
+| `admin` | Everything (superuser), including users, revoking access, and all content (also editing any question in the app) |
 
 Who sees which question (`Question.objects.visible_to`, the single gate for the API, media files and study
 sessions; fails closed):
@@ -409,8 +413,15 @@ sessions; fails closed):
 - admins: everything;
 - a deck's owner: their whole deck, whatever its license or status;
 - anyone else: decks they have an active `content_accessgrant` for (not revoked, not expired) unless the deck
-  is a draft, and only questions whose license is shareable: a grant never unlocks `private` content, except
-  a `testing` grant (admins only, for test accounts), which shows the whole deck.
+  is a draft that was never published (`open_to_students`), and only questions whose license is shareable: a grant never unlocks `private` content, except
+  a `testing` grant (admins only, for test accounts; outside production only, `settings.TESTING_GRANTS`), which
+  shows the whole deck.
+
+Cards a new version removed (`removed`) are hidden from everyone, admins included.
+
+**Students are never cut off.** Whatever happens to a deck once published (back to draft, archived, a new
+version, its owner's role changed), a student with an active grant keeps it; what they see may change, how
+much they can reach may not. A deck with grants can't be deleted (`content_accessgrant.edition` is PROTECT).
 
 Students no longer see shareable content by default (e.g. POSCOMP): only what they've been given access to.
 
@@ -421,7 +432,7 @@ Students no longer see shareable content by default (e.g. POSCOMP): only what th
 | `id` | bigint PK | |
 | `user_id` | FK → `accounts_user` | CASCADE; the student |
 | `edition_id` | FK → `content_examedition` | PROTECT; the deck |
-| `source` | varchar | `manual` (given by hand), `testing` (admins only: also shows private content, for test accounts); payments will add theirs |
+| `source` | varchar | `manual` (given by hand), `testing` (admins only, outside production: also shows private content, for test accounts); payments will add theirs |
 | `granted_by_id` | FK → `accounts_user`, null | Who gave it |
 | `created_at` | timestamp | |
 | `expires_at` | timestamp, null | Null = doesn't expire (subscriptions will set it) |
@@ -433,7 +444,7 @@ Index (`user`, `edition`). Several grants may exist for one pair (history); one 
 
 Personal data is kept out of `accounts_user` (the login table) and is reached only through `/api/me` (the
 logged-in user's own rows, no ids in URLs) and the admin's user screen (admins only); see
-[security.md](security.md#personal-data). Everything is optional: collect only what is used (LGPD). The CPF and a
+[security.md](security.md#personal-data-low). Everything is optional: collect only what is used (LGPD). The CPF and a
 required address will come with payments (at checkout), not before.
 
 `accounts_user.email` is unique ignoring case (constraint `unique_email`, on `Lower(email)` where not empty);
@@ -488,7 +499,10 @@ No tables: `study/stats.py` computes them from the study tables on each request 
   day after the last answer), the last 7 days vs. the 7 before (answers, % right, time: `time_spent_ms`, each
   answer counting at most 5 minutes);
 - **forecast**: reviews due per day for 7 days (overdue ones count today): subject cards and flashcard cards;
-- **weak spots**: subjects with the lowest share of right answers in the last 90 days (at least 5 answers), top 5;
+- **decks**: each flashcard deck's cards, new, due, in learning, learned and next review;
+- **flagged**: how many questions the user flagged;
+- **weak spots**: subjects (questions and flashcards apart) with the lowest share of right answers in the last 90 days
+  (at least 5 answers, at least one wrong), top 5;
 - **progress** (per subject with exam questions, optionally one exam): questions, seen, answers, right, FSRS
   retrievability of the subject's card and its next review;
 - **next exam**: the nearest `accounts_targetexam` with a date from today on.
@@ -507,10 +521,16 @@ All days are the user's days (`accounts_profile.time_zone`).
 | `data/<exam>/labels/<edition>.json` | `content_label`, `content_label_secondary_subjects` |
 
 Re-running it is safe: rows are upserted by their stable ids (subject id, exam slug, edition, question
-`uid`) and nothing is deleted. Edits made in the app win: a `locked` question keeps its content, a label
+`uid`) and no subject, edition, question or label is deleted (a question's figures and the prerequisite and
+secondary-subject links follow the files). Edits made in the app win (unless the deck's owner uploads a new version, below): a `locked` question keeps its content, a label
 with `source = app` is kept, an explanation saved in the app is kept (the importer fills `explanation` only
 from a question's optional `explanation` key, Anki decks so far), and an edition's license is only set when
 the edition is created.
+
+**A new version of a deck** (its owner uploads an `.apkg` for an existing deck, `content/decks.py`) imports with
+`replace`: like a streaming catalog, the new version replaces everything. Cards keep their numbers (matched by
+their Anki note), so students keep their progress; edits made in the app and app-edited explanations are
+overwritten; cards missing from the new version get `removed` (hidden, history kept).
 
 Owners and boards set in the admin are never overwritten:
 

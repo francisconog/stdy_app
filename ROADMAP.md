@@ -1,6 +1,6 @@
 # Roadmap
 
-What the app does today (with the commit that added it) and what is left before it can be released. Status as of 2026-11-25.
+What the app does today (with the commit that added it) and what is left before it can be released. Status as of 2026-11-28.
 
 The release happens in three stages, each one building on the one before:
 
@@ -37,7 +37,11 @@ The release happens in three stages, each one building on the one before:
 | Architecture docs | The parts, where state lives, development today and the planned staging/production stack, with diagrams: [backend/docs/architecture.md](backend/docs/architecture.md) | `38c499c` |
 | Flashcard flow (first teacher's feedback) | Home's "Review flashcards" opens the deck list; deck boxes "Study all" / "Filter deck"; a card's explanation opens by itself after answering, above the rating; "Repeat" instead of "Repeat soon"; new cards: <1 min / <6 min / <10 min / 3 d, as in Anki | `40a57ae` |
 | Anki colors | Text colors, highlights and underlines from the decks, mapped to a palette drawn in both themes; the only HTML the renderer accepts | `841846e` |
-| Page runbook | Adding or changing a page step by step, from access checks to the browser check ([backend/docs/adding-a-page.md](backend/docs/adding-a-page.md), `/add-page` in Claude Code); rules for every change in [CLAUDE.md](CLAUDE.md) | `d15d708` |
+| Page runbook | Adding or changing a page step by step, from access checks to the browser check ([backend/docs/adding-a-page.md](backend/docs/adding-a-page.md), `/add-page` in Claude Code); rules for every change in [CLAUDE.md](CLAUDE.md) | `d15d708`, `1cb525a` |
+| Docs audit | `/check-docs` in Claude Code: links, names, endpoints and commits checked by a script, then a reading pass of who can do what, numbers and behavior against the code | `39b2a6e` |
+| Deck revisions | Students are never cut off: a published deck can go back to draft ("being revised"), be archived or get a new version, and every student with access keeps it. A new version replaces the deck like a streaming catalog: cards keep their numbers (by Anki note), app edits are overwritten, dropped cards are hidden with their history kept | not committed |
+| Changelog | What changed and why, newest first: [CHANGELOG.md](CHANGELOG.md) | not committed |
+| Login throttle behind a proxy | The throttle reads the client's address the proxy added (`NINJA_NUM_PROXIES`, `DJANGO_NUM_PROXIES`), so a forged `X-Forwarded-For` no longer gives a fresh limit | not committed |
 
 ## Decisions that shape the release
 
@@ -81,7 +85,7 @@ Needed before anyone can sign up on their own.
 | Sign-up, password reset, e-mail verification | No self-registration yet: an admin creates every account (#8). A changed e-mail is confirmed at the new address before it replaces the old one (#18). Sign-up must not reveal which accounts exist (#14) |
 | Login protection | Throttles in a shared cache (Redis), per-account lockout, throttle the admin login too (#5) |
 | Two-factor authentication for admins and owners | e.g. django-otp (#6) |
-| Session lifetime | Shorter than Django's two weeks; log out everywhere after a password change (#11) |
+| Session lifetime | Shorter than Django's two weeks (other sessions already end when the password is changed in the app) (#11) |
 | Privacy (LGPD) | A privacy notice, download my data, delete my account (#16) |
 | Content rights | Every edition is `private` today: POSCOMP's rights are unknown and GRE is copyrighted. Showing exam questions to the public needs a rights decision per exam (e.g. permission from SBC / Fundatec); until then, only access grants open them |
 

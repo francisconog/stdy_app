@@ -8,8 +8,8 @@ looks like a bug in the code is reported as such and left alone.
 
 **Scope**, from the argument:
 
-- nothing: every doc (`README.md`, `CLAUDE.md`, `ROADMAP.md`, `backend/README.md`, `frontend/README.md`,
-  `backend/ingest/README.md`, `backend/docs/*.md`, `.claude/skills/*/SKILL.md`);
+- nothing: every doc (`README.md`, `CLAUDE.md`, `ROADMAP.md`, `CHANGELOG.md`, `backend/README.md`,
+  `frontend/README.md`, `backend/ingest/README.md`, `backend/docs/*.md`, `.claude/skills/*/SKILL.md`);
 - a doc or a folder: those docs only;
 - `since <commit>`: the docs that describe what `git diff <commit>` changed, checked against the change. Also
   look for docs the diff should have touched but didn't.

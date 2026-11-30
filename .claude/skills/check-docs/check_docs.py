@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-DOCS = ["README.md", "CLAUDE.md", "ROADMAP.md", "backend/README.md", "frontend/README.md",
+DOCS = ["README.md", "CLAUDE.md", "ROADMAP.md", "CHANGELOG.md", "backend/README.md", "frontend/README.md",
         "backend/ingest/README.md", "backend/docs/*.md", ".claude/skills/*/SKILL.md"]
 SKIP_DIRS = {"node_modules", ".git", "__pycache__", "dist", "staticfiles", ".venv", ".pytest_cache"}
 CODE_EXT = {".py", ".ts", ".tsx", ".css", ".yml", ".yaml", ".toml", ".json", ".html", ".cfg", ".ini", ".sh",
@@ -74,6 +74,9 @@ def path_exists(tok: str, every_file: set[str]) -> bool:
         candidates.append(t.rsplit(".", 1)[0] + ".py")
     else:
         candidates.append(t + ".py")
+    prefix = re.compile(rf"(^|/){re.escape(t)}[^/]*$")  # a file name's start, as in `migrations/0002`–`0009`
+    if "/" in t and any(prefix.search(f) for f in every_file):
+        return True
     for c in candidates:
         if (ROOT / c).exists() or (ROOT / "backend" / c).exists() or \
                 any(f == c or f.endswith("/" + c) or f.startswith(c + "/") or ("/" + c + "/") in ("/" + f)

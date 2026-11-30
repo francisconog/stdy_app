@@ -404,6 +404,7 @@ class DeckStats:
     next_due: datetime | None  # the deck's next review, due or not
     in_learning: int = 0  # answered, still in learning steps (due or not)
     learned: int = 0  # out of the learning steps (FSRS review state)
+    in_revision: bool = False  # its teacher moved it back to draft to revise it (ExamEdition.in_revision)
 
 
 def decks(user, now: datetime | None = None) -> list[DeckStats]:
@@ -425,7 +426,7 @@ def decks(user, now: datetime | None = None) -> list[DeckStats]:
         total, card = totals[edition.pk], cards.get(edition.pk, {})
         out.append(DeckStats(edition.exam_id, edition.edition, str(edition), total["cards"], total["new"],
                              card.get("n_due", 0), card.get("n_learning", 0), card.get("next_due"),
-                             card.get("n_stepping", 0), card.get("n_learned", 0)))
+                             card.get("n_stepping", 0), card.get("n_learned", 0), edition.in_revision))
     return sorted(out, key=lambda d: d.title.lower())
 
 

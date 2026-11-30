@@ -1,4 +1,7 @@
 .env
+# other env files (e.g. .env.staging, to try staging settings) hold secrets too
+.env.*
+!.env.example
 __pycache__/
 .pytest_cache/
 node_modules/

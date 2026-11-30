@@ -37,7 +37,7 @@ flowchart LR
         PIPE["Ingest pipeline"]
         SRC[["backend/data<br/>PDFs, .apkg, JSON outputs"]]
     end
-    SPA -- "JSON over HTTPS<br/>session cookie + CSRF" --> API
+    SPA -- "JSON (HTTPS outside development)<br/>session cookie + CSRF" --> API
     SPA -. "address lookup" .-> VIACEP["ViaCEP"]
     API --> DB
     API --> MEDIA
@@ -170,6 +170,7 @@ flowchart LR
         MEDIA[["media volume<br/>figure files"]]
         DATA[["data volume<br/>deck uploads"]]
         DIST[["frontend/dist<br/>built SPA"]]
+        STATIC[["static volume<br/>admin assets (collectstatic)"]]
     end
     BACKUP[("Encrypted backups<br/>off the server")]
     SMTP["SMTP provider"]
@@ -177,7 +178,8 @@ flowchart LR
     USER -- "HTTPS" --> NGINX
     USER -. "address lookup" .-> VIACEP
     NGINX -- "/ (static)" --> DIST
-    NGINX -- "/api, /admin, /media" --> GUNI
+    NGINX -- "/static/ (STATIC_ROOT)" --> STATIC
+    NGINX -- "/api, /admin, /media<br/>X-Forwarded-Proto, X-Forwarded-For" --> GUNI
     NGINX -- "/protected-media/ (internal only)" --> MEDIA
     GUNI --> PG
     GUNI --> MEDIA
@@ -193,7 +195,9 @@ flowchart LR
 | Piece | Development | Staging and production (planned) |
 |---|---|---|
 | Entry point | Vite on :5173 (proxy) | nginx on :443 with TLS; :80 redirects to HTTPS |
+| Proxy headers | none (`DJANGO_NUM_PROXIES=0`) | nginx overwrites `X-Forwarded-Proto` and sets `X-Forwarded-For` with `proxy_add_x_forwarded_for`: one proxy, matching `DJANGO_NUM_PROXIES=1`, so the login throttle sees the real client address |
 | Frontend | Vite dev server, hot reload | `npm run build` output (`frontend/dist`), static files from nginx |
+| Django's static files (admin, API docs) | `runserver` serves them (debug on) | `collectstatic` into `STATIC_ROOT` at deploy, served by nginx at `/static/` |
 | Django | `runserver`, debug on | gunicorn, a few workers; `APP_ENV=staging` or `production` ([environments.md](environments.md)) |
 | Figures | Django sends the file | Django checks access, nginx sends the file (`DJANGO_MEDIA_ACCEL_REDIRECT`, security #3) |
 | Uploads | Django checks the size | nginx `client_max_body_size` too, so an oversized file is refused before Django reads it (security #4) |
@@ -203,7 +207,7 @@ flowchart LR
 | E-mail | Printed to the console | SMTP (`DJANGO_EMAIL_*`) |
 | Files | Repository folder | Docker volumes on the server's disk |
 | Backups | none | Encrypted, off the server: a database dump plus the media and data volumes (security #13) |
-| Migrations | On container start | Run as a deploy step before the new version starts |
+| Migrations | On container start | Run as a deploy step before the new version starts, with `collectstatic` |
 | Data | Every exam, developer accounts | Staging: test accounts and a copy of production's content. Production: a fresh database with Amanda's decks only ([environments.md](environments.md#accounts-and-data-per-environment)) |
 
 ### How content reaches production

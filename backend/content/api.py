@@ -234,6 +234,7 @@ class QuestionDetail(Schema):
     alternatives: list[Alternative]
     items: list[Item]
     annulled: bool
+    deck_in_revision: bool = SchemaField(description="Its deck was moved back to draft by its teacher to revise it")
     stats: dict | None
     subject: SubjectRef | None
     secondary_subjects: list[SubjectRef]
@@ -277,7 +278,7 @@ def question_detail(request, uid: str):
         "group": q.group, "exam_section": q.exam_section, "stem": link_figures(q, q.stem),
         "alternatives": [{"letter": a["letter"], "text": link_figures(q, a["text"])} for a in q.alternatives],
         "items": [{"label": i["label"], "text": link_figures(q, i["text"])} for i in q.items],
-        "annulled": q.annulled, "stats": q.stats,
+        "annulled": q.annulled, "deck_in_revision": q.edition.in_revision, "stats": q.stats,
         "subject": _subject_ref(label.subject) if label and label.subject else None,
         "secondary_subjects": [_subject_ref(s) for s in label.secondary_subjects.all()] if label else [],
         "record": record, "flashcard": q.is_flashcard, "has_explanation": bool(q.explanation.strip()),

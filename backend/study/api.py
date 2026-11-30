@@ -164,6 +164,7 @@ class DeckOut(Schema):
     next_due: datetime | None = SchemaField(description="The deck's next review, due or not")
     in_learning: int = SchemaField(description="Answered, still in learning steps (due or not)")
     learned: int = SchemaField(description="Out of the learning steps")
+    in_revision: bool = SchemaField(description="Its teacher moved it back to draft to revise it: cards may change")
 
 
 @router.get("/study/decks", response=list[DeckOut])

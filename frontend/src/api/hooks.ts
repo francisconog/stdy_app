@@ -203,7 +203,7 @@ export function useSaveExplanation(uid: string, which: "mine" | "default") {
   });
 }
 
-/** A question as stored, answer key included, for editing (admins only). */
+/** A question as stored, answer key included, for editing (the deck's owner or an admin). */
 export function useQuestionContent(uid: string, enabled: boolean) {
   return useQuery({
     queryKey: keys.content(uid),
@@ -213,7 +213,7 @@ export function useQuestionContent(uid: string, enabled: boolean) {
   });
 }
 
-/** Save an edited question (admins only); the page and the lists show the new text. */
+/** Save an edited question (the deck's owner or an admin); the page and the lists show the new text. */
 export function useSaveQuestionContent(uid: string) {
   const client = useQueryClient();
   return useMutation({

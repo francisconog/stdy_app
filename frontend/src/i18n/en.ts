@@ -112,6 +112,8 @@ export const en = {
     nextReview: (when: string) => `Next review ${when}`,
     study: "Study all",
     browse: "Filter deck",
+    inRevision: "being revised",
+    inRevisionHint: "The teacher is revising this deck: cards may change.",
     notFound: "Deck not found.",
     allDecks: "← All decks",
     deckCounts: (due: number, fresh: number, cards: number) => `${due} due · ${fresh} new · ${cards} cards`,
@@ -226,6 +228,8 @@ export const en = {
       published: "Students with access see it",
       archived: "Students who have access keep it; nobody new gets it",
     } as Record<string, string>,
+    inRevision: "Being revised",
+    revisionHint: "Your students keep it, marked as being revised",
     hidden: "Students can't see this deck: its license is private. Ask an admin to make it sellable.",
     counts: (cards: number, students: number) =>
       `${cards} ${cards === 1 ? "card" : "cards"} · ${students} ${students === 1 ? "student" : "students"}`,
@@ -237,7 +241,7 @@ export const en = {
     uploadVersion: "Upload a new version",
     uploadHint: "An Anki package (.apkg): in Anki, File › Export, \"Anki Deck Package\".",
     versionHint:
-      "Cards keep their numbers, so students keep their progress; cards you edited here keep your edit.",
+      "The new version replaces the deck: cards keep their numbers, so students keep their progress; edits made here are overwritten, and cards it no longer has are hidden from students (their progress is kept).",
     file: "Anki package",
     deckTitle: "Title (optional: else the Anki deck's name)",
     rights: "I hold the rights to this content and may publish it here",

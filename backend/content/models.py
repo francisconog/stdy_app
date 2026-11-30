@@ -114,16 +114,23 @@ class Exam(models.Model):
 
 
 class DeckStatus(models.TextChoices):
-    """Draft: only its owner (and admins) see it. Published: students with access see it. Archived: retired by
-    its owner; students who already have access keep it, nobody new gets it. Nothing is ever deleted."""
+    """Draft: only its owner (and admins) see it, until it is first published; moved back to draft after that, it
+    is being revised: its students keep it, marked as such (`ExamEdition.in_revision`). Published: students with
+    access see it. Archived: retired by its owner; students who already have access keep it, nobody new gets it.
+    Students are never cut off by what their teacher does with a deck; nothing is ever deleted."""
     DRAFT = "draft", "Draft"
     PUBLISHED = "published", "Published"
     ARCHIVED = "archived", "Archived"
 
     @classmethod
     def visible(cls) -> list[str]:
-        """Statuses in which students with access see a deck."""
+        """Statuses in which students with access see a deck (and a draft once published: `open_to_students`)."""
         return [cls.PUBLISHED, cls.ARCHIVED]
+
+
+def open_to_students(prefix: str = "") -> Q:
+    """The decks students with access see: published or archived, or moved back to draft after being published."""
+    return Q(**{f"{prefix}status__in": DeckStatus.visible()}) | Q(**{f"{prefix}published_at__isnull": False})
 
 
 class ExamEdition(models.Model):
@@ -150,6 +157,9 @@ class ExamEdition(models.Model):
     parser_version = models.PositiveSmallIntegerField(null=True, blank=True)
     warnings = models.JSONField(default=list, blank=True)
     imported_at = models.DateTimeField(auto_now=True)
+    published_at = models.DateTimeField(null=True, blank=True, editable=False,
+                                        help_text="First published. Moved back to draft after that, the deck stays "
+                                                  "open to its students, marked as being revised.")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["exam", "edition"], name="unique_exam_edition")]
@@ -157,6 +167,18 @@ class ExamEdition(models.Model):
 
     def __str__(self) -> str:
         return self.title or f"{self.exam.title} {self.edition}"
+
+    def save(self, *args, **kwargs):
+        if self.status != DeckStatus.DRAFT and self.published_at is None:
+            self.published_at = timezone.now()
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = {*kwargs["update_fields"], "published_at"}
+        super().save(*args, **kwargs)
+
+    @property
+    def in_revision(self) -> bool:
+        """Moved back to draft after being published: its students still see it, marked as being revised."""
+        return self.status == DeckStatus.DRAFT and self.published_at is not None
 
     @property
     def effective_board(self) -> "ExamBoard | None":
@@ -182,21 +204,22 @@ class QuestionQuerySet(models.QuerySet):
         """The only way to choose which questions a user may see (API, media files, sessions). Fails closed:
         - admins: everything;
         - a deck's owner: their whole deck, whatever its license or status;
-        - anyone else: decks they have an active AccessGrant for, unless the deck is a draft, and only questions
-          whose license may be shown to others (a grant never unlocks PRIVATE content), except a *testing*
-          grant: given by an admin to a test account, it shows the whole deck whatever its license. Testing
-          grants count outside production only (settings.TESTING_GRANTS)."""
+        - anyone else: decks they have an active AccessGrant for, unless the deck is a draft never published
+          (`open_to_students`), and only questions whose license may be shown to others (a grant never unlocks
+          PRIVATE content), except a *testing* grant: given by an admin to a test account, it shows the whole deck
+          whatever its license. Testing grants count outside production only (settings.TESTING_GRANTS).
+        Cards a deck's latest version dropped (`removed`) are seen by nobody; their history is kept."""
         if not (user and user.is_authenticated and user.is_active):
             return self.none()
         if user.is_superuser:
-            return self
+            return self.filter(removed=False)
         granted = AccessGrant.objects.active().filter(user=user, edition=OuterRef("edition"))
         rule = (Q(edition__owner=user)
-                | Q(Exists(granted), resolved_license__in=License.shareable(), edition__status__in=DeckStatus.visible()))
+                | Q(Exists(granted), open_to_students("edition__"), resolved_license__in=License.shareable()))
         if settings.TESTING_GRANTS:
             testing = granted.filter(source=AccessGrant.Source.TESTING)
-            rule |= Q(Exists(testing), edition__status__in=DeckStatus.visible())
-        return self.with_effective_license().filter(rule)
+            rule |= Q(Exists(testing), open_to_students("edition__"))
+        return self.with_effective_license().filter(rule, removed=False)
 
 
 class Question(models.Model):
@@ -219,7 +242,10 @@ class Question(models.Model):
     warnings = models.JSONField(default=list, blank=True)
     license = models.CharField(max_length=20, choices=License.choices, null=True, blank=True,
                                help_text="Overrides the edition's license for this question.")
-    locked = models.BooleanField(default=False, help_text="Edited here; re-imports leave its content alone.")
+    locked = models.BooleanField(default=False, help_text="Edited here; re-imports leave its content alone (a new "
+                                                          "version uploaded by the deck's owner replaces it).")
+    removed = models.BooleanField(default=False, help_text="Not in its deck's latest version: nobody sees it, its "
+                                                           "history is kept; back if a later version has it again.")
     explanation = models.TextField(
         blank=True, default="", help_text="Default explanation of how to solve it (Markdown + LaTeX), written by the "
                                           "question's owner. Users may override it with their own (QuestionRecord).")

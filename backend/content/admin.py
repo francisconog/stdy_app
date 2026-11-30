@@ -109,19 +109,13 @@ class OwnerScoped:
         return is_admin(request) and super().has_delete_permission(request, obj)
 
 
-class DeckForm(forms.ModelForm):
-    def clean_status(self):
-        status = self.cleaned_data["status"]
-        if status == DeckStatus.DRAFT and self.instance.pk and self.instance.grants.exists():
-            raise forms.ValidationError("Students already have access to this deck: archive it instead.")
-        return status
-
-
 class DeckUploadForm(forms.Form):
     deck = forms.ModelChoiceField(queryset=ExamEdition.objects.none(), required=False,
                                   empty_label="— a new deck —",
-                                  help_text="To update a deck you uploaded before, choose it; its cards keep their "
-                                            "numbers, so students keep their progress.")
+                                  help_text="To update a deck you uploaded before, choose it. The new version "
+                                            "replaces the deck: cards keep their numbers, so students keep their "
+                                            "progress; edits made here are overwritten; cards it no longer has are "
+                                            "hidden (their history is kept).")
     title = forms.CharField(max_length=200, required=False,
                             help_text="Leave empty to use the deck's name in Anki (e.g. \"Criminologia\").")
     file = forms.FileField(label="Anki package (.apkg)",
@@ -137,11 +131,10 @@ class DeckUploadForm(forms.Form):
 @admin.register(ExamEdition)
 class ExamEditionAdmin(OwnerScoped, admin.ModelAdmin):
     """Exam editions and flashcard decks ("Decks" for owners)."""
-    form = DeckForm
     list_display = ["__str__", "exam", "edition", "board", "owner", "status", "n_questions", "license", "imported_at"]
     list_filter = ["exam", "status", "license", "owner", "board"]
     owner_list_filter = ["status"]
-    readonly_fields = ["imported_at"]
+    readonly_fields = ["imported_at", "published_at"]
     change_list_template = "admin/content/examedition/change_list.html"
     OWNER_EDITABLE = ["title", "status", "board"]
 
@@ -151,12 +144,12 @@ class ExamEditionAdmin(OwnerScoped, admin.ModelAdmin):
     def get_fields(self, request, obj=None):
         if is_admin(request):
             return super().get_fields(request, obj)
-        return [*self.OWNER_EDITABLE, "exam", "edition", "n_questions", "license", "imported_at"]
+        return [*self.OWNER_EDITABLE, "exam", "edition", "n_questions", "license", "imported_at", "published_at"]
 
     def get_readonly_fields(self, request, obj=None):
         if is_admin(request):
             return self.readonly_fields
-        return ["exam", "edition", "n_questions", "license", "imported_at"]
+        return ["exam", "edition", "n_questions", "license", "imported_at", "published_at"]
 
     # --- upload ---
     def get_urls(self):

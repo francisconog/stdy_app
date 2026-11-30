@@ -5,7 +5,7 @@ an ingest pipeline that turns PDFs and Anki decks into questions. Start with [RE
 
 - what each file does: [backend/docs/code-map.md](backend/docs/code-map.md);
 - tables and access rules: [backend/docs/data-layer.md](backend/docs/data-layer.md);
-- what's done and left: [ROADMAP.md](ROADMAP.md).
+- what's done and left: [ROADMAP.md](ROADMAP.md); what changed and why: [CHANGELOG.md](CHANGELOG.md).
 
 ## Running things
 
@@ -34,8 +34,8 @@ Skills:
   object answers 404.
 - **No raw SQL.**
 - **Nothing private in responses or the frontend bundle**: no settings, secrets or environment values.
-- **Licensing fails closed.** Copyrighted content (GRE) is seen only by its owner. Don't change a deck's license
-  (Amanda's decks are `private`) unless asked.
+- **Licensing fails closed.** Copyrighted content (GRE) is seen only by its owner, admins and (outside
+  production) testing grants. Don't change a deck's license (Amanda's decks are `private`) unless asked.
 
 ### Data and money
 
@@ -55,8 +55,8 @@ Skills:
 - **Environment-dependent code** reads the setting named after the behavior, not `APP_ENV`
   ([environments.md](backend/docs/environments.md)).
 - **No formatters on existing files.** Never run prettier, or another formatter, on existing files.
-- **Docs change with the code.** Update code-map, data-layer, security and the ROADMAP rows as the change
-  requires.
+- **Docs change with the code.** Update code-map, data-layer, security, the ROADMAP rows and the CHANGELOG (what
+  and why) as the change requires.
 
 ### Git
 

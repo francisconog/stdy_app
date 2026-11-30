@@ -12,7 +12,7 @@ The project has three parts:
 |---|---|---|
 | `backend/ingest/` | Pipeline: exam PDFs / Anki decks → structured questions (`exams/<edition>.json`) → subject labels | [backend/ingest/README.md](backend/ingest/README.md) |
 | `backend/` | Django + Django Ninja API + Postgres: content, roles and access, study data, admin | [backend/README.md](backend/README.md) |
-| `frontend/` | React + Vite + TanStack Query: the home page (stats), the Exams and Flashcards sections, question pages, study sessions, the account page | [frontend/README.md](frontend/README.md) |
+| `frontend/` | React + Vite + TanStack Query: the home page (stats), the Exams and Flashcards sections, question pages, study sessions, the account page, the teacher's area (Professor(a)) | [frontend/README.md](frontend/README.md) |
 
 ## Quick start
 
@@ -28,7 +28,8 @@ To open the app from another device on your Wi-Fi, set `DEV_LAN_IP` in `.env` to
 
 ## Where to look
 
-- **What's done and what's left before release:** [ROADMAP.md](ROADMAP.md).
+- **What's done and what's left before release:** [ROADMAP.md](ROADMAP.md); what changed and why:
+  [CHANGELOG.md](CHANGELOG.md).
 - **Architecture:** the parts, where data and files live, development today and the planned staging and
   production stack, with diagrams: [backend/docs/architecture.md](backend/docs/architecture.md).
 - **Development, staging and production** (`APP_ENV`): what each changes, opening the app on the local network:
@@ -49,4 +50,4 @@ To open the app from another device on your Wi-Fi, set `DEV_LAN_IP` in `.env` to
 
 `backend/data/` (exam PDFs, pipeline outputs, Anki decks) is not in git: it holds copyrighted and paid
 material. Only `taxonomy.yaml` and `LABELING_PIPELINE.md` are tracked. Copyrighted or rights-unknown content
-stays `private`: only its owner (and admins) see it.
+stays `private`: only its owner, admins and (outside production) testing grants see it.

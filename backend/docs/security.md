@@ -3,7 +3,7 @@
 What was checked, what protects the app today (and where in the code), and what is still to do, with a
 risk rating for each item. Keep this file current: when something here changes, update its row and its test.
 
-Last reviewed: 2026-10-07.
+Last reviewed: 2026-11-28.
 
 ## What we protect, and from whom
 
@@ -41,7 +41,7 @@ friends; **Medium** = fix before going public / taking payments; **Low** = good 
 | Brute-force login | Throttled per IP | Medium (see to-do) |
 | XSS (Markdown, figures) | In place | Low |
 | File upload (decks) | Validated | Low-Medium |
-| Network exposure (dev stack) | Fixed: localhost only | Low |
+| Network exposure (dev stack) | Fixed: localhost only (the app on the local network with `DEV_LAN_IP`) | Low |
 | API schema/docs exposure | Admins only | Low |
 | Licensing (copyrighted content) | Fails closed | Low |
 | Personal data (profile, address, education) | Own rows only, admins in the admin; minimal collection | Low |
@@ -53,8 +53,8 @@ friends; **Medium** = fix before going public / taking payments; **Low** = good 
 ### SQL injection: Low
 
 - **Checked**: every query goes through Django's ORM, which sends values as parameters, never as SQL text.
-  A search for `.raw(`, `.extra(`, `RawSQL`, `cursor(` and `execute(` in `accounts/`, `content/`, `study/` and
-  `config/` finds nothing (migrations excepted). Free text from users (the `q` search filter,
+  A search for `.raw(`, `.extra(`, `RawSQL`, `cursor(` and `execute(` in `accounts/`, `content/`, `study/`,
+  `teaching/` and `config/` finds nothing (migrations excepted). Free text from users (the `q` search filter,
   `content/queries.py`) is used only in `icontains` lookups.
 - **Rule**: don't add raw SQL. If it's ever unavoidable, use `params=[...]`, never string formatting.
 
@@ -68,7 +68,7 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   - admin: everything;
   - owner: their own decks (any license, any status);
   - anyone else: decks they have an active `AccessGrant` for (not revoked, not expired), unless the deck is a
-    draft, and only questions whose license may be shown to others. **A normal grant never unlocks `private`
+    draft that was never published, and only questions whose license may be shown to others. **A normal grant never unlocks `private`
     content**, so a mistaken grant on a GRE edition shows nothing.
   - the one exception, a **testing** grant (`AccessGrant.Source.TESTING`): it shows the deck whatever its
     license, for test accounts (`teste`). Only admins can give one: it isn't in the owners' form, and
@@ -87,7 +87,9 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   (`test_only_the_decks_owner_and_admins_edit_questions`).
 - **The teacher's area** (`teaching/api.py`): every deck endpoint looks the deck up among the user's own
   (`my_decks`: admins see all), so another owner's deck is a 404, never a 403 that confirms it exists. Owners
-  give access, never revoke it. Statistics are aggregates over the deck's students and are empty below
+  give access, never revoke it. The per-deck endpoints don't check the role again: an owner demoted to student
+  keeps managing the decks they still own. Accepted: teachers are few and known personally, and a demotion
+  must never take a deck away from its students. Statistics are aggregates over the deck's students and are empty below
   `TEACHING_MIN_STUDENTS` (5 in production): with fewer, totals would describe identifiable people. No endpoint
   gives an owner one student's answers (`tests/test_teaching.py`).
 - **Tests**: `tests/test_access.py` (`test_visibility`, `test_testing_grants_show_private_content_and_only_admins_give_them`, `test_api_hides_other_decks`,
@@ -123,8 +125,15 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   the owner's decks, so posting another deck's id is rejected.
 - List filters that would list every deck (by edition) are replaced for owners, so deck names of other owners
   don't leak through the sidebar.
-- Owners pick students by **exact** username or e-mail (`OwnerGrantForm`); they can't browse the user list.
-- A deck with students can't be moved back to draft (that would cut them off): archive instead.
+- Owners pick students by **exact** username or e-mail (`OwnerGrantForm`, and `add_student` in
+  `teaching/api.py`); they can't browse the user list.
+- **Students are never cut off** by what happens to a deck or its teacher: a deck moved back to draft after
+  being published stays open to its students, marked as being revised (`ExamEdition.published_at`); archived,
+  it takes nobody new; a demoted or deactivated teacher's decks stay open; a deck with access grants can't be
+  deleted (`AccessGrant.edition` is `PROTECT`). A new version uploaded by the owner replaces the cards: cards
+  it dropped are hidden from everyone (`Question.removed`), their history kept. Tests:
+  `test_a_deck_with_students_goes_back_to_draft_and_they_keep_it`,
+  `test_students_keep_a_deck_whatever_happens_to_its_teacher`, `test_a_new_version_replaces_the_deck`.
 - **Revoking someone's access to the app**: untick "active" on the user (admins only). Deactivated users are
   logged out on their next request (Django refuses inactive users) and see nothing (`visible_to`).
 - **Tests**: `test_owner_admin_shows_only_their_decks`, `test_owner_can_give_access_but_not_revoke_it`,
@@ -132,8 +141,9 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 
 ### Secrets and the frontend: Low
 
-- **Checked**: Vite only puts variables named `VITE_*` into the browser bundle; there are none, and the code
-  never reads `import.meta.env`. `BACKEND_URL` is read by `vite.config.ts` (the dev proxy), which runs in Node,
+- **Checked**: Vite only puts variables named `VITE_*` into the browser bundle; the only one is
+  `VITE_USE_POLLING` (a dev flag, not a secret), and the code never reads `import.meta.env`.
+  `BACKEND_URL` is read by `vite.config.ts` (the dev proxy), which runs in Node,
   not in the browser. The production build (`frontend/dist`) contains no secret (searched for the secret key,
   database password and API key names).
 - **Dev server**: requests outside the app are refused: `/@fs/app/.env`, `/@fs/app/backend/...` and
@@ -145,27 +155,37 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 
 ### Authentication, sessions and CSRF: Low
 
-- Session cookie: `HttpOnly`, `SameSite=Lax`, `Secure` when not in debug. Login rotates the session.
+- Session cookie: `HttpOnly`, `SameSite=Lax`, `Secure` whenever HTTPS is on (`DJANGO_HTTPS`: on outside
+  development, always on in production). Login rotates the session.
 - CSRF: every unsafe API call needs the `X-CSRFToken` header (Django Ninja `django_auth`); login checks it
   explicitly (`accounts/api.py`), which also prevents login CSRF. The admin uses Django's CSRF forms.
 - Passwords: Django's validators (similarity, length, common passwords, numeric), PBKDF2 hashing.
 - **Brute force: Medium**: `/api/auth/login` allows 10 attempts per minute per IP (`LoginThrottle`,
-  `DJANGO_LOGIN_THROTTLE_RATE`); the 11th gets 429. Test: `test_login_is_throttled`. Limits: the count is per
-  process (local memory cache) and per IP, so a distributed attack isn't stopped, and the admin login
-  (`/admin/login/`) isn't throttled. See the to-do.
+  `DJANGO_LOGIN_THROTTLE_RATE`); the 11th gets 429. **The IP is the one the proxy saw** (`NINJA_NUM_PROXIES`,
+  `DJANGO_NUM_PROXIES`: 0 in development, `REMOTE_ADDR`; 1 behind nginx, the address nginx appended to
+  `X-Forwarded-For`). It was bypassable until 2026-11-28: with the setting unset, Ninja keyed on the whole
+  `X-Forwarded-For` header, which a client can change on every attempt. Tests: `test_login_is_throttled`,
+  `test_login_throttle_ignores_a_forged_forwarded_for`. Limits: the count is per process (local memory cache)
+  and per IP, so a distributed attack isn't stopped, and the admin login (`/admin/login/`) isn't throttled.
+  See the to-do.
 
 ### XSS: Low
 
 - Question text, explanations (including owners' and students' own) are Markdown rendered by `react-markdown`
   (`frontend/src/components/Markdown.tsx`) **without** raw HTML (no `rehype-raw`): HTML in the text is shown
-  as text. Links go through react-markdown's URL filter (`javascript:` is dropped). KaTeX runs with `trust`
+  as text, except three exact tags without attributes (`<span class="c-<color>">`, `<mark class="hl-<color>">`,
+  `<u>`) from a fixed palette, which `rehypeInlineStyles` (`frontend/src/lib/markdown.ts`) makes into elements
+  (`MarkdownStyles.test.tsx`).
+  Links go through react-markdown's URL filter (`javascript:` is dropped). KaTeX runs with `trust`
   off, so `\href`/`\url` can't produce script links.
-- Anki HTML is converted to Markdown at import (`ingest/sources/anki_cards/apkg.py`), never stored as HTML.
+- Anki HTML is converted to Markdown at import (`ingest/sources/anki_cards/apkg.py`), keeping only those three
+  tags (colors, highlights, underlines).
 - Figures: served with a sandboxing CSP (see media).
 
 ### File uploads (decks): Low-Medium
 
-`content/decks.py`, through the admin's "Upload an Anki deck" (owners and admins only):
+`content/decks.py`, through the admin's "Upload an Anki deck" or the teacher's area (`/api/teaching/decks`,
+`.../upload`), owners and admins only:
 
 - `.apkg` only; at most 200 MB; it must be a zip; at most 50,000 files, 1 GB unpacked, and no file expanding
   more than 200× (zip bombs): checked **before** anything parses it (`check_package`).
@@ -175,15 +195,17 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 - The collection inside is a SQLite database, opened from a temporary copy; a broken one is reported as an
   upload error. Residual risk: parsing runs in the web process; uploads come from trusted owners only.
 - The uploader must confirm they hold the rights. New decks are drafts (invisible to students) until
-  published.
+  first published.
 - **Tests**: `test_owner_uploads_a_deck` (including another owner's deck as target and the rights box),
-  `test_upload_rejects_bad_files`.
+  `test_upload_rejects_bad_files`, `test_uploading_through_the_api`.
 
 ### Network exposure (development): Low
 
 - **Found**: the database (password `stdy`), Django and Vite listened on every network interface, so other
   devices on the network could reach them, depending on the firewall.
-- **Fix**: `docker-compose.yml` publishes all three on `127.0.0.1` only. Run `docker compose up -d` once to
+- **Fix**: `docker-compose.yml` publishes all three on `127.0.0.1` only, except that `DEV_LAN_IP` (development
+  only) opens the app on purpose to the local network, and with it the API through Vite's proxy.
+  Run `docker compose up -d` once to
   apply it to a running stack.
 
 ### API schema and docs: Low
@@ -195,7 +217,8 @@ Test: `test_api_docs_are_for_admins`.
 ### Licensing: Low
 
 `License.from_rights` maps anything unknown to `private` (fails closed); `visible_to` never shows `private`
-content to anyone but its owner and admins; anything sold must come from `for_paid_decks()` (never `private` or
+content to anyone but its owner and admins (and, outside production only, test accounts with a testing grant);
+anything sold must come from `for_paid_decks()` (never `private` or
 `owned`). Tests: `tests/test_app.py` (licensing), `test_visibility`.
 
 ### Personal data: Low
@@ -207,7 +230,7 @@ Users' personal information (name, birth date, phone, address, education, goals)
   `test_each_user_sees_only_their_own`.
 - **Kept apart**: the data lives in `accounts_profile`, `accounts_education` and `accounts_targetexam`, not on the
   login table. In the admin it's only on the user screen, which owners can't open (they have no user
-  permissions); the grant form shows owners a username, nothing else.
+  permissions); owners see a student's username and display name (preferred or first name), nothing else.
 - **Minimal collection**: everything is optional. The CPF isn't collected, and the address isn't required, until
   payments need them (at checkout).
 - **Account takeover**: changing the e-mail or the password needs the current password, throttled per user at
@@ -239,10 +262,10 @@ Not done yet, most urgent first.
 | 8 | Password reset and e-mail verification flows | Medium | Before self-registration |
 | 9 | Dependency audits in CI: `pip-audit`, `npm audit` | Medium | |
 | 10 | Logging and alerts: failed logins, grants given/revoked, uploads (admin's LogEntry covers admin edits only) | Low-Medium | |
-| 11 | Session lifetime: shorter `SESSION_COOKIE_AGE`, logout everywhere on password change | Low | Django default is 2 weeks |
+| 11 | Session lifetime: shorter `SESSION_COOKIE_AGE` | Low | Django default is 2 weeks |
 | 12 | Parse uploads in a background worker / separate process | Low | Owners are trusted today |
 | 13 | Database user with least privilege for the app (no superuser) and encrypted backups | Low | At deployment. Backups cover the database and the figure and deck-upload volumes (`MEDIA_ROOT`, `INGEST_DATA_DIR`: the app writes uploaded decks there), stored off the server ([architecture.md](architecture.md#staging-and-production-planned)) |
-| 14 | Account existence can be learned: owners' grant form (username/e-mail), and changing one's e-mail to an address in use | Low | Owners are trusted; the e-mail change needs the password and is throttled. Revisit with sign-up (answer the same way whether or not the address exists, and confirm by e-mail) |
+| 14 | Account existence can be learned: owners' grant form and the teacher's area (username/e-mail), and changing one's e-mail to an address in use | Low | Owners are trusted; the e-mail change needs the password and is throttled. Revisit with sign-up (answer the same way whether or not the address exists, and confirm by e-mail) |
 | 15 | Testing grants open private content to their account | Low | Done for production: they can't be given there and open nothing (`TESTING_GRANTS`). They remain in development and staging, where only test data should live |
 | 16 | Personal data rights (LGPD): download my data, delete my account; a privacy notice saying what is collected and why | Medium | Before the app is public |
 | 17 | CPF and billing address at checkout: validate the CPF check digits, store only what the payment provider and invoices need | Medium | With payments (#7) |

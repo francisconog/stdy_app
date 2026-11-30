@@ -1,7 +1,7 @@
 # ingest — exam extraction and labeling pipeline
 
-Turns past exams (PDFs) into structured, labeled questions. Independent of Django: a later management
-command imports `data/<exam>/exams/*.json` and `data/<exam>/labels/*.json`.
+Turns past exams (PDFs) into structured, labeled questions. Independent of Django: `manage.py import_ingest`
+(`content/management/commands/import_ingest.py`) imports `data/<exam>/exams/*.json` and `data/<exam>/labels/*.json`.
 
 ```
 python -m ingest exams                                   # registered exam families
@@ -12,6 +12,8 @@ python -m ingest label    --exam poscomp --edition 2026 --model <openrouter-id> 
 python -m ingest evaluate --exam poscomp --edition 2026
 python -m ingest review   --exam poscomp --edition 2026
 python -m ingest set-label --exam poscomp --edition 2026 --question 12 --subject mat.ga.vetores
+python -m ingest export-batch --exam poscomp --edition 2026      # a file to label in a Claude Code session
+python -m ingest import-labels --exam poscomp --edition 2026 --file <labels.json> [--as-human]
 ```
 
 `--exam` is required (`exams` lists them); set `INGEST_EXAM=poscomp` to preset it. `--edition` (alias `--year`) takes `2026`,
@@ -24,6 +26,7 @@ python -m ingest set-label --exam poscomp --edition 2026 --question 12 --subject
 | 1 | `extract` | `raw/<edition>/*.pdf` -> markdown, figures, answer key JSON (same folder) | only with `--llm` / `--fix-equations` |
 | 2 | `parse` | extracted files -> `exams/<edition>.json` (format: `model.py`) | no |
 | 3 | `label` | exams -> `labels/<edition>.json`, raw replies cached in `cache/labels/` | yes |
+| 3b | `export-batch` → label in a Claude Code session → `import-labels` | instead of `label`: `batches/batch_<edition>.md` -> `labels/<edition>.json` (`labeled_by: claude-code`, or `human` with `--as-human`) | no paid LLM |
 | 4 | `evaluate` | labels vs `gold/labels_<edition>.json` | no |
 | 5 | `review` | -> `review/<edition>.md`; corrections via `set-label` (`labeled_by: human`) | no |
 
@@ -47,7 +50,7 @@ export OPENROUTER_API_KEY=sk-or-...            # extract --llm/--fix-equations a
 python -m ingest validate-taxonomy --exam <exam>
 
 # 1. PDFs -> markdown, figures and answer key JSON in raw/<edition>/
-python -m ingest extract --exam <exam> --all                     # free dry run: says which pages/files need --llm
+python -m ingest extract --exam <exam> --all                     # free run (no LLM): extracts what the text layer allows and says which pages/files need --llm
 python -m ingest extract --exam <exam> --all --llm [--fix-equations]
 
 # 2. -> exams/<edition>.json. Read the warnings it prints before labeling
@@ -75,7 +78,7 @@ Who owns what is imported (only owners, admins and granted users see a deck):
   admins see them. Pass `--owner <username>` on its first import (e.g. `--owner francisco`); later editions
   then follow it. To fix an import made without it, set the owner on each edition in the admin (Decks).
 - **Flashcard decks** are someone's product: the importer never guesses their owner. They belong to whoever
-  uploads them in the admin, or to `--owner`.
+  uploads them (teacher's area or admin), or to `--owner`.
 - **Test accounts** see new editions only after `python manage.py grant_access --user <test user> --testing`
   is run again (it skips the grants they already have).
 
@@ -176,6 +179,9 @@ from the sub-decks: `python -m ingest import-labels --exam anki_cards --edition 
 data/anki_cards/raw/1/deck_labels.json --as-human` instead of `label`. Colors, highlights and underlines in the
 cards are kept, mapped to a small palette the app draws in both themes (`apkg.py`); re-running `extract --force`
 and `parse` for `anki_cards` costs nothing.
+A card's number follows its Anki note (`card_numbers`, the `numbers` map in `cards.json`): a new version of a
+deck keeps each card's number, new cards get new ones, and a dropped card's number is never reused, so
+students' progress stays on the right card.
 
 ## Adding an exam family
 

@@ -48,7 +48,9 @@ class TeachingDeckOut(Schema):
     exam: str
     edition: str
     title: str
-    status: str = SchemaField(description="draft (only you see it) | published | archived (no new students)")
+    status: str = SchemaField(description="draft (only you see it; once published, your students keep it, marked as "
+                                          "being revised) | published | archived (no new students)")
+    in_revision: bool = SchemaField(description="Moved back to draft after being published: students still see it")
     license: str
     students_can_see: bool = SchemaField(description="Its license lets students with access see it (else only "
                                                      "the owner and admins do)")
@@ -60,9 +62,9 @@ class TeachingDeckOut(Schema):
 
 def deck_out(deck: ExamEdition) -> dict:
     return {"id": deck.pk, "exam": deck.exam_id, "edition": deck.edition, "title": deck.title or deck.edition,
-            "status": deck.status, "license": deck.license,
+            "status": deck.status, "in_revision": deck.in_revision, "license": deck.license,
             "students_can_see": deck.license in License.shareable(),
-            "cards": deck.questions.count(), "students": students_of(deck).count(),
+            "cards": deck.questions.filter(removed=False).count(), "students": students_of(deck).count(),
             "owner": deck.owner.display_name if deck.owner else None, "imported_at": deck.imported_at}
 
 

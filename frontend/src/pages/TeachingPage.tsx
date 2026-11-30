@@ -49,8 +49,11 @@ export function TeachingPage() {
               <li key={d.id} className="card deck">
                 <h2>{d.title}</h2>
                 <p className="deck-counts">
-                  <span className={`tag status-${d.status}`} title={m.statusHints[d.status]}>
-                    {m.statuses[d.status] ?? d.status}
+                  <span
+                    className={`tag status-${d.status}`}
+                    title={d.in_revision ? m.revisionHint : m.statusHints[d.status]}
+                  >
+                    {d.in_revision ? m.inRevision : (m.statuses[d.status] ?? d.status)}
                   </span>{" "}
                   <span className="muted">{m.counts(d.cards, d.students)}</span>
                 </p>
@@ -202,7 +205,10 @@ function DeckSettings({ deck }: { deck: Deck }) {
               onChange={() => update.mutate({ status: s })}
             />
             <span>
-              <strong>{m.statuses[s]}</strong> <span className="muted">· {m.statusHints[s]}</span>
+              <strong>{m.statuses[s]}</strong>{" "}
+              <span className="muted">
+                · {s === "draft" && (deck.in_revision || deck.status !== "draft") ? m.revisionHint : m.statusHints[s]}
+              </span>
             </span>
           </label>
         ))}

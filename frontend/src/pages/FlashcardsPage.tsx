@@ -90,6 +90,7 @@ function DeckList({ decks }: { decks: Deck[] }) {
         {decks.map((d) => (
           <li key={`${d.exam}/${d.edition}`} className="card deck">
             <h2>{d.title}</h2>
+            {d.in_revision && <InRevision />}
             <p className="deck-counts">
               <span className={d.due ? "due" : "muted"}>{t.decks.due(d.due)}</span>
               {d.learning > 0 && <span className="muted">{t.decks.learning(d.learning)}</span>}
@@ -159,6 +160,7 @@ function DeckCards({ deck }: { deck: Deck }) {
       <section className="card study-panel">
         <div>
           <h1 className="deck-title">{deck.title}</h1>
+          {deck.in_revision && <InRevision />}
           <p className="muted">
             {!narrowed
               ? t.decks.deckCounts(deck.due, deck.new, deck.cards)
@@ -213,5 +215,17 @@ function DeckCards({ deck }: { deck: Deck }) {
         noun="card"
       />
     </div>
+  );
+}
+
+/** Its teacher moved the deck back to draft to revise it: students keep it, and are told cards may change. */
+function InRevision() {
+  const t = useT().decks;
+  return (
+    <p>
+      <span className="tag warn" title={t.inRevisionHint}>
+        {t.inRevision}
+      </span>
+    </p>
   );
 }

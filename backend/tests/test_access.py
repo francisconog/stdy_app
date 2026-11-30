@@ -86,8 +86,10 @@ def test_visibility(world):
     ExamEdition.objects.filter(pk=decks["ana"].pk).update(status=DeckStatus.ARCHIVED)
     assert visible(users["stu"]) == {"penal"}  # archived: who has access keeps it
     ExamEdition.objects.filter(pk=decks["ana"].pk).update(status=DeckStatus.DRAFT)
-    assert visible(users["stu"]) == set()  # drafts: owner only
-    ExamEdition.objects.filter(pk=decks["ana"].pk).update(status=DeckStatus.PUBLISHED)
+    assert visible(users["stu"]) == {"penal"}  # back to draft after being published: its students keep it
+    ExamEdition.objects.filter(pk=decks["ana"].pk).update(published_at=None)
+    assert visible(users["stu"]) == set()  # a draft never published: owner only
+    ExamEdition.objects.filter(pk=decks["ana"].pk).update(status=DeckStatus.PUBLISHED, published_at=timezone.now())
 
     AccessGrant.objects.filter(pk=grant.pk).update(expires_at=timezone.now() - timedelta(minutes=1))
     assert visible(users["stu"]) == set()  # expired
@@ -191,9 +193,12 @@ def test_owner_can_give_access_but_not_revoke_it(world):
     r = ana.post("/admin/content/accessgrant/", {"action": "revoke", "_selected_action": [grant.pk]})
     grant.refresh_from_db()
     assert grant.revoked_at is None
-    # a deck with students can't go back to draft (it would cut them off)
+    # a deck with students may go back to draft: they keep it, marked as being revised
     r = ana.post(f"/admin/content/examedition/{decks['ana'].pk}/change/", {"title": "Penal", "status": "draft"})
-    assert r.status_code == 200 and "archive it instead" in r.content.decode()
+    assert r.status_code == 302
+    decks["ana"].refresh_from_db()
+    assert decks["ana"].in_revision and visible(users["stu"]) == {"penal"}
+    ExamEdition.objects.filter(pk=decks["ana"].pk).update(status=DeckStatus.PUBLISHED)
 
     admin = client_for(users["admin"])
     admin.post("/admin/content/accessgrant/", {"action": "revoke", "_selected_action": [grant.pk]})
@@ -273,6 +278,25 @@ def test_login_is_throttled(settings):
     statuses = [c.post("/api/auth/login", json.dumps({"username": "u", "password": "wrong"}),
                        content_type="application/json").status_code for _ in range(12)]
     assert statuses[:10] == [400] * 10 and statuses[10:] == [429, 429]
+
+
+def test_login_throttle_ignores_a_forged_forwarded_for(settings):
+    """A new X-Forwarded-For on every attempt doesn't reset the count (it did while NINJA_NUM_PROXIES was unset)."""
+    User.objects.create_user("u", password="right-password")
+    c = Client()
+
+    def attempt(i, forwarded):
+        return c.post("/api/auth/login", json.dumps({"username": "u", "password": "wrong"}),
+                      content_type="application/json", HTTP_X_FORWARDED_FOR=forwarded.format(i=i)).status_code
+
+    settings.NINJA_NUM_PROXIES = 0  # development: REMOTE_ADDR, the header ignored
+    assert [attempt(i, "10.0.0.{i}") for i in range(12)][10:] == [429, 429]
+    from django.core.cache import cache
+    cache.clear()
+    settings.NINJA_NUM_PROXIES = 1  # behind nginx: the address nginx appended, after whatever the client sent
+    assert [attempt(i, "10.0.0.{i}, 203.0.113.7") for i in range(12)][10:] == [429, 429]
+    cache.clear()
+    assert attempt(0, "203.0.113.8") == 400  # another client still gets in
 
 
 def test_api_docs_are_for_admins(world):
@@ -364,9 +388,9 @@ def test_testing_grants_show_private_content_and_only_admins_give_them(world):
     assert visible(stu) == set()  # a normal grant: private stays hidden
     AccessGrant.objects.create(user=stu, edition=decks["gre"], source=AccessGrant.Source.TESTING)
     assert visible(stu) == {"gr0568"}
-    ExamEdition.objects.filter(pk=decks["gre"].pk).update(status=DeckStatus.DRAFT)
-    assert visible(stu) == set()  # drafts stay hidden
-    ExamEdition.objects.filter(pk=decks["gre"].pk).update(status=DeckStatus.PUBLISHED)
+    ExamEdition.objects.filter(pk=decks["gre"].pk).update(status=DeckStatus.DRAFT, published_at=None)
+    assert visible(stu) == set()  # drafts never published stay hidden
+    ExamEdition.objects.filter(pk=decks["gre"].pk).update(status=DeckStatus.PUBLISHED, published_at=timezone.now())
 
     # owners can't give testing access: not in their form, and refused by the model
     r = client_for(users["ana"]).post("/admin/content/accessgrant/add/",

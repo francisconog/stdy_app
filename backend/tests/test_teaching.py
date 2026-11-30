@@ -6,9 +6,10 @@ from datetime import date, timedelta
 import pytest
 from django.utils import timezone
 
-from content.models import AccessGrant, DeckStatus, ExamEdition, License
+from content.models import AccessGrant, DeckStatus, ExamEdition, License, Question
 from study.models import Attempt
-from tests.test_access import User, apkg, client_for, world  # noqa: F401 (world is a fixture)
+from tests.test_access import User, apkg, client_for, visible, world  # noqa: F401 (world is a fixture)
+from tests.test_anki_cards import NOTES
 
 pytestmark = pytest.mark.django_db
 
@@ -28,7 +29,7 @@ def test_decks_are_the_owners_own(world):
     assert [d["edition"] for d in listed] == ["penal"]  # not bia's deck, not exam editions
     assert listed[0] | {"imported_at": None} == {
         "id": decks["ana"].pk, "exam": "anki_cards", "edition": "penal", "title": "Penal", "status": "published",
-        "license": "sellable", "students_can_see": True, "cards": 2, "students": 0, "owner": "ana",
+        "in_revision": False, "license": "sellable", "students_can_see": True, "cards": 2, "students": 0, "owner": "ana",
         "imported_at": None}
     assert {d["edition"] for d in client_for(users["admin"]).get("/api/teaching/decks").json()} == {"penal", "civil"}
     assert stu.get("/api/teaching/decks").status_code == 403
@@ -127,3 +128,90 @@ def test_statistics_are_aggregate_and_need_enough_students(world, settings):
     assert [(h["number"], h["answers"], h["wrong_rate"]) for h in s["hardest"]] == [(1, 3, 0.667)]
     flat = json.dumps(s)
     assert not any(f'"{name}"' in flat for name in ("stu", "other", "username"))  # nobody's own data
+
+
+# --- students are never cut off ----------------------------------------------------------------------------
+def test_a_deck_with_students_goes_back_to_draft_and_they_keep_it(world):
+    """Back to draft after being published, a deck is being revised: its students keep it, marked as such."""
+    users, decks, _ = world
+    ana, stu = client_for(users["ana"]), client_for(users["stu"])
+    AccessGrant.objects.create(user=users["stu"], edition=decks["ana"])
+    r = patch(ana, f"/api/teaching/decks/{decks['ana'].pk}", {"status": "draft"})
+    assert r.status_code == 200 and r.json()["status"] == "draft" and r.json()["in_revision"] is True
+    [listed] = stu.get("/api/study/decks").json()
+    assert (listed["edition"], listed["in_revision"], listed["cards"]) == ("penal", True, 2)
+    assert stu.get("/api/questions/anki_cards-penal-001").json()["deck_in_revision"] is True
+    patch(ana, f"/api/teaching/decks/{decks['ana'].pk}", {"status": "published"})
+    assert stu.get("/api/study/decks").json()[0]["in_revision"] is False
+
+    # a deck never published is still its owner's alone, even for students already given access
+    fresh = ExamEdition.objects.create(exam_id="anki_cards", edition="novo", owner=users["ana"],
+                                       license=License.SELLABLE, status=DeckStatus.DRAFT)
+    Question.objects.create(uid="anki_cards-novo-001", edition=fresh, number=1, stem="x", answer="A")
+    AccessGrant.objects.create(user=users["stu"], edition=fresh)
+    assert fresh.published_at is None and not fresh.in_revision
+    assert [d["edition"] for d in stu.get("/api/study/decks").json()] == ["penal"]
+
+
+def test_students_keep_a_deck_whatever_happens_to_its_teacher(world):
+    users, decks, _ = world
+    stu = users["stu"]
+    AccessGrant.objects.create(user=stu, edition=decks["ana"])
+    ExamEdition.objects.filter(pk=decks["ana"].pk).update(status=DeckStatus.ARCHIVED)  # stopped selling it
+    assert visible(stu) == {"penal"}
+    users["ana"].role = "student"  # no longer a teacher
+    users["ana"].save()
+    assert visible(stu) == {"penal"}
+    users["ana"].is_active = False  # account closed
+    users["ana"].save()
+    assert visible(stu) == {"penal"}
+    # and the deck can't be deleted while it has students (the grants protect it)
+    admin = client_for(users["admin"])
+    r = admin.post(f"/admin/content/examedition/{decks['ana'].pk}/delete/", {"post": "yes"})
+    assert r.status_code == 200 and ExamEdition.objects.filter(pk=decks["ana"].pk).exists()
+    assert visible(stu) == {"penal"}
+
+
+NOTE_2 = NOTES[2]  # note id 200: card 2
+
+
+def test_a_new_version_replaces_the_deck(world, tmp_path):
+    """Like a catalog: the new version wins (content, edits made in the app), cards it dropped are hidden with
+    their history kept, and every card keeps its number, so progress stays on the right card."""
+    users, _, _ = world
+    ana, stu = client_for(users["ana"]), client_for(users["stu"])
+    r = ana.post("/api/teaching/decks", {"file": apkg(tmp_path), "title": "Criminologia", "rights": "true"})
+    deck = ExamEdition.objects.get(pk=r.json()["deck"]["id"])
+    patch(ana, f"/api/teaching/decks/{deck.pk}", {"status": "published"})
+    AccessGrant.objects.create(user=users["stu"], edition=deck)
+    card = {n: deck.questions.get(number=n) for n in (1, 2, 3)}
+    answer(users["stu"], card[2], True)
+    # the teacher edits card 1 in the app (statement and default explanation)
+    Question.objects.filter(pk=card[1].pk).update(stem="Edited in the app", locked=True)
+    Question.objects.filter(pk=card[1].pk).update(explanation="Mine", explanation_updated_by=users["ana"])
+
+    # version 2: note 200 (card 2) deleted in Anki, note 300 (card 3) changed, a new note added
+    changed = [(300, NOTES[0][1], [NOTES[0][2][0], "Terceira, reescrita. CERTO ou ERRADO.", "ERRADO. Agora não."]),
+               NOTES[1], (400, "Teorias Criminológicas", ["CRIMINOLOGIA", "Nova assertiva. CERTO ou ERRADO.",
+                                                          "CERTO. Nova."])]
+    r = ana.post(f"/api/teaching/decks/{deck.pk}/upload", {"file": apkg(tmp_path, changed), "rights": "true"})
+    assert r.status_code == 200, r.content
+    by_number = {q.number: q for q in deck.questions.all()}
+    assert set(by_number) == {1, 2, 3, 4}  # the new card is 4: number 2 isn't reused
+    assert by_number[2].removed and by_number[2].uid == card[2].uid
+    assert "Terceira, reescrita" in by_number[3].stem and by_number[3].answer == "B"
+    assert "labelling approach" in by_number[1].stem and not by_number[1].locked  # the new version won
+    assert by_number[1].explanation_updated_by is None and "Seletivo" in by_number[1].explanation
+    listed = {q["number"] for q in stu.get(f"/api/questions?exam=anki_cards&edition={deck.edition}").json()["items"]}
+    assert listed == {1, 3, 4}
+    assert stu.get(f"/api/questions/{card[2].uid}").status_code == 404
+    assert ana.get("/api/teaching/decks").json()[0]["cards"] == 3
+    assert Attempt.objects.filter(user=users["stu"], question=card[2]).exists()  # history kept
+
+    # version 3 brings card 2 back, with its history
+    r = ana.post(f"/api/teaching/decks/{deck.pk}/upload", {"file": apkg(tmp_path, [*changed, NOTE_2]),
+                                                           "rights": "true"})
+    assert r.status_code == 200
+    assert not deck.questions.get(number=2).removed
+    assert stu.get(f"/api/questions/{card[2].uid}").status_code == 200
+    assert Attempt.objects.filter(user=users["stu"], question=card[2]).count() == 1

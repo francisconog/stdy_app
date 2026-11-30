@@ -8,7 +8,9 @@ are; the rest of the Fundamentação is the question's default explanation.
 `extract` (free, no LLM) converts the notes' HTML to Markdown and writes raw/<edition>/cards.json, the images to
 raw/<edition>/images/, and raw/<edition>/deck_labels.json: the subject of each card from its sub-deck
 (config.SUBJECTS), for `import-labels --as-human` instead of paying for `label`. Questions are numbered by note
-creation time, so cards added to the deck later get new numbers at the end and existing numbers stay put.
+creation time, and a number follows its note from one version of the deck to the next (`numbers` in cards.json:
+every note id ever seen): cards added later get new numbers at the end, a deleted card's number is never reused,
+and the other cards keep theirs, so students' progress stays on the right card.
 """
 import hashlib
 import re
@@ -104,6 +106,23 @@ def split_verdict(justification: str) -> tuple[str | None, str]:
     return word, rest.strip()
 
 
+def card_numbers(notes, previous: dict | None) -> dict[str, int]:
+    """Note id -> card number. Notes the previous version had keep their numbers (`numbers`, or its cards for a
+    cards.json written before it was kept); new ones get the next numbers, in creation order. The map keeps every
+    note ever seen, so a deleted card's number isn't given to another one."""
+    numbers: dict[str, int] = {}
+    if previous:
+        numbers = {k: int(v) for k, v in (previous.get("numbers") or {}).items()}
+        for c in previous.get("cards", []):
+            numbers.setdefault(str(c["note_id"]), c["number"])
+    last = max(numbers.values(), default=0)
+    for n in notes:
+        if str(n.id) not in numbers:
+            last += 1
+            numbers[str(n.id)] = last
+    return numbers
+
+
 class AnkiCardsSource(ExamSource):
     name = config.NAME
     title = config.TITLE
@@ -160,13 +179,14 @@ class AnkiCardsSource(ExamSource):
             types = sorted({n.note_type for n in package.notes if n not in notes})
             print(f"  {apkg.name}: {skipped} note(s) of other note types skipped ({', '.join(types)}): "
                   f"they lack the fields {' / '.join(wanted)}", file=sys.stderr)
-        cards = [{
-            "number": number, "note_id": n.id, "guid": n.guid, "deck": n.deck, "subdeck": subdeck(n.deck),
+        numbers = card_numbers(notes, read_json(out) if out.is_file() else None)
+        cards = sorted(({
+            "number": numbers[str(n.id)], "note_id": n.id, "guid": n.guid, "deck": n.deck, "subdeck": subdeck(n.deck),
             "area": plain_text(n.fields.get(config.AREA_FIELD, "")) or None, "tags": n.tags,
             "statement": html_to_markdown(n.fields[config.STATEMENT_FIELD], image),
             "justification": html_to_markdown(n.fields[config.ANSWER_FIELD], image),
-        } for number, n in enumerate(notes, 1)]
-        write_json(out, {"source": apkg.name, "cards": cards})
+        } for n in notes), key=lambda c: c["number"])
+        write_json(out, {"source": apkg.name, "cards": cards, "numbers": numbers})
 
         labels, unmapped = [], {}
         for c in cards:

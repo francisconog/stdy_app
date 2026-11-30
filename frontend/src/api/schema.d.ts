@@ -1155,6 +1155,11 @@ export interface components {
             items: components["schemas"]["Item"][];
             /** Annulled */
             annulled: boolean;
+            /**
+             * Deck In Revision
+             * @description Its deck was moved back to draft by its teacher to revise it
+             */
+            deck_in_revision: boolean;
             /** Stats */
             stats: {
                 [key: string]: unknown;
@@ -1498,6 +1503,11 @@ export interface components {
              * @description Out of the learning steps
              */
             learned: number;
+            /**
+             * In Revision
+             * @description Its teacher moved it back to draft to revise it: cards may change
+             */
+            in_revision: boolean;
         };
         /** SessionOut */
         SessionOut: {
@@ -1756,9 +1766,14 @@ export interface components {
             title: string;
             /**
              * Status
-             * @description draft (only you see it) | published | archived (no new students)
+             * @description draft (only you see it; once published, your students keep it, marked as being revised) | published | archived (no new students)
              */
             status: string;
+            /**
+             * In Revision
+             * @description Moved back to draft after being published: students still see it
+             */
+            in_revision: boolean;
             /** License */
             license: string;
             /**

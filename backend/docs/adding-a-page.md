@@ -123,7 +123,8 @@ Pages call hooks, never `api` directly.
 
 ## 7. Tests
 
-- **Backend** (`tests/test_<app>.py`, using the fixtures in `conftest.py`):
+- **Backend** (`tests/test_<app>.py`, using the `world` fixture and `client_for` from `tests/test_access.py`, as
+  `test_teaching.py` does):
   - each role: anonymous 401, wrong role 403, another owner's or student's object 404;
   - the happy path;
   - each mutation's effect.
@@ -173,6 +174,7 @@ docker compose exec backend python manage.py shell -c "from accounts.models impo
 - [environments.md](environments.md) when behavior depends on `APP_ENV`.
 - [ROADMAP.md](../../ROADMAP.md): a row under "Implemented" (its commit hash goes in afterwards), or an item
   moved out of "Pending".
+- [CHANGELOG.md](../../CHANGELOG.md): what changed and why.
 
 ## 10. Commit
 

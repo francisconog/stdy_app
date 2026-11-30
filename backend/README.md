@@ -20,7 +20,7 @@ Django app (admin, JSON API at `/api`) on top of the content produced by the ing
 **Docker (simplest).** From the repo root:
 
 ```bash
-cp .env.example .env                                   # once; set DJANGO_SECRET_KEY
+cp .env.example .env                                   # once: APP_ENV=development (DJANGO_SECRET_KEY only matters outside development)
 docker compose up -d                                   # db + backend (:8000) + frontend (:5173)
 docker compose exec backend python manage.py createsuperuser
 docker compose exec backend python manage.py import_ingest   # first time, or after new ingest outputs
@@ -114,11 +114,13 @@ language too.
   `Education`, `TargetExam`) behind `/api/me` (`accounts/me.py`).
 - `content`: taxonomy (`Field` > `Course` > `Subject`, `requires` graph, names per language), `Exam` /
   `ExamEdition`, `Question` (+ `Figure`), `Label`.
-- `config/api.py` + `<app>/api.py`: the API (auth, content, study routers); see [docs/code-map.md](docs/code-map.md#api-endpoints).
+- `config/api.py` + `<app>/api.py`: the API (auth, me, content, study, teaching routers); see [docs/code-map.md](docs/code-map.md#api-endpoints).
 - `study`: per-user data with FSRS per subject (exam questions) or per card (flashcards): `Attempt`,
   `QuestionRecord`, `Card`, `ReviewLog`,
   `StudySession`, `FsrsProfile`. Write it only through `study/services.py`; the home page's numbers come from
   `study/stats.py`.
+- `teaching`: the teacher's area API (`teaching/api.py`: an owner's decks, students, uploads) and its aggregate
+  statistics (`teaching/stats.py`).
 - `config/api.py`: the Django Ninja API. Session-cookie auth (`django_auth`) with CSRF on unsafe methods.
 
 ## Content rules
@@ -128,7 +130,9 @@ language too.
   anything else -> `private`. Use `Question.objects.shareable()` for anything other users see and
   `Question.objects.for_paid_decks()` (only `public_domain` and `sellable`) for anything sold.
 - **Re-imports never undo app edits.** `import_ingest` upserts by id and deletes nothing. Questions edited
-  in the admin or with "Edit question" in the app (admins) become `locked`; labels edited in the admin become `source=app, labeled_by=human`; an
-  edition's license is only set when it is first created. All are left alone by later imports.
+  in the admin or with "Edit question" in the app (the deck's owner or an admin) become `locked`; labels edited in the admin become `source=app, labeled_by=human`; an
+  edition's license is only set when it is first created. All are left alone by later imports, except a new
+  version of a deck uploaded by its owner: it replaces the deck, edits included, and the cards it dropped are
+  marked `removed` (hidden, history kept).
 - **Figures** are copied to `MEDIA_ROOT/questions/<exam>/<edition>/`. Question markdown keeps the ingest
   path (`media/<edition>/x.png`); `Figure.ref` maps it to the stored file, so the API can rewrite links.

@@ -98,6 +98,11 @@ export function QuestionHeader({ q, extra }: { q: Schemas["QuestionDetail"]; ext
         ))}
         {q.group && <span className="tag">{t.question.sharedContext}</span>}
         {q.annulled && <span className="tag warn">{t.question.annulled}</span>}
+        {q.deck_in_revision && (
+          <span className="tag warn" title={t.decks.inRevisionHint}>
+            {t.decks.inRevision}
+          </span>
+        )}
         {q.record?.repeat && <span className="tag">{t.question.inRepeatQueue}</span>}
         {!!q.record?.times_seen && (
           <span className="muted">{t.question.answered(q.record.times_seen, !!q.record.last_correct)}</span>

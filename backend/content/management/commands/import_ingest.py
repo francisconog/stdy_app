@@ -10,6 +10,10 @@ Edits made in the app win over the files:
   - questions edited in the admin are `locked` and their content is left alone;
   - labels edited in the app (source=app) are never overwritten.
 A new edition gets the owner of the exam's other editions (all one owner; exam questions only), or `--owner`.
+
+A deck's owner uploading a new version (content/decks.py) imports with `replace`: the new version replaces the
+deck, like a catalog that changes: edits made in the app are overwritten, and cards it no longer has are
+`removed` (hidden from everyone, history kept; back if a later version has them again).
 """
 import hashlib
 from collections import Counter
@@ -45,6 +49,7 @@ def board(slug: str) -> ExamBoard:
 
 class Command(BaseCommand):
     help = __doc__.split("\n\n")[0]
+    replace = False  # a new deck version from its owner replaces the deck (content/decks.py)
 
     def add_arguments(self, parser):
         parser.add_argument("--exam", action="append", choices=list(sources.SOURCES),
@@ -160,28 +165,37 @@ class Command(BaseCommand):
         for q in data["questions"]:
             seen.add(q["uid"])
             question = existing.get(q["uid"])
-            if question and question.locked:
+            if question and question.locked and not self.replace:
+                if question.removed:  # back in the file
+                    Question.objects.filter(pk=question.pk).update(removed=False)
                 self.stats["questions locked (kept)"] += 1
                 continue
             values = {f: q.get(f) if q.get(f) is not None else Question._meta.get_field(f).get_default()
                       for f in QUESTION_FIELDS}
+            values.update(removed=False, **({"locked": False} if self.replace else {}))
             question, created = Question.objects.update_or_create(uid=q["uid"], defaults={"edition": edition, **values})
             self.stats["questions created" if created else "questions updated"] += 1
             self.import_explanation(question, q.get("explanation"))
             self.import_figures(question, q.get("figures") or [], paths)
         if missing := sorted(set(existing) - seen):
-            self.stdout.write(self.style.WARNING(f"{edition}: in the database but not in the file (kept): {missing}"))
+            if self.replace:
+                Question.objects.filter(edition=edition, uid__in=missing).update(removed=True)
+                self.stats["questions removed (not in the new version)"] += len(missing)
+            else:
+                self.stdout.write(self.style.WARNING(f"{edition}: in the database but not in the file (kept): {missing}"))
 
         if paths.labels(name).is_file():
             self.import_labels(edition, read_json(paths.labels(name)))
 
     def import_explanation(self, question: Question, text: str | None) -> None:
         """The source's explanation (Anki: the card's justification) becomes the default one, unless someone
-        saved a default explanation in the app (explanation_updated_by is set then)."""
-        if not text or question.explanation_updated_by_id is not None or question.explanation == text:
+        saved a default explanation in the app (explanation_updated_by is set then) and this isn't a new version
+        replacing the deck."""
+        edited = question.explanation_updated_by_id is not None
+        if not text or (edited and not self.replace) or (question.explanation == text and not edited):
             return
-        question.explanation = text
-        question.save(update_fields=["explanation"])
+        question.explanation, question.explanation_updated_by, question.explanation_updated_at = text, None, None
+        question.save(update_fields=["explanation", "explanation_updated_by", "explanation_updated_at"])
         self.stats["explanations imported"] += 1
 
     def import_figures(self, question: Question, figures: list[dict], paths: Paths) -> None:
