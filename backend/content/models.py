@@ -321,6 +321,7 @@ class AccessGrant(models.Model):
     def is_active(self) -> bool:
         return self.revoked_at is None and (self.expires_at is None or self.expires_at > timezone.now())
 
+
     def save(self, *args, **kwargs):
         # a testing grant opens private content: only admins (or the command line, granted_by empty) give one,
         # and never in production
@@ -335,6 +336,41 @@ class AccessGrant(models.Model):
 def figure_path(figure: "Figure", filename: str) -> str:
     edition = figure.question.edition
     return f"questions/{edition.exam_id}/{edition.edition}/{filename}"
+
+
+class DeckVersion(models.Model):
+    """One upload of a deck's Anki package: the deck's history (content/decks.py). A pending version is a preview
+    of what the upload would change, waiting for the deck's owner to apply or cancel it; an applied one is
+    numbered and kept with its package, which its owner can download."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Preview, not applied"
+        APPLIED = "applied", "Applied"
+
+    edition = models.ForeignKey(ExamEdition, on_delete=models.CASCADE, related_name="versions", verbose_name="deck")
+    number = models.PositiveSmallIntegerField(null=True, blank=True, help_text="1, 2, …; given when applied.")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+")
+    uploaded_at = models.DateTimeField(default=timezone.now)
+    applied_at = models.DateTimeField(null=True, blank=True)
+    based_on = models.PositiveSmallIntegerField(null=True, blank=True,
+                                                help_text="The deck's latest version when previewed: applying "
+                                                          "is refused if another one came in between.")
+    package = models.CharField(max_length=300, blank=True,
+                               help_text="The .apkg, relative to INGEST_DATA_DIR; empty for versions from before "
+                                         "the history was kept.")
+    changes = models.JSONField(default=dict, blank=True,
+                               help_text='{"counts": {unchanged, updated, answer_changed, new, removed}, '
+                                         '"cards": {category: [{number, uid, excerpt}]}, "overwritten_edits": n}')
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+        constraints = [models.UniqueConstraint(fields=["edition", "number"], name="unique_deck_version_number")]
+
+    def __str__(self) -> str:
+        return f"{self.edition} v{self.number or '?'}"
+
 
 
 class Figure(models.Model):

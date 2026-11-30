@@ -22,6 +22,7 @@ export const keys = {
   teachingDecks: ["teaching", "decks"] as const,
   teachingStudents: (deck: number) => ["teaching", deck, "students"] as const,
   teachingStats: (deck: number) => ["teaching", deck, "stats"] as const,
+  teachingVersions: (deck: number) => ["teaching", deck, "versions"] as const,
 };
 
 /** The two kinds of content, and the app's two sections: Exams (questions) and Flashcards (decks). */
@@ -396,37 +397,99 @@ export function useUpdateDeck(deck: number) {
   });
 }
 
-export type DeckUpload = { file: File; title?: string; rights: boolean };
+export type DeckUpload = { file: File; title?: string; rights: boolean; apply?: boolean };
 
-function uploadForm({ file, title, rights }: DeckUpload): FormData {
+function uploadForm({ file, title, rights, apply }: DeckUpload): FormData {
   const form = new FormData();
   form.append("file", file);
   if (title) form.append("title", title);
   form.append("rights", String(rights));
+  if (apply) form.append("apply", "true");
   return form;
 }
 
-/** Upload an Anki package: a new deck (a draft), or with `deck` a new version of it. */
-export function useUploadDeck(deck?: number) {
+/** Upload an Anki package as a new deck (a draft). A new version of a deck is previewed first:
+ * `usePreviewVersion`. */
+export function useUploadDeck() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (upload: DeckUpload) => {
-      const options = { body: upload as never, bodySerializer: () => uploadForm(upload) };
-      return unwrap(
-        deck === undefined
-          ? api.POST("/api/teaching/decks", options)
-          : api.POST("/api/teaching/decks/{deck_id}/upload", { ...options, params: { path: { deck_id: deck } } }),
-      );
-    },
+    mutationFn: (upload: DeckUpload) =>
+      unwrap(api.POST("/api/teaching/decks", { body: upload as never, bodySerializer: () => uploadForm(upload) })),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ["teaching"] });
       client.invalidateQueries({ queryKey: keys.decks });
       client.invalidateQueries({ queryKey: keys.exams });
-      client.invalidateQueries({ queryKey: ["questions"] });
-      client.invalidateQueries({ queryKey: ["question"] });
     },
   });
 }
+
+/** A deck's versions, newest first; a preview not applied yet comes first. */
+export function useDeckVersions(deck: number) {
+  return useQuery({
+    queryKey: keys.teachingVersions(deck),
+    queryFn: () =>
+      unwrap(api.GET("/api/teaching/decks/{deck_id}/versions", { params: { path: { deck_id: deck } } })),
+  });
+}
+
+/** After a version is applied the deck's cards change: every list showing them is refreshed. */
+function refreshDeck(client: ReturnType<typeof useQueryClient>) {
+  client.invalidateQueries({ queryKey: ["teaching"] });
+  client.invalidateQueries({ queryKey: keys.decks });
+  client.invalidateQueries({ queryKey: keys.exams });
+  client.invalidateQueries({ queryKey: ["questions"] });
+  client.invalidateQueries({ queryKey: ["question"] });
+}
+
+/** Upload a new version of a deck: applied at once (`apply`, one click), or else a preview of what it would
+ * change, nothing applied yet. */
+export function useUploadVersion(deck: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (upload: DeckUpload) =>
+      unwrap(
+        api.POST("/api/teaching/decks/{deck_id}/versions", {
+          params: { path: { deck_id: deck } },
+          body: upload as never,
+          bodySerializer: () => uploadForm(upload),
+        }),
+      ),
+    onSuccess: (_, upload) =>
+      upload.apply ? refreshDeck(client) : client.invalidateQueries({ queryKey: keys.teachingVersions(deck) }),
+  });
+}
+
+/** Apply a previewed version. */
+export function useApplyVersion(deck: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (version: number) =>
+      unwrap(
+        api.POST("/api/teaching/decks/{deck_id}/versions/{version_id}/apply", {
+          params: { path: { deck_id: deck, version_id: version } },
+        }),
+      ),
+    onSuccess: () => refreshDeck(client),
+  });
+}
+
+/** Drop a preview that wasn't applied. */
+export function useCancelVersion(deck: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (version: number) =>
+      unwrap(
+        api.DELETE("/api/teaching/decks/{deck_id}/versions/{version_id}", {
+          params: { path: { deck_id: deck, version_id: version } },
+        }),
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.teachingVersions(deck) }),
+  });
+}
+
+/** Where a version's .apkg downloads from (a plain link: the session cookie goes with it). */
+export const versionPackageUrl = (deck: number, version: number) =>
+  `/api/teaching/decks/${deck}/versions/${version}/package`;
 
 /** Who has access to a deck (not what they studied: statistics are aggregate only). */
 export function useDeckStudents(deck: number) {

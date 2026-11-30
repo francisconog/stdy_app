@@ -47,6 +47,7 @@ erDiagram
 | `content_exam` | 3 | Exam families (POSCOMP, GRE Mathematics) and flashcard decks (Anki), with their item type |
 | `content_examedition` | 28 | One sitting of an exam (a POSCOMP year, a GRE form) or one flashcard deck: license, owner, status |
 | `content_accessgrant` | per user | A student's access to a deck (given by an admin or the deck's owner) |
+| `content_deckversion` | per deck | Each upload of a deck's `.apkg`: a preview waiting to be applied, or an applied version (the deck's history) |
 | `content_question` | 1870 | Questions: statement, alternatives, answer, license override |
 | `content_figure` | 247 | Figure image files used by questions |
 | `content_label` | 1860 | The subject each question tests (one label per question) |
@@ -440,6 +441,24 @@ Students no longer see shareable content by default (e.g. POSCOMP): only what th
 
 Index (`user`, `edition`). Several grants may exist for one pair (history); one active grant is enough.
 
+### `content_deckversion`
+
+One upload of a flashcard deck's Anki package (`content/decks.py`). In the teacher's area a new version is
+applied in one click, or checked first: a preview (`pending`) of what it would change, worked out on a copy, so
+nothing changes until the owner applies it. Applying numbers it; cancelling deletes the row and its file. A new preview of a deck replaces an older one.
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `edition_id` | FK → `content_examedition` | CASCADE; the deck |
+| `number` | smallint, null | 1, 2, …, given when applied; unique per deck. Null for a preview |
+| `status` | varchar | `pending` (a preview) or `applied` |
+| `uploaded_by_id` | FK → `accounts_user`, null | SET NULL |
+| `uploaded_at`, `applied_at` | timestamp | |
+| `based_on` | smallint, null | The deck's latest version when previewed: applying is refused if another one was applied since |
+| `package` | varchar | The `.apkg`, relative to `INGEST_DATA_DIR` (`anki_cards/packages/<random>.apkg`): kept, downloadable by the deck's owner. Empty for the version 1 recorded for decks uploaded before the history existed (migration 0010) |
+| `changes` | json | `{"counts": {unchanged, updated, answer_changed, new, removed}, "overwritten_edits": n, "cards": {kind: [{number, uid, excerpt}]}, "warnings": [...]}`; cards are matched by uid (the number follows the Anki note). Updated: statement, explanation or figures changed, same answer; answer changed: the answer or annulment; new: also cards back after a version removed them. The card lists (at most 200 per kind) are kept only while it's a preview; warnings (at most 20) stay |
+
 ## Users and personal data
 
 Personal data is kept out of `accounts_user` (the login table) and is reached only through `/api/me` (the
@@ -530,7 +549,8 @@ the edition is created.
 **A new version of a deck** (its owner uploads an `.apkg` for an existing deck, `content/decks.py`) imports with
 `replace`: like a streaming catalog, the new version replaces everything. Cards keep their numbers (matched by
 their Anki note), so students keep their progress; edits made in the app and app-edited explanations are
-overwritten; cards missing from the new version get `removed` (hidden, history kept).
+overwritten; cards missing from the new version get `removed` (hidden, history kept). In the teacher's area it's
+applied in one click or previewed first; each version is kept ([`content_deckversion`](#content_deckversion)).
 
 Owners and boards set in the admin are never overwritten:
 

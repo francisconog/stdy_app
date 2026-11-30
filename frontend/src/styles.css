@@ -494,6 +494,13 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .upload-result { border: 1px dashed var(--border); border-radius: 8px; padding: 8px 12px; }
 .upload-result p { margin: 0; }
 .upload-result ul { margin: 6px 0 0; padding-left: 18px; font-size: 0.85rem; }
+.version-preview { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin-top: 10px;
+  display: grid; gap: 8px; }
+.version-preview p { margin: 0; }
+.version-preview summary { cursor: pointer; }
+.version-cards { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.9rem; }
+.version-cards .excerpt { margin-top: 2px; overflow-wrap: anywhere; }
+.change { white-space: nowrap; }
 .table-scroll { overflow-x: auto; margin-top: 10px; }
 .columns.days-30 { grid-template-columns: repeat(30, 1fr); }
 .columns.days-30 .column { width: min(12px, 70%); }

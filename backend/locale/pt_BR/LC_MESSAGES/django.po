@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 19:29+0000\n"
+"POT-Creation-Date: 2026-11-30 12:23+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -242,6 +242,18 @@ msgstr "O baralho não tem cartões."
 msgid "No cards could be read: %(reason)s"
 msgstr "Nenhum cartão pôde ser lido: %(reason)s"
 
+msgid "This version was already applied."
+msgstr "Esta versão já foi aplicada."
+
+msgid "Another version was applied since this preview: upload this one again."
+msgstr "Outra versão foi aplicada depois desta conferência: envie esta de novo."
+
+msgid "The uploaded file is gone: upload the version again."
+msgstr "O arquivo enviado não está mais disponível: envie a versão de novo."
+
+msgid "An applied version stays in the deck's history."
+msgstr "Uma versão aplicada fica no histórico do baralho."
+
 msgid "Home"
 msgstr "Início"
 
@@ -260,6 +272,9 @@ msgstr "Só professores têm baralhos para gerenciar."
 
 msgid "Confirm that you hold the rights to publish this deck."
 msgstr "Confirme que você tem os direitos para publicar este baralho."
+
+msgid "This version's file wasn't kept."
+msgstr "O arquivo desta versão não foi guardado."
 
 msgid "An archived deck takes no new students."
 msgstr "Um baralho arquivado não recebe novos alunos."

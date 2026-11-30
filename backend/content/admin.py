@@ -15,8 +15,8 @@ from django.urls import path, reverse
 from django.utils import timezone
 
 from content.decks import UploadError, upload_anki_deck
-from content.models import (AccessGrant, Course, DeckStatus, Exam, ExamBoard, ExamEdition, Field, Figure, ItemType, Label,
-                            Question, Subject)
+from content.models import (AccessGrant, Course, DeckStatus, DeckVersion, Exam, ExamBoard, ExamEdition, Field,
+                            Figure, ItemType, Label, Question, Subject)
 
 # Editing these in the admin locks the question: re-imports won't overwrite them
 QUESTION_CONTENT_FIELDS = {"stem", "alternatives", "items", "answer", "annulled", "kind", "group", "exam_section"}
@@ -128,6 +128,18 @@ class DeckUploadForm(forms.Form):
         self.fields["deck"].queryset = decks  # validated server-side: only decks this user may update
 
 
+class DeckVersionInline(admin.TabularInline):
+    """A deck's history (uploads of its .apkg): read-only; previews are applied or cancelled in the teacher's
+    area."""
+    model = DeckVersion
+    extra = 0
+    fields = readonly_fields = ["number", "status", "uploaded_by", "uploaded_at", "applied_at", "package", "changes"]
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(ExamEdition)
 class ExamEditionAdmin(OwnerScoped, admin.ModelAdmin):
     """Exam editions and flashcard decks ("Decks" for owners)."""
@@ -135,6 +147,7 @@ class ExamEditionAdmin(OwnerScoped, admin.ModelAdmin):
     list_filter = ["exam", "status", "license", "owner", "board"]
     owner_list_filter = ["status"]
     readonly_fields = ["imported_at", "published_at"]
+    inlines = [DeckVersionInline]
     change_list_template = "admin/content/examedition/change_list.html"
     OWNER_EDITABLE = ["title", "status", "board"]
 

@@ -22,6 +22,13 @@ def post(client, url, body):
     return client.post(url, json.dumps(body), content_type="application/json")
 
 
+def new_version(client, deck, file):
+    """Preview a new version of `deck`, then apply it, as the teacher's area does."""
+    r = client.post(f"/api/teaching/decks/{deck.pk}/versions", {"file": file, "rights": "true"})
+    assert r.status_code == 201, r.content
+    return client.post(f"/api/teaching/decks/{deck.pk}/versions/{r.json()['id']}/apply")
+
+
 def test_decks_are_the_owners_own(world):
     users, decks, _ = world
     ana, bia, stu = (client_for(users[u]) for u in ("ana", "bia", "stu"))
@@ -82,9 +89,9 @@ def test_uploading_through_the_api(world, tmp_path):
     new = ExamEdition.objects.get(pk=body["deck"]["id"])
     assert (new.owner, new.license) == (users["ana"], License.SELLABLE)
 
-    r = ana.post(f"/api/teaching/decks/{new.pk}/upload", {"file": apkg(tmp_path), "rights": "true"})
-    assert r.status_code == 200 and r.json()["created"] is False
-    assert ana.post(f"/api/teaching/decks/{decks['bia'].pk}/upload",
+    r = new_version(ana, new, apkg(tmp_path))
+    assert r.status_code == 200 and r.json()["status"] == "applied"
+    assert ana.post(f"/api/teaching/decks/{decks['bia'].pk}/versions",
                     {"file": apkg(tmp_path), "rights": "true"}).status_code == 404
     bad = ana.post("/api/teaching/decks", {"file": _not_a_zip(), "rights": "true"},
                    HTTP_ACCEPT_LANGUAGE="pt-BR")
@@ -194,7 +201,7 @@ def test_a_new_version_replaces_the_deck(world, tmp_path):
     changed = [(300, NOTES[0][1], [NOTES[0][2][0], "Terceira, reescrita. CERTO ou ERRADO.", "ERRADO. Agora não."]),
                NOTES[1], (400, "Teorias Criminológicas", ["CRIMINOLOGIA", "Nova assertiva. CERTO ou ERRADO.",
                                                           "CERTO. Nova."])]
-    r = ana.post(f"/api/teaching/decks/{deck.pk}/upload", {"file": apkg(tmp_path, changed), "rights": "true"})
+    r = new_version(ana, deck, apkg(tmp_path, changed))
     assert r.status_code == 200, r.content
     by_number = {q.number: q for q in deck.questions.all()}
     assert set(by_number) == {1, 2, 3, 4}  # the new card is 4: number 2 isn't reused
@@ -209,9 +216,88 @@ def test_a_new_version_replaces_the_deck(world, tmp_path):
     assert Attempt.objects.filter(user=users["stu"], question=card[2]).exists()  # history kept
 
     # version 3 brings card 2 back, with its history
-    r = ana.post(f"/api/teaching/decks/{deck.pk}/upload", {"file": apkg(tmp_path, [*changed, NOTE_2]),
-                                                           "rights": "true"})
+    r = new_version(ana, deck, apkg(tmp_path, [*changed, NOTE_2]))
     assert r.status_code == 200
     assert not deck.questions.get(number=2).removed
     assert stu.get(f"/api/questions/{card[2].uid}").status_code == 200
     assert Attempt.objects.filter(user=users["stu"], question=card[2]).count() == 1
+
+
+def test_a_new_version_is_previewed_then_applied_and_kept(world, tmp_path, settings):
+    """The teacher sees what a new version would change, card by card, before anything changes; applied
+    versions make the deck's history, with their packages; previews can be cancelled. Another owner's deck or
+    version is a 404."""
+    users, decks, _ = world
+    ana, bia = client_for(users["ana"]), client_for(users["bia"])
+    r = ana.post("/api/teaching/decks", {"file": apkg(tmp_path), "title": "Criminologia", "rights": "true"})
+    deck = ExamEdition.objects.get(pk=r.json()["deck"]["id"])
+    url = f"/api/teaching/decks/{deck.pk}/versions"
+    [first] = ana.get(url).json()
+    assert (first["number"], first["status"], first["counts"]["new"], first["uploaded_by"]) == (1, "applied", 3, "ana")
+    Question.objects.filter(edition=deck, number=1).update(stem="Edited in the app", locked=True)
+
+    # card 3 (note 300): answer flipped; card 1 (note 100): the app edit would be overwritten; card 2 (note 200)
+    # dropped; note 400 new
+    changed = [(300, NOTES[0][1], [NOTES[0][2][0], "Terceira, reescrita. CERTO ou ERRADO.", "ERRADO. Agora não."]),
+               NOTES[1], (400, "Teorias Criminológicas", ["CRIMINOLOGIA", "Nova. CERTO ou ERRADO.", "CERTO. Nova."])]
+    r = ana.post(url, {"file": apkg(tmp_path, changed), "rights": "true"})
+    assert r.status_code == 201, r.content
+    preview = r.json()
+    assert preview["status"] == "pending" and preview["number"] is None
+    assert preview["counts"] == {"unchanged": 0, "updated": 1, "answer_changed": 1, "new": 1, "removed": 1}
+    assert preview["overwritten_edits"] == 1
+    assert [c["number"] for c in preview["cards"]["answer_changed"]] == [3]
+    assert preview["cards"]["new"][0]["number"] == 4 and "Nova." in preview["cards"]["new"][0]["excerpt"]
+    assert preview["cards"]["removed"][0]["uid"] == deck.questions.get(number=2).uid
+    # nothing changed yet
+    assert deck.questions.get(number=1).stem == "Edited in the app" and not deck.questions.get(number=2).removed
+    assert deck.questions.count() == 3
+
+    # another owner can't see, apply, cancel or download it; a student has no teacher's area
+    vid = preview["id"]
+    assert bia.get(url).status_code == 404
+    assert bia.post(f"{url}/{vid}/apply").status_code == 404
+    assert bia.delete(f"{url}/{vid}").status_code == 404
+    assert bia.get(f"{url}/{vid}/package").status_code == 404
+    assert client_for(users["stu"]).get(url).status_code == 404
+    # ana can't reach bia's deck's history either
+    assert ana.get(f"/api/teaching/decks/{decks['bia'].pk}/versions").status_code == 404
+
+    # cancelled: gone, with its file
+    package = settings.INGEST_DATA_DIR / deck.versions.get(pk=vid).package
+    assert package.is_file()
+    assert ana.delete(f"{url}/{vid}").status_code == 204
+    assert not package.exists() and [v["number"] for v in ana.get(url).json()] == [1]
+
+    # a second preview replaces the first; applied, it's version 2
+    first_preview = ana.post(url, {"file": apkg(tmp_path, changed), "rights": "true"}).json()["id"]
+    vid = ana.post(url, {"file": apkg(tmp_path, changed), "rights": "true"}).json()["id"]
+    assert [v["id"] for v in ana.get(url).json()] == [vid, first["id"]]
+    assert ana.post(f"{url}/{first_preview}/apply").status_code == 404
+    r = ana.post(f"{url}/{vid}/apply")
+    assert r.status_code == 200, r.content
+    assert deck.questions.get(number=2).removed and deck.questions.get(number=4)
+    history = ana.get(url).json()
+    assert [(v["number"], v["status"]) for v in history] == [(2, "applied"), (1, "applied")]
+    assert history[0]["counts"]["answer_changed"] == 1 and history[0]["cards"] == {
+        "updated": [], "answer_changed": [], "new": [], "removed": []}
+    assert ana.post(f"{url}/{vid}/apply").json() == {"detail": "This version was already applied."}
+    assert ana.delete(f"{url}/{vid}").status_code == 422
+
+    # the package can be downloaded (the backfilled first version of an older deck has none)
+    r = ana.get(f"{url}/{vid}/package")
+    assert r.status_code == 200 and r["Content-Disposition"].endswith(f'{deck.edition}-v2.apkg"')
+    assert b"".join(r.streaming_content)[:2] == b"PK"
+
+    # a preview made before another version was applied is refused
+    stale = ana.post(url, {"file": apkg(tmp_path), "rights": "true"}).json()["id"]
+    from content.models import DeckVersion
+    DeckVersion.objects.create(edition=deck, number=3, status="applied")
+    assert ana.post(f"{url}/{stale}/apply", HTTP_ACCEPT_LANGUAGE="pt-BR").json() == {
+        "detail": "Outra versão foi aplicada depois desta conferência: envie esta de novo."}
+
+    # one click: uploaded and applied at once (the stale preview is dropped)
+    r = ana.post(url, {"file": apkg(tmp_path, [*changed, NOTE_2]), "rights": "true", "apply": "true"})
+    assert r.status_code == 201, r.content
+    assert (r.json()["status"], r.json()["number"], r.json()["counts"]["new"]) == ("applied", 4, 1)
+    assert not deck.versions.filter(status="pending").exists() and not deck.questions.get(number=2).removed

@@ -6,6 +6,23 @@ the reasons, so a later change doesn't undo a decision by accident.
 Every change a student, a teacher or a developer would notice gets an entry: what changed, then why, with its
 commit hash in the heading ("not committed" until then).
 
+## 2026-11-30
+
+### A new version of a deck in one click, or checked first; every version is kept (not committed)
+
+In the teacher's area, a new version of a deck is applied in one click ("Upload and apply"). "Check first" shows
+what it would change before anything does: how many cards are unchanged, updated (statement, explanation or
+picture), have a changed answer, are new or are removed, with the cards listed, and how many edits made in the
+app it would overwrite; then the teacher applies it or cancels. The deck page lists its versions (date, who, what
+changed), and each one's `.apkg` can be downloaded. Decks from before keep their current state as version 1,
+without its file.
+
+**Why.** An `.apkg` is a binary export: the teacher can't see what a new one changes, and a mistake reaches every
+student at once. One click is the everyday path, with no card-by-card review forced on the teacher; the optional
+check catches a wrong file or an unintended change, and the kept packages are a way back (upload an old one
+again). Cards are matched by their Anki note, not by comparing text: Amanda edits her cards in Anki, which keeps
+the note, and text matching could move progress to the wrong card when two statements differ by one word.
+
 ## 2026-11-28
 
 ### Students are never cut off from a deck (`0404ca5`)

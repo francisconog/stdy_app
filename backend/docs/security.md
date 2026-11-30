@@ -91,7 +91,9 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   keeps managing the decks they still own. Accepted: teachers are few and known personally, and a demotion
   must never take a deck away from its students. Statistics are aggregates over the deck's students and are empty below
   `TEACHING_MIN_STUDENTS` (5 in production): with fewer, totals would describe identifiable people. No endpoint
-  gives an owner one student's answers (`tests/test_teaching.py`).
+  gives an owner one student's answers (`tests/test_teaching.py`). A deck's versions are looked up among
+  that deck's (`_version`), so another owner's version, its preview or its package is a 404 too
+  (`test_a_new_version_is_previewed_then_applied_and_kept`).
 - **Tests**: `tests/test_access.py` (`test_visibility`, `test_testing_grants_show_private_content_and_only_admins_give_them`, `test_api_hides_other_decks`,
   `test_default_explanation_is_edited_by_the_decks_owner`), `tests/test_api.py` (licensing, other users'
   sessions, explanations).
@@ -185,19 +187,22 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 ### File uploads (decks): Low-Medium
 
 `content/decks.py`, through the admin's "Upload an Anki deck" or the teacher's area (`/api/teaching/decks`,
-`.../upload`), owners and admins only:
+`.../versions`), owners and admins only:
 
 - `.apkg` only; at most 200 MB; it must be a zip; at most 50,000 files, 1 GB unpacked, and no file expanding
   more than 200× (zip bombs): checked **before** anything parses it (`check_package`).
 - The file is stored as `raw/<edition>/deck.apkg`, a name we choose; the edition id comes from the title
-  through `slugify`. Media names inside the deck are sanitized (`safe_name`), so they can't escape their
+  through `slugify`. Every upload is also kept as `anki_cards/packages/<random>.apkg` under `INGEST_DATA_DIR`
+  (a deck's history): outside `MEDIA_ROOT`, so never served as a media file, only through the version download
+  for the deck's owner and admins. A preview parses the package in a temporary folder. Media names inside the deck are sanitized (`safe_name`), so they can't escape their
   folder.
 - The collection inside is a SQLite database, opened from a temporary copy; a broken one is reported as an
   upload error. Residual risk: parsing runs in the web process; uploads come from trusted owners only.
 - The uploader must confirm they hold the rights. New decks are drafts (invisible to students) until
   first published.
 - **Tests**: `test_owner_uploads_a_deck` (including another owner's deck as target and the rights box),
-  `test_upload_rejects_bad_files`, `test_uploading_through_the_api`.
+  `test_upload_rejects_bad_files`, `test_uploading_through_the_api`,
+  `test_a_new_version_is_previewed_then_applied_and_kept`.
 
 ### Network exposure (development): Low
 

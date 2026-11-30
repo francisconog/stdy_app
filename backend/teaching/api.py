@@ -1,5 +1,6 @@
 """The teacher's area ("Professor(a)" in the app): a deck owner manages their flashcard decks: upload a new deck
-or a new version, rename, publish or archive, give students access, and see aggregate statistics.
+or preview and apply a new version (the deck's history keeps each one), rename, publish or archive, give
+students access, and see aggregate statistics.
 
 Owners see only their own decks (anything else is a 404); admins see every deck. Revoking access stays with the
 admins (the admin site), as giving and revoking are kept apart until payments do both. Cards are browsed and
@@ -11,14 +12,16 @@ from typing import Literal
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from ninja import Field as SchemaField
 from ninja import File, Form, Router, Schema, Status, UploadedFile
 
-from content.decks import UploadError, upload_anki_deck
-from content.models import AccessGrant, DeckStatus, ExamEdition, ItemType, License
+from content.decks import (UploadError, apply_version, cancel_version, package_path, preview_version,
+                           upload_anki_deck)
+from content.models import AccessGrant, DeckStatus, DeckVersion, ExamEdition, ItemType, License
 from study.stats import user_tz
 from teaching.stats import deck_stats, students_of
 
@@ -119,11 +122,112 @@ def upload_deck(request, file: File[UploadedFile], title: Form[str] = "", rights
     return _upload(request, file, title, None, rights)
 
 
-@router.post("/teaching/decks/{deck_id}/upload", response={200: UploadOut, 404: Error, 422: Error})
-def upload_version(request, deck_id: int, file: File[UploadedFile], rights: Form[bool] = False):
-    """A new version of a deck: cards keep their numbers, so students keep their progress, and cards edited in
-    the app keep the edit."""
-    return _upload(request, file, "", _deck(request, deck_id), rights)
+# --- versions ------------------------------------------------------------------------------------------
+class VersionCard(Schema):
+    number: int
+    uid: str = SchemaField(description="The card's id, for its link (new cards don't have a page yet)")
+    excerpt: str
+
+
+class VersionCounts(Schema):
+    unchanged: int = 0
+    updated: int = SchemaField(0, description="Statement, explanation or figures changed; same answer")
+    answer_changed: int = SchemaField(0, description="Its answer (or annulment) changed")
+    new: int = SchemaField(0, description="New cards, and cards back after a version had removed them")
+    removed: int = SchemaField(0, description="Not in this version: hidden, their history kept")
+
+
+class VersionCards(Schema):
+    updated: list[VersionCard] = []
+    answer_changed: list[VersionCard] = []
+    new: list[VersionCard] = []
+    removed: list[VersionCard] = []
+
+
+class DeckVersionOut(Schema):
+    id: int
+    number: int | None = SchemaField(description="1, 2, …; null for a preview not applied yet")
+    status: Literal["pending", "applied"]
+    uploaded_at: datetime
+    applied_at: datetime | None
+    uploaded_by: str | None
+    counts: VersionCounts
+    cards: VersionCards = SchemaField(description="The changed cards (at most 200 per kind): previews only")
+    overwritten_edits: int = SchemaField(description="Cards edited in the app that this version overwrites")
+    warnings: list[str] = SchemaField(description="Cards skipped or read with problems (at most 20)")
+    has_package: bool = SchemaField(description="Its .apkg can be downloaded (not for versions from before the "
+                                                "history was kept)")
+
+
+def version_out(v: DeckVersion) -> dict:
+    changes = v.changes or {}
+    return {"id": v.pk, "number": v.number, "status": v.status, "uploaded_at": v.uploaded_at,
+            "applied_at": v.applied_at, "uploaded_by": v.uploaded_by.display_name if v.uploaded_by else None,
+            "counts": changes.get("counts", {}), "cards": changes.get("cards", {}),
+            "overwritten_edits": changes.get("overwritten_edits", 0), "warnings": changes.get("warnings", []),
+            "has_package": bool(v.package)}
+
+
+def _version(request, deck_id: int, version_id: int) -> DeckVersion:
+    return get_object_or_404(_deck(request, deck_id).versions.select_related("uploaded_by", "edition"),
+                             pk=version_id)
+
+
+@router.get("/teaching/decks/{deck_id}/versions", response={200: list[DeckVersionOut], 404: Error})
+def versions(request, deck_id: int):
+    """The deck's history, newest first; a preview not applied yet comes first."""
+    deck = _deck(request, deck_id)
+    return Status(200, [version_out(v) for v in deck.versions.select_related("uploaded_by")])
+
+
+@router.post("/teaching/decks/{deck_id}/versions", response={201: DeckVersionOut, 404: Error, 422: Error})
+def new_version(request, deck_id: int, file: File[UploadedFile], rights: Form[bool] = False,
+                apply: Form[bool] = False):
+    """A new version of a deck: applied at once (`apply`, one click), or else a preview of what it would change,
+    card by card, with nothing changed until it's applied. A preview replaces an earlier one of the deck."""
+    deck = _deck(request, deck_id)
+    if not rights:
+        return Status(422, {"detail": _("Confirm that you hold the rights to publish this deck.")})
+    try:
+        version = preview_version(file, deck=deck, user=request.user)
+        if apply:
+            apply_version(version)
+    except UploadError as e:
+        return Status(422, {"detail": str(e)})
+    return Status(201, version_out(DeckVersion.objects.select_related("uploaded_by").get(pk=version.pk)))
+
+
+@router.post("/teaching/decks/{deck_id}/versions/{version_id}/apply",
+             response={200: DeckVersionOut, 404: Error, 422: Error})
+def apply(request, deck_id: int, version_id: int):
+    """The deck becomes this version: like a catalog, it replaces the cards (edits made in the app included);
+    cards keep their numbers, so students keep their progress; cards it doesn't have are hidden."""
+    version = _version(request, deck_id, version_id)
+    try:
+        apply_version(version)
+    except UploadError as e:
+        return Status(422, {"detail": str(e)})
+    return Status(200, version_out(DeckVersion.objects.select_related("uploaded_by").get(pk=version.pk)))
+
+
+@router.delete("/teaching/decks/{deck_id}/versions/{version_id}", response={204: None, 404: Error, 422: Error})
+def cancel(request, deck_id: int, version_id: int):
+    """Drop a preview. Applied versions stay in the history."""
+    try:
+        cancel_version(_version(request, deck_id, version_id))
+    except UploadError as e:
+        return Status(422, {"detail": str(e)})
+    return Status(204, None)
+
+
+@router.get("/teaching/decks/{deck_id}/versions/{version_id}/package", response={404: Error})
+def package(request, deck_id: int, version_id: int):
+    """The version's .apkg, as it was uploaded: to keep, or to upload again and go back to it."""
+    version = _version(request, deck_id, version_id)
+    if (path := package_path(version)) is None:
+        return Status(404, {"detail": _("This version's file wasn't kept.")})
+    name = f"{version.edition.edition}-v{version.number}.apkg" if version.number else f"{version.edition.edition}.apkg"
+    return FileResponse(path.open("rb"), as_attachment=True, filename=name, content_type="application/octet-stream")
 
 
 # --- students ------------------------------------------------------------------------------------------

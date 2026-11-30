@@ -1951,10 +1951,10 @@
         ]
       }
     },
-    "/api/teaching/decks/{deck_id}/upload": {
-      "post": {
-        "operationId": "teaching_api_upload_version",
-        "summary": "Upload Version",
+    "/api/teaching/decks/{deck_id}/versions": {
+      "get": {
+        "operationId": "teaching_api_versions",
+        "summary": "Versions",
         "parameters": [
           {
             "in": "path",
@@ -1972,7 +1972,57 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UploadOut"
+                  "items": {
+                    "$ref": "#/components/schemas/DeckVersionOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "The deck's history, newest first; a preview not applied yet comes first.",
+        "tags": [
+          "teaching"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "teaching_api_new_version",
+        "summary": "New Version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deck_id",
+            "schema": {
+              "title": "Deck Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeckVersionOut"
                 }
               }
             }
@@ -1998,7 +2048,7 @@
             }
           }
         },
-        "description": "A new version of a deck: cards keep their numbers, so students keep their progress, and cards edited in\nthe app keep the edit.",
+        "description": "A new version of a deck: applied at once (`apply`, one click), or else a preview of what it would change,\ncard by card, with nothing changed until it's applied. A preview replaces an earlier one of the deck.",
         "tags": [
           "teaching"
         ],
@@ -2016,6 +2066,11 @@
                     "default": false,
                     "title": "Rights",
                     "type": "boolean"
+                  },
+                  "apply": {
+                    "default": false,
+                    "title": "Apply",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -2028,6 +2083,180 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/decks/{deck_id}/versions/{version_id}/apply": {
+      "post": {
+        "operationId": "teaching_api_apply",
+        "summary": "Apply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deck_id",
+            "schema": {
+              "title": "Deck Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "title": "Version Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeckVersionOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "The deck becomes this version: like a catalog, it replaces the cards (edits made in the app included);\ncards keep their numbers, so students keep their progress; cards it doesn't have are hidden.",
+        "tags": [
+          "teaching"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/decks/{deck_id}/versions/{version_id}": {
+      "delete": {
+        "operationId": "teaching_api_cancel",
+        "summary": "Cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deck_id",
+            "schema": {
+              "title": "Deck Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "title": "Version Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Drop a preview. Applied versions stay in the history.",
+        "tags": [
+          "teaching"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/decks/{deck_id}/versions/{version_id}/package": {
+      "get": {
+        "operationId": "teaching_api_package",
+        "summary": "Package",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deck_id",
+            "schema": {
+              "title": "Deck Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "title": "Version Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "The version's .apkg, as it was uploaded: to keep, or to upload again and go back to it.",
+        "tags": [
+          "teaching"
+        ],
         "security": [
           {
             "SessionAuth": []
@@ -4926,6 +5155,199 @@
           }
         },
         "title": "TeachingDeckIn",
+        "type": "object"
+      },
+      "DeckVersionOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1, 2, …; null for a preview not applied yet",
+            "title": "Number"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "applied"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          },
+          "applied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/VersionCounts"
+          },
+          "cards": {
+            "$ref": "#/components/schemas/VersionCards",
+            "description": "The changed cards (at most 200 per kind): previews only"
+          },
+          "overwritten_edits": {
+            "description": "Cards edited in the app that this version overwrites",
+            "title": "Overwritten Edits",
+            "type": "integer"
+          },
+          "warnings": {
+            "description": "Cards skipped or read with problems (at most 20)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "has_package": {
+            "description": "Its .apkg can be downloaded (not for versions from before the history was kept)",
+            "title": "Has Package",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "uploaded_at",
+          "applied_at",
+          "uploaded_by",
+          "counts",
+          "cards",
+          "overwritten_edits",
+          "warnings",
+          "has_package"
+        ],
+        "title": "DeckVersionOut",
+        "type": "object"
+      },
+      "VersionCard": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "uid": {
+            "description": "The card's id, for its link (new cards don't have a page yet)",
+            "title": "Uid",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "uid",
+          "excerpt"
+        ],
+        "title": "VersionCard",
+        "type": "object"
+      },
+      "VersionCards": {
+        "properties": {
+          "updated": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VersionCard"
+            },
+            "title": "Updated",
+            "type": "array"
+          },
+          "answer_changed": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VersionCard"
+            },
+            "title": "Answer Changed",
+            "type": "array"
+          },
+          "new": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VersionCard"
+            },
+            "title": "New",
+            "type": "array"
+          },
+          "removed": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VersionCard"
+            },
+            "title": "Removed",
+            "type": "array"
+          }
+        },
+        "title": "VersionCards",
+        "type": "object"
+      },
+      "VersionCounts": {
+        "properties": {
+          "unchanged": {
+            "default": 0,
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "updated": {
+            "default": 0,
+            "description": "Statement, explanation or figures changed; same answer",
+            "title": "Updated",
+            "type": "integer"
+          },
+          "answer_changed": {
+            "default": 0,
+            "description": "Its answer (or annulment) changed",
+            "title": "Answer Changed",
+            "type": "integer"
+          },
+          "new": {
+            "default": 0,
+            "description": "New cards, and cards back after a version had removed them",
+            "title": "New",
+            "type": "integer"
+          },
+          "removed": {
+            "default": 0,
+            "description": "Not in this version: hidden, their history kept",
+            "title": "Removed",
+            "type": "integer"
+          }
+        },
+        "title": "VersionCounts",
         "type": "object"
       },
       "StudentOut": {

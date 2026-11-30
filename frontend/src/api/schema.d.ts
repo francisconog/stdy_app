@@ -601,7 +601,32 @@ export interface paths {
         patch: operations["teaching_api_update_deck"];
         trace?: never;
     };
-    "/api/teaching/decks/{deck_id}/upload": {
+    "/api/teaching/decks/{deck_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Versions
+         * @description The deck's history, newest first; a preview not applied yet comes first.
+         */
+        get: operations["teaching_api_versions"];
+        put?: never;
+        /**
+         * New Version
+         * @description A new version of a deck: applied at once (`apply`, one click), or else a preview of what it would change,
+         *     card by card, with nothing changed until it's applied. A preview replaces an earlier one of the deck.
+         */
+        post: operations["teaching_api_new_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/decks/{deck_id}/versions/{version_id}/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -611,11 +636,51 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload Version
-         * @description A new version of a deck: cards keep their numbers, so students keep their progress, and cards edited in
-         *     the app keep the edit.
+         * Apply
+         * @description The deck becomes this version: like a catalog, it replaces the cards (edits made in the app included);
+         *     cards keep their numbers, so students keep their progress; cards it doesn't have are hidden.
          */
-        post: operations["teaching_api_upload_version"];
+        post: operations["teaching_api_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/decks/{deck_id}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel
+         * @description Drop a preview. Applied versions stay in the history.
+         */
+        delete: operations["teaching_api_cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/decks/{deck_id}/versions/{version_id}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Package
+         * @description The version's .apkg, as it was uploaded: to keep, or to upload again and go back to it.
+         */
+        get: operations["teaching_api_package"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1818,6 +1883,115 @@ export interface components {
             title?: string | null;
             /** Status */
             status?: ("draft" | "published" | "archived") | null;
+        };
+        /** DeckVersionOut */
+        DeckVersionOut: {
+            /** Id */
+            id: number;
+            /**
+             * Number
+             * @description 1, 2, …; null for a preview not applied yet
+             */
+            number: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "applied";
+            /**
+             * Uploaded At
+             * Format: date-time
+             */
+            uploaded_at: string;
+            /** Applied At */
+            applied_at: string | null;
+            /** Uploaded By */
+            uploaded_by: string | null;
+            counts: components["schemas"]["VersionCounts"];
+            /** @description The changed cards (at most 200 per kind): previews only */
+            cards: components["schemas"]["VersionCards"];
+            /**
+             * Overwritten Edits
+             * @description Cards edited in the app that this version overwrites
+             */
+            overwritten_edits: number;
+            /**
+             * Warnings
+             * @description Cards skipped or read with problems (at most 20)
+             */
+            warnings: string[];
+            /**
+             * Has Package
+             * @description Its .apkg can be downloaded (not for versions from before the history was kept)
+             */
+            has_package: boolean;
+        };
+        /** VersionCard */
+        VersionCard: {
+            /** Number */
+            number: number;
+            /**
+             * Uid
+             * @description The card's id, for its link (new cards don't have a page yet)
+             */
+            uid: string;
+            /** Excerpt */
+            excerpt: string;
+        };
+        /** VersionCards */
+        VersionCards: {
+            /**
+             * Updated
+             * @default []
+             */
+            updated: components["schemas"]["VersionCard"][];
+            /**
+             * Answer Changed
+             * @default []
+             */
+            answer_changed: components["schemas"]["VersionCard"][];
+            /**
+             * New
+             * @default []
+             */
+            new: components["schemas"]["VersionCard"][];
+            /**
+             * Removed
+             * @default []
+             */
+            removed: components["schemas"]["VersionCard"][];
+        };
+        /** VersionCounts */
+        VersionCounts: {
+            /**
+             * Unchanged
+             * @default 0
+             */
+            unchanged: number;
+            /**
+             * Updated
+             * @description Statement, explanation or figures changed; same answer
+             * @default 0
+             */
+            updated: number;
+            /**
+             * Answer Changed
+             * @description Its answer (or annulment) changed
+             * @default 0
+             */
+            answer_changed: number;
+            /**
+             * New
+             * @description New cards, and cards back after a version had removed them
+             * @default 0
+             */
+            new: number;
+            /**
+             * Removed
+             * @description Not in this version: hidden, their history kept
+             * @default 0
+             */
+            removed: number;
         };
         /** StudentOut */
         StudentOut: {
@@ -3026,7 +3200,38 @@ export interface operations {
             };
         };
     };
-    teaching_api_upload_version: {
+    teaching_api_versions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckVersionOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_new_version: {
         parameters: {
             query?: never;
             header?: never;
@@ -3048,17 +3253,22 @@ export interface operations {
                      * @default false
                      */
                     rights?: boolean;
+                    /**
+                     * Apply
+                     * @default false
+                     */
+                    apply?: boolean;
                 };
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UploadOut"];
+                    "application/json": components["schemas"]["DeckVersionOut"];
                 };
             };
             /** @description Not Found */
@@ -3072,6 +3282,109 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckVersionOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

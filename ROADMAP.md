@@ -1,6 +1,6 @@
 # Roadmap
 
-What the app does today (with the commit that added it) and what is left before it can be released. Status as of 2026-11-28.
+What the app does today (with the commit that added it) and what is left before it can be released. Status as of 2026-11-30.
 
 The release happens in three stages, each one building on the one before:
 
@@ -42,6 +42,7 @@ The release happens in three stages, each one building on the one before:
 | Deck revisions | Students are never cut off: a published deck can go back to draft ("being revised"), be archived or get a new version, and every student with access keeps it. A new version replaces the deck like a streaming catalog: cards keep their numbers (by Anki note), app edits are overwritten, dropped cards are hidden with their history kept | `0404ca5` |
 | Changelog | What changed and why, newest first: [CHANGELOG.md](CHANGELOG.md) | `0404ca5` |
 | Login throttle behind a proxy | The throttle reads the client's address the proxy added (`NINJA_NUM_PROXIES`, `DJANGO_NUM_PROXIES`), so a forged `X-Forwarded-For` no longer gives a fresh limit | `0404ca5` |
+| Deck versions | A teacher's new version of a deck is applied in one click, or checked first: how many cards are unchanged, updated, have a changed answer, are new or removed, card by card, and which edits made in the app it overwrites; then applied or cancelled. Each version is kept, with its `.apkg` to download | not committed |
 
 ## Decisions that shape the release
 
