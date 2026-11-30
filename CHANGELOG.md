@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-11-30
 
-### `/discuss` and `/decide` skills (not committed)
+### `/discuss` and `/decide` skills (`f2a44d5`)
 
 A technical or business question (what hosting would cost, which card gateways fit, when to pay a teacher) is
 discussed from what the repo says the app is, was and is planned to be, plus current prices, fees and rules from
