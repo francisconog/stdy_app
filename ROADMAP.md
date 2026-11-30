@@ -39,9 +39,9 @@ The release happens in three stages, each one building on the one before:
 | Anki colors | Text colors, highlights and underlines from the decks, mapped to a palette drawn in both themes; the only HTML the renderer accepts | `841846e` |
 | Page runbook | Adding or changing a page step by step, from access checks to the browser check ([backend/docs/adding-a-page.md](backend/docs/adding-a-page.md), `/add-page` in Claude Code); rules for every change in [CLAUDE.md](CLAUDE.md) | `d15d708`, `1cb525a` |
 | Docs audit | `/check-docs` in Claude Code: links, names, endpoints and commits checked by a script, then a reading pass of who can do what, numbers and behavior against the code | `39b2a6e` |
-| Deck revisions | Students are never cut off: a published deck can go back to draft ("being revised"), be archived or get a new version, and every student with access keeps it. A new version replaces the deck like a streaming catalog: cards keep their numbers (by Anki note), app edits are overwritten, dropped cards are hidden with their history kept | not committed |
-| Changelog | What changed and why, newest first: [CHANGELOG.md](CHANGELOG.md) | not committed |
-| Login throttle behind a proxy | The throttle reads the client's address the proxy added (`NINJA_NUM_PROXIES`, `DJANGO_NUM_PROXIES`), so a forged `X-Forwarded-For` no longer gives a fresh limit | not committed |
+| Deck revisions | Students are never cut off: a published deck can go back to draft ("being revised"), be archived or get a new version, and every student with access keeps it. A new version replaces the deck like a streaming catalog: cards keep their numbers (by Anki note), app edits are overwritten, dropped cards are hidden with their history kept | `0404ca5` |
+| Changelog | What changed and why, newest first: [CHANGELOG.md](CHANGELOG.md) | `0404ca5` |
+| Login throttle behind a proxy | The throttle reads the client's address the proxy added (`NINJA_NUM_PROXIES`, `DJANGO_NUM_PROXIES`), so a forged `X-Forwarded-For` no longer gives a fresh limit | `0404ca5` |
 
 ## Decisions that shape the release
 

@@ -3,12 +3,12 @@
 What changed and why, newest first. [ROADMAP.md](ROADMAP.md) says what is done and what is left; this file keeps
 the reasons, so a later change doesn't undo a decision by accident.
 
-Every change a student, a teacher or a developer would notice gets an entry: what changed, then why. Work not
-yet committed says so in its heading; the commit hash replaces that once it's committed.
+Every change a student, a teacher or a developer would notice gets an entry: what changed, then why, with its
+commit hash in the heading ("not committed" until then).
 
 ## 2026-11-28
 
-### Students are never cut off from a deck (not committed)
+### Students are never cut off from a deck (`0404ca5`)
 
 A published deck can go back to draft: its students keep it, marked "being revised" on the deck list, the deck
 page and each card. Archiving a deck, or a change of its teacher's role, doesn't remove anyone's access either,
@@ -23,7 +23,7 @@ it: a student who paid but hadn't opened it yet is owed it too.
 A role check on who may upload decks was considered and not added: teachers are people the platform knows, not
 an open marketplace.
 
-### A new version of a deck replaces it (not committed)
+### A new version of a deck replaces it (`0404ca5`)
 
 When a teacher uploads a new `.apkg` for a deck, it replaces the deck, like a streaming catalog: edits made in
 the app are overwritten, and cards the new version doesn't have are hidden (`Question.removed`), their study
@@ -34,7 +34,7 @@ matched by their Anki note (`card_numbers`), so students' progress stays on the 
 the app shouldn't hide it. Dropped cards are hidden rather than deleted so nobody's history is lost, and the
 numbers follow the note so a card added or removed doesn't shift every other card's progress.
 
-### Login throttle behind a proxy (not committed)
+### Login throttle behind a proxy (`0404ca5`)
 
 The login throttle now reads the client's address that the proxy added (`NINJA_NUM_PROXIES`, set by
 `DJANGO_NUM_PROXIES`: 0 in development, 1 behind the web server).
@@ -42,12 +42,12 @@ The login throttle now reads the client's address that the proxy added (`NINJA_N
 **Why.** It keyed on the whole `X-Forwarded-For` header, which the client writes: a new made-up value each
 time got a fresh limit, so password guessing was unlimited.
 
-### `.env.*` files kept out of git (not committed)
+### `.env.*` files kept out of git (`0404ca5`)
 
 **Why.** `DJANGO_ENV_FILE` points Django at other env files (staging, production settings), which hold secrets.
 Only `.env.example` is committed.
 
-### Docs audit (not committed)
+### Docs audit (`0404ca5`)
 
 The first `/check-docs` audit: fixes across the code map, data layer, security, environments,
 architecture, the READMEs and runbooks (renamed or missing names, access rules, numbers, broken links).
