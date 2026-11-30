@@ -40,6 +40,9 @@ To open the app from another device on your Wi-Fi, set `DEV_LAN_IP` in `.env` to
   `/add-exam <exam>` in Claude Code. The first import of a brand-new exam needs `--owner`.
 - **Adding or changing a page:** [backend/docs/adding-a-page.md](backend/docs/adding-a-page.md), also available
   as `/add-page` in Claude Code.
+- **Discussing a decision** (hosting costs, payment gateways, paying teachers, architecture): `/discuss <question>`
+  in Claude Code reads the repo and current outside facts, then compares the options; it writes nothing.
+  `/decide <decision>` records a decision in the ROADMAP for later implementation, or starts the work when asked.
 - **Rules for every change** (security, data, test accounts, git), which Claude Code reads in every session:
   [CLAUDE.md](CLAUDE.md).
 - **Every table and column**, licensing and access rules: [backend/docs/data-layer.md](backend/docs/data-layer.md).

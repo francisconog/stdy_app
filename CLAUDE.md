@@ -24,7 +24,10 @@ Skills:
 
 - `/add-page`: a new page, or a substantial change to one;
 - `/add-exam`: a new exam source for the ingest pipeline;
-- `/check-docs`: audit the docs against the code (all, one doc, or `since <commit>`).
+- `/check-docs`: audit the docs against the code (all, one doc, or `since <commit>`);
+- `/discuss`: think a technical or business decision through (hosting, payments, architecture), read-only;
+- `/decide`: record a decision in the ROADMAP for later implementation, or start it when asked
+  ("Start implementation").
 
 ## Rules for every change
 

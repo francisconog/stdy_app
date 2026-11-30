@@ -8,6 +8,22 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-11-30
 
+### `/discuss` and `/decide` skills (not committed)
+
+A technical or business question (what hosting would cost, which card gateways fit, when to pay a teacher) is
+discussed from what the repo says the app is, was and is planned to be, plus current prices, fees and rules from
+the web: the options, a recommendation, the case against it and the facts still missing. `/decide` records a
+decision the user made in the ROADMAP: the decision under "Decisions that shape the release" (why, what was set
+aside, what would reopen it), and the work and its prerequisites under Pending.
+
+**Why.** Business and architecture decisions need the same context every time: the release stages, the planned
+stack and the rules already decided (students are never cut off, licensing fails closed). `/discuss` is
+read-only and records nothing unless asked, because most discussions inform a decision without starting work.
+A decision is often made long before it can be built (a gateway chosen before the company exists), so
+`/decide` records it with what must happen first, and runs only when the user types it. It starts the work
+only when the request asks for it ("Start implementation"): recording a decision shouldn't commit anyone to
+building it now.
+
 ### A card whose answer changed starts over (`a584330`)
 
 When a new version of a deck changes a card's answer (or annuls it), every student's review of that card starts
