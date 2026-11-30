@@ -42,8 +42,8 @@ The release happens in three stages, each one building on the one before:
 | Deck revisions | Students are never cut off: a published deck can go back to draft ("being revised"), be archived or get a new version, and every student with access keeps it. A new version replaces the deck like a streaming catalog: cards keep their numbers (by Anki note), app edits are overwritten, dropped cards are hidden with their history kept | `0404ca5` |
 | Changelog | What changed and why, newest first: [CHANGELOG.md](CHANGELOG.md) | `0404ca5` |
 | Login throttle behind a proxy | The throttle reads the client's address the proxy added (`NINJA_NUM_PROXIES`, `DJANGO_NUM_PROXIES`), so a forged `X-Forwarded-For` no longer gives a fresh limit | `0404ca5` |
-| Deck versions | A teacher's new version of a deck is applied in one click, or checked first: how many cards are unchanged, updated, have a changed answer, are new or removed, card by card, and which edits made in the app it overwrites; then applied or cancelled. Each version is kept, with its `.apkg` to download | not committed |
-| Changed answers start over | When a new version of a deck changes a card's answer, every student's review of that card starts over (history kept), and the card says "answer updated" | not committed |
+| Deck versions | A teacher's new version of a deck is applied in one click, or checked first: how many cards are unchanged, updated, have a changed answer, are new or removed, card by card, and which edits made in the app it overwrites; then applied or cancelled. Each version is kept, with its `.apkg` to download | `70c820e` |
+| Changed answers start over | When a new version of a deck changes a card's answer, every student's review of that card starts over (history kept), and the card says "answer updated" | `a584330` |
 
 ## Decisions that shape the release
 
