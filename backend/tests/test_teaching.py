@@ -7,7 +7,8 @@ import pytest
 from django.utils import timezone
 
 from content.models import AccessGrant, DeckStatus, ExamEdition, License, Question
-from study.models import Attempt
+from study import services
+from study.models import Attempt, Card
 from tests.test_access import User, apkg, client_for, visible, world  # noqa: F401 (world is a fixture)
 from tests.test_anki_cards import NOTES
 
@@ -184,7 +185,8 @@ NOTE_2 = NOTES[2]  # note id 200: card 2
 
 def test_a_new_version_replaces_the_deck(world, tmp_path):
     """Like a catalog: the new version wins (content, edits made in the app), cards it dropped are hidden with
-    their history kept, and every card keeps its number, so progress stays on the right card."""
+    their history kept, and every card keeps its number, so progress stays on the right card; a card whose
+    answer changed starts over."""
     users, _, _ = world
     ana, stu = client_for(users["ana"]), client_for(users["stu"])
     r = ana.post("/api/teaching/decks", {"file": apkg(tmp_path), "title": "Criminologia", "rights": "true"})
@@ -193,6 +195,8 @@ def test_a_new_version_replaces_the_deck(world, tmp_path):
     AccessGrant.objects.create(user=users["stu"], edition=deck)
     card = {n: deck.questions.get(number=n) for n in (1, 2, 3)}
     answer(users["stu"], card[2], True)
+    for n in (1, 3):  # the student reviewed cards 1 and 3
+        services.review(users["stu"], card[n], 3)
     # the teacher edits card 1 in the app (statement and default explanation)
     Question.objects.filter(pk=card[1].pk).update(stem="Edited in the app", locked=True)
     Question.objects.filter(pk=card[1].pk).update(explanation="Mine", explanation_updated_by=users["ana"])
@@ -214,6 +218,13 @@ def test_a_new_version_replaces_the_deck(world, tmp_path):
     assert stu.get(f"/api/questions/{card[2].uid}").status_code == 404
     assert ana.get("/api/teaching/decks").json()[0]["cards"] == 3
     assert Attempt.objects.filter(user=users["stu"], question=card[2]).exists()  # history kept
+    # card 3's answer flipped (CERTO -> ERRADO): the student starts it over, its review log kept; card 1's didn't
+    restarted, kept = (Card.objects.get(user=users["stu"], question=card[n]) for n in (3, 1))
+    assert (restarted.state, restarted.stability, restarted.reps) == (Card.State.LEARNING, None, 0)
+    assert restarted.due <= timezone.now() and restarted.logs.count() == 1
+    assert kept.reps == 1 and kept.stability is not None
+    assert stu.get(f"/api/questions/{card[3].uid}").json()["answer_changed_at"]
+    assert stu.get(f"/api/questions/{card[1].uid}").json()["answer_changed_at"] is None
 
     # version 3 brings card 2 back, with its history
     r = new_version(ana, deck, apkg(tmp_path, [*changed, NOTE_2]))

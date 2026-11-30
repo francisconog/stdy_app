@@ -135,6 +135,9 @@ export const en = {
     title: (flashcard: boolean, n: number) => `${flashcard ? "Card" : "Question"} ${n}`,
     sharedContext: "shared context",
     annulled: "annulled",
+    answerChanged: "answer updated",
+    answerChangedHint: (date: string) =>
+      `The teacher changed this card's answer on ${date}: your review of it started over.`,
     inRepeatQueue: "in repeat queue",
     answered: (n: number, right: boolean) => `answered ${n}× · last ${right ? "right" : "wrong"}`,
     unsupported: (kind: string) => `Answering “${kind}” questions isn't supported yet.`,
@@ -264,7 +267,7 @@ export const en = {
     },
     changeHints: {
       updated: "Statement, explanation or picture changed; same answer.",
-      answer_changed: "The right answer changed.",
+      answer_changed: "The right answer changed: students start these cards over.",
       new: "New cards, or cards back from an earlier version.",
       removed: "Hidden from students; their progress is kept.",
     },

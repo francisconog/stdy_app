@@ -6,7 +6,7 @@ import { useQuestion } from "../api/hooks";
 import { Explanation } from "../components/Explanation";
 import { EditableQuestion } from "../components/QuestionEditor";
 import { QuestionSolver } from "../components/QuestionSolver";
-import { useName, useT } from "../lib/lang";
+import { useLocale, useName, useT } from "../lib/lang";
 
 export function QuestionPage() {
   const { uid = "" } = useParams();
@@ -72,6 +72,7 @@ function NavButton({ uid, query, label, children }: { uid: string | null; query:
 export function QuestionHeader({ q, extra }: { q: Schemas["QuestionDetail"]; extra?: ReactNode }) {
   const name = useName();
   const t = useT();
+  const locale = useLocale();
   return (
     <header className="question-head">
       <h1>
@@ -101,6 +102,14 @@ export function QuestionHeader({ q, extra }: { q: Schemas["QuestionDetail"]; ext
         {q.deck_in_revision && (
           <span className="tag warn" title={t.decks.inRevisionHint}>
             {t.decks.inRevision}
+          </span>
+        )}
+        {q.answer_changed_at && (
+          <span
+            className="tag warn"
+            title={t.question.answerChangedHint(new Date(q.answer_changed_at).toLocaleDateString(locale))}
+          >
+            {t.question.answerChanged}
           </span>
         )}
         {q.record?.repeat && <span className="tag">{t.question.inRepeatQueue}</span>}

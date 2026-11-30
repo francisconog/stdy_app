@@ -3,10 +3,11 @@ an LLM), for content owners who don't use the CLI. Cards get no subject: flashca
 don't need one.
 
 The uploaded file is checked before anything reads it (extension, size, zip contents), and stored under a name
-we choose, never the uploader's. Every package is kept (<INGEST_DATA_DIR>/anki_cards/packages/), one `DeckVersion` per upload:
-the deck's history. In the teacher's area a new version is applied in one click, or previewed first
-(`preview_version`: what it would change, card by card), then applied (`apply_version`) or cancelled
-(`cancel_version`) by the deck's owner.
+we choose, never the uploader's. Every package is kept (<INGEST_DATA_DIR>/anki_cards/packages/), one
+`DeckVersion` per upload: the deck's history. In the teacher's area a new version is applied in one click, or
+previewed first (`preview_version`: what it would change, card by card), then applied (`apply_version`) or
+cancelled (`cancel_version`) by the deck's owner. A card whose answer a new version changes starts over for its
+students (`study.services.restart_cards`).
 """
 import hashlib
 import shutil
@@ -26,7 +27,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext as _
 
-from content.models import DeckStatus, DeckVersion, Exam, ExamEdition, License
+from content.models import DeckStatus, DeckVersion, Exam, ExamEdition, License, Question
 from ingest import sources
 from ingest.paths import Paths, write_json
 from ingest.sources.anki_cards import CARDS, deck_title
@@ -197,7 +198,11 @@ def _import(name: str, package: Path, paths: Paths, *, owner, title: str, deck: 
     with transaction.atomic():
         if deck is not None and changes is None:  # straight from the admin: no preview, the history still says
             changes = compare(deck, exam_data, paths)
+        current = deck.questions.filter(removed=False) if deck else Question.objects.none()
+        answers = {uid: (answer, annulled)
+                   for uid, answer, annulled in current.values_list("uid", "answer", "annulled")}
         importer.import_exam(source, paths, {name})
+        _restart_changed_answers(answers)
         edition = ExamEdition.objects.select_for_update().get(exam_id=SOURCE, edition=name)
         created = deck is None
         if created:  # the uploader declared they hold the rights: their deck, sellable, not shown until published
@@ -216,6 +221,19 @@ def _import(name: str, package: Path, paths: Paths, *, owner, title: str, deck: 
         version.save()
     Exam.objects.filter(slug=SOURCE).update(item_type=source.item_type)
     return UploadResult(edition, created, len(exam_data["questions"]), warnings)
+
+
+def _restart_changed_answers(before: dict) -> None:
+    """Cards whose answer (or annulment) the new version changed start over for every student, and say so."""
+    from study.services import restart_cards
+
+    changed = [pk for pk, uid, answer, annulled in
+               Question.objects.filter(uid__in=before).values_list("pk", "uid", "answer", "annulled")
+               if (answer, annulled) != before[uid]]
+    if changed:
+        now = timezone.now()
+        Question.objects.filter(pk__in=changed).update(answer_changed_at=now)
+        restart_cards(Question.objects.filter(pk__in=changed), now)
 
 
 def _data_dir(data_dir: Path | None) -> Path:

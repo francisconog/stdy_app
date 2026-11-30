@@ -43,6 +43,7 @@ The release happens in three stages, each one building on the one before:
 | Changelog | What changed and why, newest first: [CHANGELOG.md](CHANGELOG.md) | `0404ca5` |
 | Login throttle behind a proxy | The throttle reads the client's address the proxy added (`NINJA_NUM_PROXIES`, `DJANGO_NUM_PROXIES`), so a forged `X-Forwarded-For` no longer gives a fresh limit | `0404ca5` |
 | Deck versions | A teacher's new version of a deck is applied in one click, or checked first: how many cards are unchanged, updated, have a changed answer, are new or removed, card by card, and which edits made in the app it overwrites; then applied or cancelled. Each version is kept, with its `.apkg` to download | not committed |
+| Changed answers start over | When a new version of a deck changes a card's answer, every student's review of that card starts over (history kept), and the card says "answer updated" | not committed |
 
 ## Decisions that shape the release
 

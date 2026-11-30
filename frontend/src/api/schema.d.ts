@@ -1225,6 +1225,11 @@ export interface components {
              * @description Its deck was moved back to draft by its teacher to revise it
              */
             deck_in_revision: boolean;
+            /**
+             * Answer Changed At
+             * @description When a new version of its deck changed its answer (reviews of it started over)
+             */
+            answer_changed_at: string | null;
             /** Stats */
             stats: {
                 [key: string]: unknown;

@@ -3553,6 +3553,19 @@
             "title": "Deck In Revision",
             "type": "boolean"
           },
+          "answer_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a new version of its deck changed its answer (reviews of it started over)",
+            "title": "Answer Changed At"
+          },
           "stats": {
             "anyOf": [
               {
@@ -3653,6 +3666,7 @@
           "items",
           "annulled",
           "deck_in_revision",
+          "answer_changed_at",
           "stats",
           "subject",
           "secondary_subjects",

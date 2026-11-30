@@ -184,6 +184,7 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `license` | varchar, null | Overrides the edition's license for this question |
 | `locked` | bool | Edited in the admin or in the app ("Edit question": the deck's owner or an admin): re-imports leave its content alone, except a new version of the deck uploaded by its owner, which replaces it |
 | `removed` | bool | A new version of the deck dropped this card: hidden from everyone (`visible_to`), its study history kept; back if a later version has it again |
+| `answer_changed_at` | timestamp, null | When a new version of the deck changed its answer (or annulment): every student's `study_card` for it started over then; shown to students as "answer updated" |
 | `updated_at` | timestamp | |
 
 ### `content_figure`
@@ -549,7 +550,9 @@ the edition is created.
 **A new version of a deck** (its owner uploads an `.apkg` for an existing deck, `content/decks.py`) imports with
 `replace`: like a streaming catalog, the new version replaces everything. Cards keep their numbers (matched by
 their Anki note), so students keep their progress; edits made in the app and app-edited explanations are
-overwritten; cards missing from the new version get `removed` (hidden, history kept). In the teacher's area it's
+overwritten; cards missing from the new version get `removed` (hidden, history kept); a card whose answer (or
+annulment) changed starts over for every student (`restart_cards`: back to its first learning step, due now;
+answers and review logs kept), since what they learned no longer holds. In the teacher's area it's
 applied in one click or previewed first; each version is kept ([`content_deckversion`](#content_deckversion)).
 
 Owners and boards set in the admin are never overwritten:

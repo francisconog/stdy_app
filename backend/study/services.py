@@ -21,6 +21,8 @@ review their *own* card, with Anki-like short learning steps (recall is the poin
   questions aren't memorized by heart: rating Again puts the question in it, Hard/Good/Easy take it out, and so
   does a right answer that doesn't count; `set_repeat` toggles it directly. A flashcard rated Again needs no
   queue: its own learning step brings it back in minutes;
+- a flashcard whose answer a new version of its deck changed starts over for everyone (`restart_cards`): what
+  they learned no longer holds; their history stays;
 - study sessions serve, within the session's filters (`next_in_session`): flashcards in a learning step, the
   repeat queue, due reviews (flashcards and subjects, most overdue first) with every 4th item a new one, new
   items, then questions seen longest ago.
@@ -194,6 +196,15 @@ def review(user, target: Target, rating: fsrs.Rating | int, *, now: datetime | N
                              review_duration_ms=duration_ms, state_before=state_before,
                              stability_after=card.stability, difficulty_after=card.difficulty, due_after=card.due)
     return card
+
+
+def restart_cards(questions: QuerySet, now: datetime | None = None) -> int:
+    """Every student's review of these flashcards starts over: a new version of the deck changed their answer, so
+    what was learned no longer holds. The card goes back to its first learning step, due now (served first in the
+    next session); answers and review logs stay as history. Returns the number of cards restarted."""
+    return Card.objects.filter(question__in=questions).update(
+        state=Card.State.LEARNING, step=None, stability=None, difficulty=None, due=now or timezone.now(),
+        last_review=None, reps=0, lapses=0)
 
 
 def set_repeat(user, question: Question, repeat: bool, now: datetime | None = None) -> QuestionRecord:

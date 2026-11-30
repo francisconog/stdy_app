@@ -134,6 +134,9 @@ export const pt: Messages = {
     title: (flashcard, n) => `${flashcard ? "Cartão" : "Questão"} ${n}`,
     sharedContext: "contexto compartilhado",
     annulled: "anulada",
+    answerChanged: "resposta atualizada",
+    answerChangedHint: (date: string) =>
+      `Quem preparou o baralho mudou a resposta deste cartão em ${date}: a revisão dele recomeçou.`,
     inRepeatQueue: "na fila de repetição",
     answered: (n, right) => `respondida ${n}× · última ${right ? "certa" : "errada"}`,
     unsupported: (kind) => `Ainda não é possível responder questões do tipo “${kind}”.`,
@@ -260,7 +263,7 @@ export const pt: Messages = {
     },
     changeHints: {
       updated: "Enunciado, explicação ou imagem mudaram; a resposta é a mesma.",
-      answer_changed: "A resposta certa mudou.",
+      answer_changed: "A resposta certa mudou: os alunos recomeçam estes cartões.",
       new: "Cartões novos, ou que voltaram de uma versão anterior.",
       removed: "Deixam de aparecer para os alunos; o progresso deles fica guardado.",
     },

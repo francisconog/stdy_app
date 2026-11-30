@@ -8,6 +8,17 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-11-30
 
+### A card whose answer changed starts over (not committed)
+
+When a new version of a deck changes a card's answer (or annuls it), every student's review of that card starts
+over: back to its first learning step, due at once. Their answers and review logs stay as history, and the card
+shows "answer updated", with the date, to students. Any other change (a reworded statement, a new explanation)
+keeps their progress.
+
+**Why.** A student who learned the old answer learned something wrong, so their schedule for it no longer means
+anything; a fix to the wording doesn't change what they know. Only a changed answer counts, decided from the
+data: no similarity score between versions, to keep the rule simple and predictable.
+
 ### A new version of a deck in one click, or checked first; every version is kept (not committed)
 
 In the teacher's area, a new version of a deck is applied in one click ("Upload and apply"). "Check first" shows

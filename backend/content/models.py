@@ -246,6 +246,9 @@ class Question(models.Model):
                                                           "version uploaded by the deck's owner replaces it).")
     removed = models.BooleanField(default=False, help_text="Not in its deck's latest version: nobody sees it, its "
                                                            "history is kept; back if a later version has it again.")
+    answer_changed_at = models.DateTimeField(null=True, blank=True,
+                                             help_text="When a new version of its deck changed its answer: students' "
+                                                       "reviews of it started over then.")
     explanation = models.TextField(
         blank=True, default="", help_text="Default explanation of how to solve it (Markdown + LaTeX), written by the "
                                           "question's owner. Users may override it with their own (QuestionRecord).")
