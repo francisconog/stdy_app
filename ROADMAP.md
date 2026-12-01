@@ -48,8 +48,8 @@ The release happens in three stages, each one building on the one before:
 
 ## Decisions that shape the release
 
-- **Production is a separate environment** with a fresh database. It holds Amanda's decks only: POSCOMP stays
-  local (its only student is its author) and GRE is copyrighted. Development accounts (`francisco`, `teste`)
+- **Production is a separate environment** with a fresh database. It holds teachers' decks only (Amanda's first): POSCOMP
+  stays local (its only student is its author) and GRE is copyrighted. Development accounts (`francisco`, `teste`)
   and their testing grants never reach it. Never restore a development dump there.
 - **One server per environment, files on its disk.** Staging and production each run the same Docker Compose
   stack (nginx, gunicorn, Postgres, volumes for figures and deck uploads), with encrypted backups off the
@@ -57,6 +57,30 @@ The release happens in three stages, each one building on the one before:
   only if the app ever needs more than one server or a host without a persistent disk; the code already goes
   through Django's storage API. Study progress stays in Postgres with no cache in front of it; Redis comes with
   the public launch, for throttles. See [backend/docs/architecture.md](backend/docs/architecture.md).
+- **Hosting: AWS Lightsail in São Paulo.** One 2 GB Linux bundle ($12 a month, with its disk, static IP and
+  transfer) runs production with staging next to it; 4 GB ($24) at the public launch, when Redis and the worker
+  join. Why: a flat price about half of EC2, GCP or Azure for the same machine, the same price in São Paulo as
+  in the US (students are in Brazil, and every card costs four requests in a row), and exactly the
+  one-server-with-a-disk shape above, for the expected load of a couple of hundred students in the first year.
+  Set aside: EC2, GCP and Azure (about $28–33 a month in São Paulo for 2 GB, metered, more to set up); a US
+  region (cheaper on those three, about 0.5 s slower per card). Reopens with: startup credits once the
+  platform's CNPJ exists, the need for a managed database, or a load beyond one server (a Lightsail snapshot
+  exports to EC2). Decided 2026-12-01.
+- **One platform for every teacher, a brand per host name.** Teachers (Amanda first; later acquaintances with
+  their own content, e.g. a tutoring course for ENEM or tax-auditor exams) share one deployment, one database
+  and one codebase. Each has a brand: host name, name shown, logo and a limited palette (accent and top bar,
+  the rest derived so both themes and the charts stay readable). Decks belong to a brand; the app picks the
+  brand from the host it was opened on, and a brand's host shows that brand's decks. A teacher's domain is
+  registered and run by the platform (Amanda's from the private beta on). Students have one account across the
+  platform, logging in on each host separately; being a student of two brands is allowed but expected to be
+  rare. Access stays with grants and `visible_to`: the brand filters the catalog, it isn't a security boundary.
+  Why: the app already keeps owners apart (their own decks, another owner's is a 404, grants per deck), the
+  theme is already CSS variables, one server instead of one per teacher, and splitting a brand out later is an
+  export while merging separate copies later would mean colliding users and study histories. Set aside: a copy
+  of the app per teacher (every deploy, migration and backup done once per teacher, copies drift into forks,
+  hard to merge); a brand per URL path on one domain (teachers want their own domain). Reopens with: a teacher
+  who wants to run the app themselves, or needs different features rather than a different look. Decided
+  2026-12-01.
 - **Statistics for teachers are aggregate only**, from 5 students in production. Per-student statistics may
   become a paid extra later (Amanda also sells mentorship), after updating the terms of service and privacy
   notice.
@@ -69,7 +93,8 @@ Needed before anyone outside this machine can use the app.
 
 | Item | Notes |
 |---|---|
-| Choose hosting and a domain | Nothing is deployed yet. The plan fixes the shape (one server per environment with a persistent disk, [architecture.md](backend/docs/architecture.md#staging-and-production-planned)); left: the provider and the domain (staging on a subdomain) |
+| Hosting and domains | Decided: Lightsail in São Paulo, 2 GB, staging on the same server (see the decision above; shape in [architecture.md](backend/docs/architecture.md#staging-and-production-planned)). Left: the AWS account (before: whose name it is in, the developer's or the platform's CNPJ), the platform's domain (staging on a subdomain) and Amanda's domain, both registered by the developer |
+| Brands | One platform, a brand per host (see the decision above): a brand table (host, name, logo, palette, owners) and each deck's brand; the brand looked up from the host (unknown host: 404), a public endpoint for it, the palette applied on load without a flash; the catalog filtered by brand; e-mails with the brand's name and address; allowed hosts, CSRF trusted origins, CSP and a TLS certificate per brand host; the owner edits their brand in the teacher's area. Before: Amanda's domain, logo and colors |
 | Production settings | Done through `APP_ENV=production` (HTTPS, HSTS, SMTP, no testing access). Left: a content security policy allowing `connect-src https://viacep.com.br` at the web server, HSTS subdomains/preload once the domain is settled (security #2) |
 | Production stack | A production Docker Compose file and image: gunicorn behind nginx serving the built frontend, figures served through X-Accel-Redirect with `MEDIA_ROOT` internal only (#3), an upload size limit (#4), migrations as a deploy step. The same stack runs staging ([architecture.md](backend/docs/architecture.md#what-runs)) |
 | Database and files | A least-privilege database user for the app; encrypted backups off the server of the database and of the figure and deck-upload volumes (#13) |
@@ -90,12 +115,14 @@ Needed before anyone can sign up on their own.
 | Two-factor authentication for admins and owners | e.g. django-otp (#6) |
 | Session lifetime | Shorter than Django's two weeks (other sessions already end when the password is changed in the app) (#11) |
 | Privacy (LGPD) | A privacy notice, download my data, delete my account (#16) |
+| Terms | Terms of use for students, and terms between the platform and each teacher: the content rights the teacher declares, aggregate-only statistics, who is the LGPD controller, and what students keep if a teacher leaves (students are never cut off from a deck). Drafted on the development side; whether a lawyer reviews them is still open |
 | Content rights | Every edition is `private` today: POSCOMP's rights are unknown and GRE is copyrighted. Showing exam questions to the public needs a rights decision per exam (e.g. permission from SBC / Fundatec); until then, only access grants open them |
 
 ### 3. Selling
 
 | Item | Notes |
 |---|---|
+| The platform's CNPJ | Before payments: open the platform's own CNPJ with an accountant, and with it decide how each brand's payments flow: to the teacher's own payment account (the platform bills a fee) or through the platform with a split (marketplace). Earlier if the AWS account and the domains should be in the company's name |
 | Payments | Mercado Pago or Pagar.me: verified webhooks, access granted once per payment, subscriptions ending through `AccessGrant.expires_at`, giving and revoking access in one place (#7) |
 | Checkout data | CPF (check digits validated) and billing address collected at checkout, only what the payment provider and invoices need (#17) |
 | Upload processing | Parse uploaded decks in a background worker (#12); this matters once owners other than family upload |
