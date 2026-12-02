@@ -91,13 +91,14 @@ The release happens in three stages, each one building on the one before:
   set the activity codes and how payments flow. Set aside: a MEI (not allowed); opening now (months of fees
   while the launch date is open). Reopens with: a firm launch date, anyone paying the developer before launch,
   a need for startup credits, or the MEI being opened to software (PLP 25/2026). Decided 2026-12-01.
-- **Code on GitHub, private, in the developer's personal account.** Why: the code exists only on this disk, so
+- **Code on GitHub, private, in the developer's personal account.** Why: the code existed only on this disk, so
   hosting it is also its backup; the CI planned for the private beta (#9) fits in the free Actions minutes; the
   repository stays private and nobody else works on it before the release. It moves into a free organization
   named after the product once the name is settled; new commits use GitHub's noreply address. Set aside: GitLab
   (fewer CI minutes); AWS CodeCommit (no CI built in); self-hosting (on the production server, one failure loses
   both); waiting for a company e-mail (it's added to the same account later). Reopens with: someone else on the
-  code (GitHub Team adds protected branches), or a reason to keep the code off US providers. Decided 2026-12-01.
+  code (GitHub Team adds protected branches), or a reason to keep the code off US providers. Decided 2026-12-01;
+  done: the repository is on GitHub.
 - **The company's name and the product's name are separate.** The ME's legal name can carry the developer's
   initials ("NF…"); what teachers and students see ("Powered by …" on teachers' sites, e-mails and receipts) is a
   distinctive product name, registered at INPI (classes 41, education, and 42, software) and used for the
@@ -123,7 +124,7 @@ Needed before anyone outside this machine can use the app.
 | Production stack | A production Docker Compose file and image: gunicorn behind nginx serving the built frontend, figures served through X-Accel-Redirect with `MEDIA_ROOT` internal only (#3), an upload size limit (#4), migrations as a deploy step. The same stack runs staging ([architecture.md](backend/docs/architecture.md#what-runs)) |
 | Database and files | A least-privilege database user for the app; encrypted backups off the server of the database and of the figure and deck-upload volumes (#13) |
 | Back up `backend/data/` off this machine | Copyrighted PDFs, paid decks and paid LLM outputs exist only on this disk (#1) |
-| Automated checks | No CI yet: push the repository to GitHub (private, the developer's account; see the decision above), then GitHub Actions run the tests on every push, plus `pip-audit` and `npm audit` (#9) |
+| Automated checks | No CI yet. The repository is on GitHub (private, the developer's account; see the decision above); left: GitHub Actions running the tests on every push, plus `pip-audit` and `npm audit` (#9) |
 | Logging and alerts | Failed logins, access given or revoked, uploads (#10) |
 | Production content | On the fresh database: create Amanda's account, then `import_ingest --exam anki_cards --owner amanda` |
 | Amanda's decks' license | They are `private`, so students with access can't see them yet (the teacher's area says so). An admin sets them to `sellable` once Amanda agrees; decks she uploads in the app are `sellable` from the start |
