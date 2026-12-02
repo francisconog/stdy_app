@@ -81,6 +81,29 @@ The release happens in three stages, each one building on the one before:
   hard to merge); a brand per URL path on one domain (teachers want their own domain). Reopens with: a teacher
   who wants to run the app themselves, or needs different features rather than a different look. Decided
   2026-12-01.
+- **The company is an ME, opened about 1–2 months before the first sale.** A MEI can't run software activities
+  (no software activity code is allowed for a MEI, according to accounting sources; confirm on the Portal do
+  Empreendedor), so the platform's CNPJ is an ME (a single-owner LTDA) in the Simples Nacional. Not opened yet:
+  the private beta sells nothing and nobody pays the developer before then (the developer's income is a share
+  of the subscriptions once the platform sells), while an open ME costs about R$190–250 a month in accounting
+  with no revenue. Until it opens, the AWS account, the domains and GitHub are in the developer's name (a
+  `.com.br` can move from a CPF to a CNPJ later). An accountant comes first: their answers (in Selling, below)
+  set the activity codes and how payments flow. Set aside: a MEI (not allowed); opening now (months of fees
+  while the launch date is open). Reopens with: a firm launch date, anyone paying the developer before launch,
+  a need for startup credits, or the MEI being opened to software (PLP 25/2026). Decided 2026-12-01.
+- **Code on GitHub, private, in the developer's personal account.** Why: the code exists only on this disk, so
+  hosting it is also its backup; the CI planned for the private beta (#9) fits in the free Actions minutes; the
+  repository stays private and nobody else works on it before the release. It moves into a free organization
+  named after the product once the name is settled; new commits use GitHub's noreply address. Set aside: GitLab
+  (fewer CI minutes); AWS CodeCommit (no CI built in); self-hosting (on the production server, one failure loses
+  both); waiting for a company e-mail (it's added to the same account later). Reopens with: someone else on the
+  code (GitHub Team adds protected branches), or a reason to keep the code off US providers. Decided 2026-12-01.
+- **The company's name and the product's name are separate.** The ME's legal name can carry the developer's
+  initials ("NF…"); what teachers and students see ("Powered by …" on teachers' sites, e-mails and receipts) is a
+  distinctive product name, registered at INPI (classes 41, education, and 42, software) and used for the
+  platform's domain. Why: "NF" reads as *nota fiscal* in Brazil, and initials plus a generic word ("tech",
+  "soluções") are hard to register and to find free as a domain. The product name itself is open (Private beta,
+  "Product name"). Decided 2026-12-01.
 - **Statistics for teachers are aggregate only**, from 5 students in production. Per-student statistics may
   become a paid extra later (Amanda also sells mentorship), after updating the terms of service and privacy
   notice.
@@ -93,13 +116,14 @@ Needed before anyone outside this machine can use the app.
 
 | Item | Notes |
 |---|---|
-| Hosting and domains | Decided: Lightsail in São Paulo, 2 GB, staging on the same server (see the decision above; shape in [architecture.md](backend/docs/architecture.md#staging-and-production-planned)). Left: the AWS account (before: whose name it is in, the developer's or the platform's CNPJ), the platform's domain (staging on a subdomain) and Amanda's domain, both registered by the developer |
+| Hosting and domains | Decided: Lightsail in São Paulo, 2 GB, staging on the same server (see the decision above; shape in [architecture.md](backend/docs/architecture.md#staging-and-production-planned)). Left: the AWS account, in the developer's name until the ME opens; Amanda's domain, registered by the developer under the CPF (a `.com.br` can move to the CNPJ later); the platform's domain once the product is named (staging on a subdomain) |
 | Brands | One platform, a brand per host (see the decision above): a brand table (host, name, logo, palette, owners) and each deck's brand; the brand looked up from the host (unknown host: 404), a public endpoint for it, the palette applied on load without a flash; the catalog filtered by brand; e-mails with the brand's name and address; allowed hosts, CSRF trusted origins, CSP and a TLS certificate per brand host; the owner edits their brand in the teacher's area. Before: Amanda's domain, logo and colors |
+| Product name | Open: brainstorm a distinctive name for "Powered by …", and before choosing, check it's free at INPI (classes 41 and 42), registro.br and the Junta Comercial. Then: the platform's domain, a company mailbox on it (free to start: Zoho Mail or forwarding; Google Workspace once a second person joins), and the GitHub organization. The INPI application (about R$880 for two classes with the ME discount) once revenue is in sight. Doesn't block the beta: Amanda's domain carries it |
 | Production settings | Done through `APP_ENV=production` (HTTPS, HSTS, SMTP, no testing access). Left: a content security policy allowing `connect-src https://viacep.com.br` at the web server, HSTS subdomains/preload once the domain is settled (security #2) |
 | Production stack | A production Docker Compose file and image: gunicorn behind nginx serving the built frontend, figures served through X-Accel-Redirect with `MEDIA_ROOT` internal only (#3), an upload size limit (#4), migrations as a deploy step. The same stack runs staging ([architecture.md](backend/docs/architecture.md#what-runs)) |
 | Database and files | A least-privilege database user for the app; encrypted backups off the server of the database and of the figure and deck-upload volumes (#13) |
 | Back up `backend/data/` off this machine | Copyrighted PDFs, paid decks and paid LLM outputs exist only on this disk (#1) |
-| Automated checks | No CI yet: run the tests on every push, plus `pip-audit` and `npm audit` (#9) |
+| Automated checks | No CI yet: push the repository to GitHub (private, the developer's account; see the decision above), then GitHub Actions run the tests on every push, plus `pip-audit` and `npm audit` (#9) |
 | Logging and alerts | Failed logins, access given or revoked, uploads (#10) |
 | Production content | On the fresh database: create Amanda's account, then `import_ingest --exam anki_cards --owner amanda` |
 | Amanda's decks' license | They are `private`, so students with access can't see them yet (the teacher's area says so). An admin sets them to `sellable` once Amanda agrees; decks she uploads in the app are `sellable` from the start |
@@ -122,10 +146,28 @@ Needed before anyone can sign up on their own.
 
 | Item | Notes |
 |---|---|
-| The platform's CNPJ | Before payments: open the platform's own CNPJ with an accountant, and with it decide how each brand's payments flow: to the teacher's own payment account (the platform bills a fee) or through the platform with a split (marketplace). Earlier if the AWS account and the domains should be in the company's name |
+| The platform's CNPJ | An ME in the Simples Nacional (see the decision above), opened about 1–2 months before the first sale, so the activity codes, the Simples option and the payment provider's approval are ready in time. Before: an accountant (questions below) and a launch window from Amanda. Then: move the AWS account, the domains and the GitHub organization to the CNPJ |
 | Payments | Mercado Pago or Pagar.me: verified webhooks, access granted once per payment, subscriptions ending through `AccessGrant.expires_at`, giving and revoking access in one place (#7) |
 | Checkout data | CPF (check digits validated) and billing address collected at checkout, only what the payment provider and invoices need (#17) |
 | Upload processing | Parse uploaded decks in a background worker (#12); this matters once owners other than family upload |
+
+#### Questions for the accountant
+
+- **Company type and activity codes:** an ME in the Simples Nacional; which activity codes (SaaS sources point to
+  6203-1/00, licensing of non-customizable software; an education code too?), and is a MEI really ruled out?
+- **Tax rate:** Annex III or V, and the "fator R": which rate applies, and should the developer take money out as
+  a salary (pro-labore) or as a profit distribution?
+- **How payments flow:** a split through the platform (a marketplace: the platform keeps its share, the teacher's
+  goes to the teacher's own payment account), or each teacher selling on their own account and paying the
+  platform a fee. What is the platform's revenue in each, which invoices (NFS-e) does each side issue, and which
+  is simpler? How are refunds and chargebacks taxed, given that students are never cut off from a deck?
+- **Teachers:** does a teacher need a CNPJ to receive their share, or can they receive it as an individual (CPF)?
+- **Timing:** how far ahead of the first sale should the ME open? The 2027 transition (CBS/IBS in the Simples
+  Nacional): how does it affect a company opened in 2027, and by when must it opt into the Simples?
+- **Costs before opening:** can the company take over expenses paid under the CPF (domain, AWS, trademark)? How
+  should AWS invoices be handled (in BRL, with PIS/COFINS and ISS added)? Moving the accounts and the domains to
+  the CNPJ.
+- **Trademark:** apply as the ME (with the INPI discount), or earlier as an individual?
 
 ## Later improvements
 
