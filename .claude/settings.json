@@ -3,5 +3,10 @@
     "commit": "",
     "pr": ""
   },
-  "includeCoAuthoredBy": false
+  "includeCoAuthoredBy": false,
+  "permissions": {
+    "allow": [
+      "PowerShell(wsl -e git -C /mnt/c/Users/franc/Code/stdy_app push origin main)"
+    ]
+  }
 }
