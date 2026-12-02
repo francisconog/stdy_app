@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-02
 
-### An empty LLM reply no longer stops `extract --llm` (not committed)
+### An empty LLM reply no longer stops `extract --llm` (`6da48c1`)
 
 When the model sends back an empty reply (e.g. it ran out of output tokens), the call fails with what it cost and
 the page is retried once, then skipped with a warning, as intended. Before, the error had no cost: the retry
@@ -17,7 +17,7 @@ loops in the GRE and POSCOMP transcription crashed on it, and the two tests for 
 **Why.** A run transcribes page after page with a paid model; a crash midway loses the run while the pages
 before it were already paid for. An empty reply is still billed, so its cost is counted in the run's total.
 
-### CI on every push (not committed)
+### CI on every push (`6da48c1`)
 
 GitHub Actions run on every push and pull request (`.github/workflows/ci.yml`): the backend tests against
 Postgres 17, the frontend's typecheck, tests and build, and a separate job with `pip-audit` and `npm audit` (high
