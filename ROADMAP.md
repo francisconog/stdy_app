@@ -109,6 +109,15 @@ The release happens in three stages, each one building on the one before:
 - **Statistics for teachers are aggregate only**, from 5 students in production. Per-student statistics may
   become a paid extra later (Amanda also sells mentorship), after updating the terms of service and privacy
   notice.
+- **Exam analytics start with each student's own data** (decided 2026-12-02). Per subject, a student sees how much
+  of an exam or deck it is and how they're doing on it: accuracy and FSRS retention, flashcards included, the
+  heavy-and-weak subjects first. Why: "most tested" tables per board are already given away by exam-prep companies;
+  what only this app has is each student's memory state, and this uses data that already exists, counted only over
+  what the student can see. Set aside for now: comparing a student with others (privacy work, and empty until an
+  exam has enough students), and statistics per board from past exams imported only for analytics (a parser per
+  board, paid labeling, an open legal question). Reopens once the beta is live and a lawyer has answered the
+  rights question: start with state police exams (Agente and Delegado), the editais' question counts per
+  discipline first, then one board's past exams as a pilot.
 
 ## Pending
 
@@ -126,8 +135,7 @@ Needed before anyone outside this machine can use the app.
 | Database and files | A least-privilege database user for the app; encrypted backups off the server of the database and of the figure and deck-upload volumes (#13) |
 | Back up `backend/data/` off this machine | Copyrighted PDFs, paid decks and paid LLM outputs exist only on this disk (#1) |
 | Logging and alerts | Failed logins, access given or revoked, uploads (#10) |
-| Production content | On the fresh database: create Amanda's account, then `import_ingest --exam anki_cards --owner amanda` |
-| Amanda's decks' license | They are `private`, so students with access can't see them yet (the teacher's area says so). An admin sets them to `sellable` once Amanda agrees; decks she uploads in the app are `sellable` from the start |
+| Production content | On the fresh database: create Amanda's account; she uploads her latest decks in the teacher's area (the development decks aren't imported) |
 
 ### 2. Public launch
 
@@ -142,6 +150,7 @@ Needed before anyone can sign up on their own.
 | Privacy (LGPD) | A privacy notice, download my data, delete my account (#16) |
 | Terms | Terms of use for students, and terms between the platform and each teacher: the content rights the teacher declares, aggregate-only statistics, who is the LGPD controller, and what students keep if a teacher leaves (students are never cut off from a deck). Drafted on the development side; whether a lawyer reviews them is still open |
 | Content rights | Every edition is `private` today: POSCOMP's rights are unknown and GRE is copyrighted. Showing exam questions to the public needs a rights decision per exam (e.g. permission from SBC / Fundatec); until then, only access grants open them |
+| Exam analytics | Per subject, for the logged-in student: its weight in the exam or deck (share of the questions or cards; over the years for exams) next to their accuracy and FSRS retention, heavy and weak first. Extends `/study/progress` to flashcards (exam questions only today); counts only what the student can see (`visible_to`). Home page or its own page: decided when built. Before: decks uploaded in the app get their subjects from their sub-decks (today only the command-line import labels them, through `config.SUBJECTS`); Amanda agrees the mapping of her sub-decks, Processo Penal's included (unmapped today) |
 
 ### 3. Selling
 
