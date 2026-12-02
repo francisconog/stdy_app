@@ -7,6 +7,7 @@ from ingest.core import layout
 from ingest.core.figures import FIGURE_LINK, _find_anchor, insert_pdf_figures, replace_pdf_figures
 from ingest.core.text import fix_text
 from ingest.sources.poscomp import config, legacy
+from tests.local_data import needs_data, require_data
 
 PATHS = sources.get("poscomp").paths()
 
@@ -23,12 +24,14 @@ def test_inline_alternatives_split():
 
 @pytest.mark.parametrize("year, style", [(2005, "numbered"), (2009, "questao"), (2013, "spaced"), (2015, "questao")])
 def test_all_70_questions_found(year, style):
+    require_data(f"poscomp/raw/{year}")
     [pdf] = legacy.booklets(PATHS.raw(str(year)))
     rows = layout.document_rows(pymupdf.open(pdf))
     found_style, headers = layout.find_headers(rows, config.HEADER_STYLES, 1)
     assert (found_style, sorted(headers)) == (style, list(range(1, 71)))
 
 
+@needs_data("poscomp/raw/2009")
 def test_overlapping_chunks_deduplicated():
     # 2009 draws text in chunks that overlap by one character ("Ques" + "stão")
     [pdf] = legacy.booklets(PATHS.raw("2009"))
@@ -47,6 +50,7 @@ def test_figure_anchor_tolerates_cleaned_up_text():
 
 
 def _markdown_2013():
+    require_data("poscomp/raw/2013")
     [pdf] = legacy.booklets(PATHS.raw("2013"))
     rows = layout.document_rows(pymupdf.open(pdf))
     style, headers = layout.find_headers(rows, config.HEADER_STYLES, 1)

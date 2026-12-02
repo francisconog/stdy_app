@@ -6,6 +6,7 @@ import pytest
 from ingest import sources
 from ingest.core.label import Context, LabelError, build_label, parse_reply
 from ingest.core.taxonomy import load_taxonomy
+from tests.local_data import require_data
 
 POSCOMP = sources.get("poscomp")
 PATHS = POSCOMP.paths()
@@ -18,6 +19,7 @@ def tax():
 
 @pytest.fixture(scope="module")
 def exam(tmp_path_factory):
+    require_data("poscomp/raw/2026")
     # figures are copied to a temporary media folder, not data/media
     return POSCOMP.parse("2026", PATHS, media_dir=tmp_path_factory.mktemp("media"))
 
@@ -136,6 +138,22 @@ def test_labeler_retries_once_then_uses_cache(tax, questions, tmp_path, monkeypa
     assert len(sent) == 2 and "invalid" in sent[1][-1]["content"]
     assert labeler.label(questions[6], "2026")["subject"] == "mat.comb.contagem"  # served from the cache
     assert (labeler.usage.calls, labeler.usage.cached) == (2, 1)
+
+
+def test_an_empty_reply_is_an_error_that_keeps_its_cost(monkeypatch):
+    # a reply cut off by its output budget is billed: the retry loops (extract --llm) add the error's cost
+    import io
+    import urllib.request
+
+    from ingest.core import llm
+
+    body = {"choices": [{"message": {"content": ""}, "finish_reason": "length"}],
+            "usage": {"prompt_tokens": 900, "completion_tokens": 16384, "cost": 0.012}}
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: io.BytesIO(json.dumps(body).encode()))
+    with pytest.raises(llm.LLMError, match=r"finish_reason='length', 16384 output tokens") as error:
+        llm.chat("test/model", [], "k")  # no network: urlopen is the stub above
+    assert error.value.cost == 0.012
+    assert llm.LLMError("HTTP 500").cost == 0
 
 
 def test_rights_recorded_and_overridable(exam, tmp_path):

@@ -52,5 +52,7 @@ To open the app from another device on your Wi-Fi, set `DEV_LAN_IP` in `.env` to
 ## Content and git
 
 `backend/data/` (exam PDFs, pipeline outputs, Anki decks) is not in git: it holds copyrighted and paid
-material. Only `taxonomy.yaml` and `LABELING_PIPELINE.md` are tracked. Copyrighted or rights-unknown content
+material. Only `taxonomy.yaml` and `LABELING_PIPELINE.md` are tracked. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml),
+on every push) runs without it: tests that read it are skipped there, naming the missing path, and run on the
+machine that has the data. Copyrighted or rights-unknown content
 stays `private`: only its owner, admins and (outside production) testing grants see it.

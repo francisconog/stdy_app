@@ -265,7 +265,7 @@ Not done yet, most urgent first.
 | 6 | Two-factor authentication for admins and owners | Medium | e.g. django-otp |
 | 7 | Payments: verify webhook signatures (Mercado Pago / Pagar.me), idempotent grant creation, subscription expiry → `AccessGrant.expires_at`; give and revoke access in one place | Medium | With the payment system |
 | 8 | Password reset and e-mail verification flows | Medium | Before self-registration |
-| 9 | Dependency audits in CI: `pip-audit`, `npm audit` | Medium | |
+| 9 | Dependency audits in CI: `pip-audit`, `npm audit` | Medium | Done: `.github/workflows/ci.yml` runs both on every push and pull request (`npm audit` fails on high and critical advisories), in a job apart from the tests |
 | 10 | Logging and alerts: failed logins, grants given/revoked, uploads (admin's LogEntry covers admin edits only) | Low-Medium | |
 | 11 | Session lifetime: shorter `SESSION_COOKIE_AGE` | Low | Django default is 2 weeks |
 | 12 | Parse uploads in a background worker / separate process | Low | Owners are trusted today |

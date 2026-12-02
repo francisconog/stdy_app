@@ -10,6 +10,7 @@ from django.core.management import call_command
 from django.test import Client
 
 from content.models import AccessGrant, ExamEdition, License, Question
+from tests.local_data import POSCOMP_2026, needs_data, require_data
 
 pytestmark = pytest.mark.django_db
 PASSWORD = "pw-test-123456"
@@ -17,6 +18,7 @@ PASSWORD = "pw-test-123456"
 
 @pytest.fixture
 def content(settings, tmp_path):
+    require_data(POSCOMP_2026)
     settings.MEDIA_ROOT = tmp_path / "media"
     call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", stdout=StringIO())
 
@@ -187,6 +189,7 @@ def test_repeat_and_study_session_api(owner, friend):
     assert friend.get(f"/api/study/sessions/{sid}").status_code == 404  # not their session
 
 
+@needs_data(POSCOMP_2026)
 @pytest.mark.django_db(transaction=True)
 def test_rating_outside_a_test_transaction(settings, tmp_path):
     """pytest-django wraps tests in a transaction, which hides missing @transaction.atomic around

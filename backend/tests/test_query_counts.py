@@ -12,6 +12,8 @@ from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 
+from tests.local_data import POSCOMP_2026, require_data
+
 pytestmark = pytest.mark.django_db
 PASSWORD = "pw-test-123456"
 
@@ -22,6 +24,7 @@ BUDGET = {"next": 15, "question": 14, "answer": 24, "rating": 26}
 
 @pytest.fixture
 def student(settings, tmp_path):
+    require_data(POSCOMP_2026)
     settings.MEDIA_ROOT = tmp_path / "media"
     call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", stdout=StringIO())
     get_user_model().objects.create_user("owner", password=PASSWORD, role="admin")

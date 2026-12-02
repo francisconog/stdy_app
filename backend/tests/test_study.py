@@ -14,6 +14,7 @@ from django.utils import timezone
 from content.models import AccessGrant, Exam, ExamEdition, ItemType, Label, License, Question
 from study import services
 from study.models import Attempt, Mode, QuestionRecord, ReviewLog, Card
+from tests.local_data import POSCOMP_2026, require_data
 
 pytestmark = pytest.mark.django_db
 SUBJECT = "mat.log.proposicional"
@@ -21,6 +22,7 @@ SUBJECT = "mat.log.proposicional"
 
 @pytest.fixture
 def content(settings, tmp_path):
+    require_data(POSCOMP_2026)
     settings.MEDIA_ROOT = tmp_path / "media"
     call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", stdout=StringIO())
     # pin the labels the tests rely on (Q13 and Q15 test propositional logic; Q9 is annulled)

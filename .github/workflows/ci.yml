@@ -1,0 +1,88 @@
+# Checks on every push and pull request (security #9): the backend tests against Postgres, the frontend's types,
+# tests and build, and known vulnerabilities in the dependencies.
+#
+# Tests that read backend/data/ (exam PDFs and pipeline outputs, never in git: copyrighted exams, paid LLM work)
+# are skipped here, with the missing path as the reason; they run on the developer's machine
+# (backend/tests/local_data.py).
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17 # same as docker-compose.yml
+        env:
+          POSTGRES_USER: stdy
+          POSTGRES_PASSWORD: stdy
+          POSTGRES_DB: stdy
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U stdy -d stdy"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      # the test suite runs under development settings (backend/docs/environments.md); no .env file in CI
+      APP_ENV: development
+      DATABASE_URL: postgres://stdy:stdy@localhost:5432/stdy
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13" # same as backend/Dockerfile
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements.txt -r requirements-ingest.txt
+      - name: Tests (skips listed with their reason)
+        run: python -m pytest -rs
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22 # same as docker-compose.yml
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx vite build
+
+  # A separate job, so a new advisory doesn't hide whether the tests pass
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: pip-audit
+        run: pip install pip-audit && pip-audit -r backend/requirements.txt -r backend/requirements-ingest.txt
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: npm audit (high and critical)
+        working-directory: frontend
+        run: npm audit --audit-level=high

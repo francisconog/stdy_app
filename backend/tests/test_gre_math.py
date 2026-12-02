@@ -7,12 +7,15 @@ from ingest.core import answer_keys, llm
 from ingest.core.figures import crop_figure_boxes
 from ingest.sources.base import ExtractOptions
 from ingest.sources.gre_math import normalize_transcription, parse_answer_key, question_pages
+from tests.local_data import needs_data
 
 GRE = sources.get("gre_math")
 PATHS = GRE.paths()
 FORMS = ["GR0568", "GR1268", "GR9768"]
+needs_pdfs = needs_data(*(f"gre_math/raw/{form}" for form in FORMS))  # the practice books are copyrighted
 
 
+@needs_pdfs
 @pytest.mark.parametrize("form", FORMS)
 def test_answer_keys_have_66_answers_with_p_correct(form):
     rows = answer_keys.page_rows(pymupdf.open(PATHS.raw(form) / f"Answer_Key_{form}.pdf")[0])
@@ -22,6 +25,7 @@ def test_answer_keys_have_66_answers_with_p_correct(form):
     assert not answer_keys.check([key])
 
 
+@needs_pdfs
 def test_known_answers():
     rows = answer_keys.page_rows(pymupdf.open(PATHS.raw("GR0568") / "Answer_Key_GR0568.pdf")[0])
     answers = {a["question"]: a for a in parse_answer_key(rows, "GR0568")[0]["answers"]}
@@ -29,6 +33,7 @@ def test_known_answers():
     assert (answers[36]["answer"], answers[36]["stats"]["p_correct"]) == ("A", 47)
 
 
+@needs_pdfs
 @pytest.mark.parametrize("form, n_pages", [("GR0568", 27), ("GR1268", 27), ("GR9768", 22)])
 def test_question_pages_skip_scratch_work(form, n_pages):
     doc = pymupdf.open(PATHS.raw(form) / f"Practice_{form}.pdf")
@@ -44,6 +49,7 @@ def test_normalize_transcription():
     assert normalize_transcription("QUESTION 2 – Let\n    f(x) = 1\n(A) a") == "QUESTION 2 – Let\n    f(x) = 1\nA) a"
 
 
+@needs_pdfs
 def test_figure_boxes_cropped_and_bad_boxes_fall_back(tmp_path):
     page = pymupdf.open(PATHS.raw("GR9768") / "Practice_GR9768.pdf")[2]
     text, n = crop_figure_boxes("a\n[FIGURE: 300, 330, 700, 620]\nb\n[FIGURE: 5, 5, 6, 6]", page, tmp_path, tmp_path)
@@ -52,6 +58,7 @@ def test_figure_boxes_cropped_and_bad_boxes_fall_back(tmp_path):
     assert pymupdf.open(tmp_path / "page_03_fig_01.png")[0].rect.width < pymupdf.open(tmp_path / "page_03_fig_02.png")[0].rect.width
 
 
+@needs_pdfs
 def test_extract_and_parse_with_stub_model(tmp_path, monkeypatch):
     import shutil
 
@@ -72,6 +79,7 @@ def test_extract_and_parse_with_stub_model(tmp_path, monkeypatch):
     assert exam["exam"]["rights"]["status"] == "restricted"
 
 
+@needs_pdfs
 def test_a_page_without_reply_is_retried_then_skipped(tmp_path, monkeypatch, capsys):
     import shutil
 

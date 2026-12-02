@@ -10,6 +10,7 @@ from ingest.core.figures import box_marker, crop_figure_boxes, pixmap, raster_re
 from ingest.core.text import strip_fences
 from ingest.sources.base import ExtractOptions
 from ingest.sources.poscomp import config, transcribe
+from tests.local_data import needs_data, require_data
 
 POSCOMP = sources.get("poscomp")
 PATHS = POSCOMP.paths()
@@ -17,6 +18,7 @@ LLM = ExtractOptions(answers=False, llm=True, model="stub", api_key="k")
 
 
 def copy_edition(tmp_path, year: str, *patterns: str):
+    require_data(f"poscomp/raw/{year}")
     raw = tmp_path / "poscomp" / "raw" / year
     raw.mkdir(parents=True)
     for pattern in patterns:
@@ -126,6 +128,7 @@ def test_a_page_without_reply_is_retried_then_skipped(tmp_path, monkeypatch, cap
     assert calls == [18] and (raw / "caderno_2013.md").is_file()
 
 
+@needs_data("poscomp/raw/2013")
 def test_check_against_the_text_layer():
     page = pymupdf.open(PATHS.raw("2013") / "caderno_2013.pdf")[8]  # Q21-22
     layer = page.get_text()
@@ -160,6 +163,7 @@ def test_fences_only_stripped_around_the_whole_reply():
     assert strip_fences(code_at_end) == code_at_end
 
 
+@needs_data("poscomp/raw/2013")
 def test_figure_box_snaps_to_embedded_image(tmp_path):
     page = pymupdf.open(PATHS.raw("2013") / "caderno_2013.pdf")[4]
     graph = raster_rects(page)[0]
@@ -173,6 +177,7 @@ def test_figure_box_snaps_to_embedded_image(tmp_path):
     assert kept.width == pytest.approx((0.2 + 0.04) * w * 200 / 72, abs=2)
 
 
+@needs_data("poscomp/raw/2013")
 def test_pictured_choices_go_to_their_letters(tmp_path, capsys):
     # 2013 Q7: five graphs labelled a)-e) in a grid; the model boxed three, under the wrong letters
     page = pymupdf.open(PATHS.raw("2013") / "caderno_2013.pdf")[3]
@@ -195,6 +200,7 @@ def test_pictured_choices_go_to_their_letters(tmp_path, capsys):
     assert transcribe.place_choice_images("QUESTÃO 7 – x\nA) 1\nB) 2\nC) 3\nD) 4\nE) 5", page).endswith("E) 5")
 
 
+@needs_data("poscomp/raw/2013")
 def test_picture_boxed_twice_is_cropped_once_and_missing_ones_reported(tmp_path):
     # 2013 page 17: four circuits; the model split one in two boxes and missed another
     page = pymupdf.open(PATHS.raw("2013") / "caderno_2013.pdf")[16]
@@ -206,6 +212,7 @@ def test_picture_boxed_twice_is_cropped_once_and_missing_ones_reported(tmp_path)
     assert n == 3 and md.count("![") == 3
 
 
+@needs_data("poscomp/raw/2013", "poscomp/raw/2014")
 def test_pictures_under_an_empty_clip_are_drawn():
     # MuPDF renders 2013 Q7's choices A and D and a 2014 code listing as blank: crops and the page image the
     # model sees must show them

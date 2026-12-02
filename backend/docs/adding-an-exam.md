@@ -240,7 +240,10 @@ Add `tests/test_<exam>.py` using one real edition as fixture:
 - answer key parsing (count, known values, stats);
 - for vision paths, monkeypatch `ingest.core.llm.vision` with a stub (see `tests/test_gre_math.py`) so tests
   never call the API; the stub returns text in the shape the real prompt asks for (headers, `(A)` choices,
-  LaTeX, `[FIGURE: ...]` boxes) so the assembly and parsing code is exercised.
+  LaTeX, `[FIGURE: ...]` boxes) so the assembly and parsing code is exercised;
+- the edition's files are in `backend/data/`, which isn't in git: mark each test that reads them with
+  `needs_data("<exam>/raw/<edition>")`, or call `require_data(...)` in the fixture that loads them
+  (`tests/local_data.py`), so CI skips them instead of failing.
 
 On the scratch copy, run the free paths for **every** edition (`extract` without `--llm`, then `parse`) and
 read every warning: wrong question counts, `no alternatives found`, missing answers. Fix the source until the

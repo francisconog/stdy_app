@@ -6,6 +6,32 @@ the reasons, so a later change doesn't undo a decision by accident.
 Every change a student, a teacher or a developer would notice gets an entry: what changed, then why, with its
 commit hash in the heading ("not committed" until then).
 
+## 2026-12-02
+
+### An empty LLM reply no longer stops `extract --llm` (not committed)
+
+When the model sends back an empty reply (e.g. it ran out of output tokens), the call fails with what it cost and
+the page is retried once, then skipped with a warning, as intended. Before, the error had no cost: the retry
+loops in the GRE and POSCOMP transcription crashed on it, and the two tests for this case failed.
+
+**Why.** A run transcribes page after page with a paid model; a crash midway loses the run while the pages
+before it were already paid for. An empty reply is still billed, so its cost is counted in the run's total.
+
+### CI on every push (not committed)
+
+GitHub Actions run on every push and pull request (`.github/workflows/ci.yml`): the backend tests against
+Postgres 17, the frontend's typecheck, tests and build, and a separate job with `pip-audit` and `npm audit` (high
+and critical advisories). 85 tests read `backend/data/`: the app tests import POSCOMP 2026 as their content,
+and the pipeline tests open the exam PDFs. They're now skipped when those files are missing, naming the path
+(`tests/local_data.py`), and run as before where the data is. The first audit found two high advisories in
+Vite's dev server; `npm audit fix` moved Vite from 8.3.2 to 8.4.1 in the lockfile.
+
+**Why.** The code is on GitHub now, and every change should be checked the same way before it reaches
+production, starting with the private beta (security #9). `backend/data/` can't go to CI: it holds copyrighted
+exams, exams whose rights are unknown and paid LLM outputs. Without the files, those tests either failed or,
+worse, passed against an empty database, so a visible skip with its reason is the honest result. The audits run
+apart from the tests so that a new advisory doesn't hide whether the code works.
+
 ## 2026-11-30
 
 ### `/discuss` and `/decide` skills (`f2a44d5`)

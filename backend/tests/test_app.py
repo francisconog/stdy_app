@@ -7,12 +7,14 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 
 from content.models import Exam, ExamEdition, Figure, Label, License, Question, Subject
+from tests.local_data import POSCOMP_2026, needs_data, require_data
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
 def imported(settings, tmp_path):
+    require_data(POSCOMP_2026, "gre_math/exams/GR8767.json")
     settings.MEDIA_ROOT = tmp_path / "media"
     call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", "--exam", "gre_math", "--edition", "GR8767",
                  stdout=StringIO())
@@ -135,6 +137,7 @@ def test_a_changed_figure_gets_a_new_url(imported, tmp_path):
     assert figure.file.read() == b"\x89PNG fixed by hand"
 
 
+@needs_data("poscomp/exams/2024.json", "poscomp/exams/2005.json")
 def test_new_editions_inherit_the_exams_owner_and_board(imported):
     from django.contrib.auth import get_user_model
 

@@ -12,7 +12,12 @@ DEFAULT_MODEL = os.environ.get("OPENROUTER_MODEL", "z-ai/glm-5.3-flash")
 
 
 class LLMError(RuntimeError):
-    pass
+    """No usable reply. `cost` is what the provider billed for the call anyway (a reply cut off by its output budget
+    is paid for), so a caller that retries counts it."""
+
+    def __init__(self, message: str, cost: float = 0.0):
+        super().__init__(message)
+        self.cost = cost
 
 
 @dataclass
@@ -51,12 +56,15 @@ def chat(model: str, messages: list[dict], key: str, timeout: int = 180) -> Repl
     if "error" in data:
         raise LLMError(str(data["error"].get("message", data["error"])))
     choice = data["choices"][0]
-    if not choice["message"].get("content"):
-        # e.g. a reasoning model that used its whole budget thinking, or a filtered reply
-        raise LLMError(f"empty reply (finish_reason={choice.get('finish_reason')!r})")
     usage = data.get("usage") or {}
+    cost = float(usage.get("cost") or 0)
+    if not choice["message"].get("content"):
+        # e.g. a reasoning model that used its whole budget thinking, or a filtered reply: still billed
+        tokens = usage.get("completion_tokens")
+        raise LLMError(f"empty reply (finish_reason={choice.get('finish_reason')!r}"
+                       + (f", {tokens} output tokens)" if tokens else ")"), cost=cost)
     return Reply(choice["message"]["content"], usage.get("prompt_tokens") or 0,
-                 usage.get("completion_tokens") or 0, float(usage.get("cost") or 0))
+                 usage.get("completion_tokens") or 0, cost)
 
 
 def vision(model: str, key: str, prompt: str, images: list[bytes]) -> Reply:

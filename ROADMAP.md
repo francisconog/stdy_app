@@ -44,6 +44,7 @@ The release happens in three stages, each one building on the one before:
 | Login throttle behind a proxy | The throttle reads the client's address the proxy added (`NINJA_NUM_PROXIES`, `DJANGO_NUM_PROXIES`), so a forged `X-Forwarded-For` no longer gives a fresh limit | `0404ca5` |
 | Deck versions | A teacher's new version of a deck is applied in one click, or checked first: how many cards are unchanged, updated, have a changed answer, are new or removed, card by card, and which edits made in the app it overwrites; then applied or cancelled. Each version is kept, with its `.apkg` to download | `70c820e` |
 | Changed answers start over | When a new version of a deck changes a card's answer, every student's review of that card starts over (history kept), and the card says "answer updated" | `a584330` |
+| Automated checks (CI) | GitHub Actions on every push and pull request: the backend tests against Postgres 17, the frontend's types, tests and build, `pip-audit` and `npm audit` (high and critical) in their own job (security #9). Tests that read `backend/data/` (not in git) are skipped there with the missing path, and run on the developer's machine (`tests/local_data.py`) | not committed |
 | Decision discussions and records | `/discuss` in Claude Code: a technical or business question (hosting costs, payment gateways, paying teachers) discussed from the repo's current and planned state and current outside facts, with options and a recommendation; read-only. `/decide` records a decision in this file (why, what was set aside, what would reopen it) with the work and prerequisites left; the work starts only when asked in the same request | `f2a44d5` |
 
 ## Decisions that shape the release
@@ -124,7 +125,6 @@ Needed before anyone outside this machine can use the app.
 | Production stack | A production Docker Compose file and image: gunicorn behind nginx serving the built frontend, figures served through X-Accel-Redirect with `MEDIA_ROOT` internal only (#3), an upload size limit (#4), migrations as a deploy step. The same stack runs staging ([architecture.md](backend/docs/architecture.md#what-runs)) |
 | Database and files | A least-privilege database user for the app; encrypted backups off the server of the database and of the figure and deck-upload volumes (#13) |
 | Back up `backend/data/` off this machine | Copyrighted PDFs, paid decks and paid LLM outputs exist only on this disk (#1) |
-| Automated checks | No CI yet. The repository is on GitHub (private, the developer's account; see the decision above); left: GitHub Actions running the tests on every push, plus `pip-audit` and `npm audit` (#9) |
 | Logging and alerts | Failed logins, access given or revoked, uploads (#10) |
 | Production content | On the fresh database: create Amanda's account, then `import_ingest --exam anki_cards --owner amanda` |
 | Amanda's decks' license | They are `private`, so students with access can't see them yet (the teacher's area says so). An admin sets them to `sellable` once Amanda agrees; decks she uploads in the app are `sellable` from the start |
