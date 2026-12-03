@@ -106,6 +106,29 @@ The release happens in three stages, each one building on the one before:
   platform's domain. Why: "NF" reads as *nota fiscal* in Brazil, and initials plus a generic word ("tech",
   "soluções") are hard to register and to find free as a domain. The product name itself is open (Private beta,
   "Product name"). Decided 2026-12-01.
+- **Payments: Mercado Pago, split 1:1, one payment per period; Asaas as the fallback until the contract is
+  signed.** A student buys a period (monthly, quarterly or yearly) with Pix or a card in Mercado Pago's Checkout
+  Pro. The teacher is the seller: she connects her own Mercado Pago account (OAuth) and is paid there, and the
+  platform keeps its fee in the same payment (`marketplace_fee`). A verified webhook grants access once per
+  payment: an `AccessGrant` with a payment source and `expires_at` at the end of the period. A refund or a
+  chargeback revokes that grant (kept as history): "students are never cut off" protects what was paid for, not
+  what was paid back. Renewal is a new payment; automatic renewal (a card subscription or Pix Automático) is open.
+  Payments are stored independently of the gateway (provider and the provider's payment id), so the fallback is
+  one more webhook. Why: the platform never holds a teacher's money and invoices only its fee; the split is
+  self-service; Pix at 0.99%, a card at 3.99% (paid out in 30 days) or 4.98% (at once), checked 2026-12-03; a
+  checkout students know. The fallback: Asaas, with the platform receiving everything and paying the teacher her
+  share (a card at 2.99% + R$0.49, Pix at R$1.99 flat, NFS-e issued by Asaas), about R$350 a year cheaper at 200
+  students paying R$300 a year, but the platform holds the teacher's money (tax on the gross or on the fee only?
+  regulated intermediation?). Known costs of the choice: in a 1:1 split a refund the teacher's balance can't
+  cover is charged to the platform, and Mercado Pago can hold the teacher's balance. Pricing: a few months of the
+  monthly plan shouldn't cost less than a combo bought when an exam notice comes out. Set aside: Pagar.me (split
+  only on a negotiated plan, prices not published); Stripe (Brazilian fees not confirmed); Hotmart or Kiwify
+  (about 9–10% + R$2.49 a sale, and the student pays on their checkout, not under the teacher's brand); each
+  teacher selling on her own account and paying the platform a monthly fee (simplest legally, but a fee billed
+  apart). Reopens, and the fallback replaces Mercado Pago, with: the accountant or the lawyer preferring the
+  platform to receive everything, a teacher who can't or won't use Mercado Pago, or Mercado Pago refusing the
+  marketplace or changing its split rules or fees, before the contract is signed. Decided 2026-12-03; final once
+  the platform signs with Mercado Pago.
 - **Statistics for teachers are aggregate only**, from 5 students in production. Per-student statistics may
   become a paid extra later (Amanda also sells mentorship), after updating the terms of service and privacy
   notice.
@@ -148,7 +171,7 @@ Needed before anyone can sign up on their own.
 | Item | Notes |
 |---|---|
 | The platform's CNPJ | An ME in the Simples Nacional (see the decision above), opened about 1–2 months before the first sale, so the activity codes, the Simples option and the payment provider's approval are ready in time. Before: an accountant (questions below) and a launch window from Amanda. Then: move the AWS account, the domains and the GitHub organization to the CNPJ |
-| Payments | Mercado Pago or Pagar.me: verified webhooks, access granted once per payment, subscriptions ending through `AccessGrant.expires_at`, giving and revoking access in one place (#7) |
+| Payments | Decided: Mercado Pago, split 1:1, one payment per period (see the decision above); Asaas is the fallback until the contract is signed. The work: the teacher connects her Mercado Pago account (OAuth, the token kept as a secret); Checkout Pro with Pix and card; a payment table independent of the gateway (provider, provider's payment id, amount, fee, status); verified webhooks granting access once per payment (`AccessGrant` with a payment source, `expires_at` at the end of the period); refunds and chargebacks revoke the grant; giving and revoking access in one place (#7). Open: the prices of the three plans, automatic renewal, instalments (interest paid by the student). Before: the platform's CNPJ and its Mercado Pago account approved as a marketplace; the accountant's and the lawyer's answers (who issues which NFS-e, who covers a refund the teacher's balance can't, whether the teacher needs a CNPJ); Amanda's Mercado Pago account |
 | Checkout data | CPF (check digits validated) and billing address collected at checkout, only what the payment provider and invoices need (#17) |
 | Upload processing | Parse uploaded decks in a background worker (#12); this matters once owners other than family upload |
 
