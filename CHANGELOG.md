@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-04
 
-### On the login page, the logo stands in for the name (not committed)
+### On the login page, the logo stands in for the name (`0fc1e95`)
 
 A brand with a logo heads the login page with the logo alone, the development or staging badge below it; the
 name is the logo's alt text. A brand without a logo, and the platform, still show the name. **Why:** the name
