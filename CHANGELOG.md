@@ -8,6 +8,12 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-04
 
+### The brand's logo in the top bar (not committed)
+
+A brand with a logo shows it in the top bar in place of its name, on a light plate, since logos are drawn for
+light backgrounds and the top bar is dark in both of Amanda's themes. **Why:** the logo appeared only on the
+login page; inside the app the brand was only a name.
+
 ### A brand per teacher, picked by the host name (`34da834`)
 
 The app opened on a teacher's host wears that teacher's brand: its name in the top bar, the tab title and the

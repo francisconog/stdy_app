@@ -199,6 +199,8 @@ button.link { border: none; background: none; color: var(--accent); padding: 0; 
 }
 .topbar a, .topbar button.link, .topbar .muted { color: var(--topbar-text); }
 .brand { font-weight: 700; font-size: 1.2rem; letter-spacing: 0.02em; }
+/* a brand's logo in place of its name: on a light plate, since logos are drawn for light backgrounds */
+.topbar-logo { display: block; height: 34px; max-width: 160px; object-fit: contain; padding: 3px 8px; border-radius: 6px; background: #f1f1f1; }
 /* development / staging marker (EnvBadge): never shown in production */
 .env-badge {
   font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle;
