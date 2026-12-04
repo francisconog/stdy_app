@@ -1029,9 +1029,14 @@ export interface components {
             name: string;
             /**
              * Logo Url
-             * @description The logo (on the login page); null without one
+             * @description The logo, for light backgrounds; null without one
              */
             logo_url: string | null;
+            /**
+             * Logo Dark Url
+             * @description The logo for dark backgrounds; null without one (the logo is then drawn as a light silhouette there). The top bar is always dark: a light one fails the palette's checks
+             */
+            logo_dark_url: string | null;
             /**
              * Palette
              * @description CSS custom properties to set on <html>; empty: the platform's own look (styles.css)

@@ -31,7 +31,14 @@ class Brand(models.Model):
     name = models.CharField(max_length=80, help_text="Shown in the top bar, the page title and the login page.")
     logo = models.ImageField(upload_to="brands/", blank=True,
                              validators=[FileExtensionValidator(["png", "jpg", "jpeg", "webp"]), validate_logo_size],
-                             help_text="PNG, JPEG or WebP, up to 1 MB; shown on the login page.")
+                             help_text="PNG, JPEG or WebP, up to 1 MB, on a transparent background; shown in "
+                                       "the top bar and on the login page.")
+    logo_dark = models.ImageField(upload_to="brands/", blank=True, verbose_name="logo for dark backgrounds",
+                                  validators=[FileExtensionValidator(["png", "jpg", "jpeg", "webp"]),
+                                              validate_logo_size],
+                                  help_text="The logo in light colors, for the top bar (always dark) and the dark "
+                                            "theme's login page. Without it, the logo is drawn there as a light "
+                                            "silhouette.")
     accent = models.CharField(max_length=7, help_text="Links, buttons and selection in the light theme, e.g. #8c1b28.")
     accent_dark = models.CharField(max_length=7, help_text="The same in the dark theme: a light color, e.g. #c4a77d.")
     topbar = models.CharField(max_length=7, help_text="The bar at the top of every page, e.g. #4c1c24.")
@@ -50,7 +57,10 @@ class Brand(models.Model):
     def clean(self):
         self.accent, self.accent_dark, self.topbar = (c.strip().lower() for c in
                                                      (self.accent, self.accent_dark, self.topbar))
-        if problems := colors.problems(self.accent, self.accent_dark, self.topbar):
+        problems = colors.problems(self.accent, self.accent_dark, self.topbar)
+        if self.logo_dark and not self.logo:
+            problems["logo_dark"] = _("Add the logo first: this is its version for dark backgrounds.")
+        if problems:
             raise ValidationError(problems)
 
     def palette(self) -> dict[str, str]:

@@ -414,6 +414,7 @@ Every edition has a `license`; a question can override it (`question.license`). 
 | `host` | varchar, unique | The host name students open, lower case, without port (`amandapalacio.com.br`; `amanda.localhost` in development); must also be in `DJANGO_ALLOWED_HOSTS` |
 | `name` | varchar | Shown in the top bar, the tab title and the login page |
 | `logo` | file, empty allowed | `brands/<file>` under `MEDIA_ROOT`: PNG, JPEG or WebP up to 1 MB, served by `GET /api/brand/logo` |
+| `logo_dark` | file, empty allowed | The logo in light colors, for the top bar (always dark) and the dark theme's login page; the same rules, served by `GET /api/brand/logo-dark`; only with `logo`. Without it the frontend draws the logo as a light silhouette |
 | `accent`, `accent_dark`, `topbar` | `#rrggbb` | Links and buttons in the light theme; the same in the dark theme; the top bar. Refused when text on them would be hard to read (`brands/colors.py`); the rest of the palette is derived |
 | `created_at`, `updated_at` | timestamp | `updated_at` versions the logo's URL |
 
@@ -425,7 +426,7 @@ The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` /
 
 | role | can do |
 |---|---|
-| anonymous | `GET /api/health`, `GET /api/brand` (+ its logo), `GET /api/auth/csrf`, `POST /api/auth/login`; nothing else |
+| anonymous | `GET /api/health`, `GET /api/brand` (+ its logos), `GET /api/auth/csrf`, `POST /api/auth/login`; nothing else |
 | `student` (default) | Studies decks with an active access grant; owns their study data |
 | `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students access (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students: 5 in production, 1 in development); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
 | `admin` | Everything (superuser), including users, revoking access, and all content (also editing any question in the app) |

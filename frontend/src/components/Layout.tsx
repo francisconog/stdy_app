@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { useEnvironment, useLogout, useMe, useSyncTimeZone } from "../api/hooks";
-import { useBrandLogo, useBrandName } from "../lib/brand";
+import { useBrand, useEnvironment, useLogout, useMe, useSyncTimeZone } from "../api/hooks";
+import { BrandLogo, useBrandName } from "../lib/brand";
 import { LangToggle, useT } from "../lib/lang";
 import { SECTIONS, useAvailableSections } from "../lib/sections";
 import { ThemeToggle } from "../lib/theme";
@@ -37,7 +37,7 @@ export function EnvBadge() {
 export function Layout() {
   const { data: me } = useMe();
   const brandName = useBrandName();
-  const logo = useBrandLogo();
+  const hasLogo = !!useBrand().data?.logo_url;
   const sections = useAvailableSections() ?? [];
   const logout = useLogout();
   const navigate = useNavigate();
@@ -47,7 +47,7 @@ export function Layout() {
     <div className="app">
       <header className="topbar">
         <Link to="/" className="brand">
-          {logo ? <img className="topbar-logo" src={logo} alt={brandName} /> : brandName}
+          {hasLogo ? <BrandLogo dark className="topbar-logo" /> : brandName}
         </Link>
         <EnvBadge />
         <nav>

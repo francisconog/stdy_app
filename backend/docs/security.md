@@ -213,10 +213,11 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 
 ### Brand logos: Low
 
-Uploaded in the admin (admins only, for now): PNG, JPEG or WebP up to 1 MB, checked as an image by Pillow
-(`ImageField`), so no SVG (it can carry scripts). Stored under `MEDIA_ROOT/brands/` with Django's storage
-naming; `media()` doesn't serve it (not a `Figure`): only `GET /api/brand/logo` does, for the request's brand,
-with `Content-Security-Policy: default-src 'none'; sandbox`.
+Both (the logo and its version for dark backgrounds) are uploaded in the admin (admins only, for now): PNG,
+JPEG or WebP up to 1 MB, checked as an image by Pillow (`ImageField`), so no SVG (it can carry scripts). Stored
+under `MEDIA_ROOT/brands/` with Django's storage naming; `media()` doesn't serve them (not a `Figure`): only
+`GET /api/brand/logo` and `GET /api/brand/logo-dark` do, for the request's brand, with
+`Content-Security-Policy: default-src 'none'; sandbox`.
 
 ### Network exposure (development): Low
 

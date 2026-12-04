@@ -8,6 +8,14 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-04
 
+### A logo for dark backgrounds, no plate (not committed)
+
+A brand can have a second logo, in light colors, for dark backgrounds: the top bar (always dark: a light one
+fails the palette's label check) and the login page in the dark theme. Without it, the logo is drawn there as a
+light silhouette (a CSS filter to the menu's #f1f1f1), so the light plate behind the logo is gone. **Why:** the
+plate showed a box the logo doesn't have; a one-color logo like Amanda's reads well as a silhouette, and a
+teacher with an inverted version of the logo can upload it.
+
 ### The brand's logo in the top bar (`5f70e00`)
 
 A brand with a logo shows it in the top bar in place of its name, on a light plate, since logos are drawn for

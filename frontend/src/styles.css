@@ -28,7 +28,8 @@
   --on-status: #ffffff; /* text on --ok / --bad */
   --warn: #9a6a1f;
   --figure-bg: transparent;
-  --logo-plate: transparent; /* behind a brand's logo (login page) */
+  --logo-for-light: block; /* which of a brand's logos the login page shows (lib/brand.tsx) */
+  --logo-for-dark: none;
   /* charts (home page), checked with the dataviz palette validator on the card color. Two series (categorical),
      and a 3-step ordinal ramp (new < learning < learned). Text never wears these. */
   --series-1: #a3283a;
@@ -79,7 +80,8 @@
   --on-status: #1f1d1c;
   --warn: #e0b36a;
   --figure-bg: #ffffff; /* figures are black-on-white scans/diagrams */
-  --logo-plate: #f1f1f1; /* logos are drawn for light backgrounds */
+  --logo-for-light: none; /* the login page shows the brand's logo for dark backgrounds */
+  --logo-for-dark: block;
   --series-1: #d65a6c;
   --series-2: #b88a2e;
   --ord-1: #6b5a42;
@@ -124,7 +126,8 @@
     --on-status: #1f1d1c;
     --warn: #e0b36a;
     --figure-bg: #ffffff; /* figures are black-on-white scans/diagrams */
-    --logo-plate: #f1f1f1; /* logos are drawn for light backgrounds */
+    --logo-for-light: none; /* the login page shows the brand's logo for dark backgrounds */
+    --logo-for-dark: block;
     --series-1: #d65a6c;
     --series-2: #b88a2e;
     --ord-1: #6b5a42;
@@ -199,8 +202,10 @@ button.link { border: none; background: none; color: var(--accent); padding: 0; 
 }
 .topbar a, .topbar button.link, .topbar .muted { color: var(--topbar-text); }
 .brand { font-weight: 700; font-size: 1.2rem; letter-spacing: 0.02em; }
-/* a brand's logo in place of its name: on a light plate, since logos are drawn for light backgrounds */
-.topbar-logo { display: block; height: 34px; max-width: 160px; object-fit: contain; padding: 3px 8px; border-radius: 6px; background: #f1f1f1; }
+/* a brand's logo in place of its name: its version for dark backgrounds (the top bar is always dark) */
+.topbar-logo { display: block; height: 36px; max-width: 160px; object-fit: contain; }
+/* a logo without a version for dark backgrounds, drawn on them in the light text color (#f1f1f1) */
+.logo-silhouette { filter: brightness(0) invert(0.945); }
 /* development / staging marker (EnvBadge): never shown in production */
 .env-badge {
   font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle;
@@ -232,9 +237,10 @@ main { max-width: 920px; margin: 0 auto; padding: 24px; }
 .login form { display: grid; gap: 14px; padding: 32px; width: min(360px, 90vw); }
 .login h1 { margin: 0 0 8px; }
 .login-logo {
-  justify-self: center; max-width: 100%; max-height: 72px; padding: 8px 12px; border-radius: var(--radius);
-  background: var(--logo-plate);
+  justify-self: center; max-width: 100%; max-height: 72px; padding: 8px 12px;
 }
+.login-logo.logo-for-light { display: var(--logo-for-light); }
+.login-logo.logo-for-dark { display: var(--logo-for-dark); }
 .login label { display: grid; gap: 4px; font-size: 0.9rem; }
 
 /* list */

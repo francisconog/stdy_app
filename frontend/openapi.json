@@ -3011,8 +3011,20 @@
                 "type": "null"
               }
             ],
-            "description": "The logo (on the login page); null without one",
+            "description": "The logo, for light backgrounds; null without one",
             "title": "Logo Url"
+          },
+          "logo_dark_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The logo for dark backgrounds; null without one (the logo is then drawn as a light silhouette there). The top bar is always dark: a light one fails the palette's checks",
+            "title": "Logo Dark Url"
           },
           "palette": {
             "additionalProperties": {
@@ -3026,6 +3038,7 @@
         "required": [
           "name",
           "logo_url",
+          "logo_dark_url",
           "palette"
         ],
         "title": "BrandOut",

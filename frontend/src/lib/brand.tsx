@@ -45,7 +45,19 @@ export function useBrandName(): string {
   return useBrand().data?.name ?? cachedName();
 }
 
-/** The brand's logo URL, if it has one. */
-export function useBrandLogo(): string | null {
-  return useBrand().data?.logo_url ?? null;
+/**
+ * The brand's logo, for a light or a dark background (nothing without a logo). Without a version for dark
+ * backgrounds, the logo is drawn there as a light silhouette (styles.css, .logo-silhouette).
+ */
+export function BrandLogo({ dark, className }: { dark: boolean; className: string }) {
+  const { data } = useBrand();
+  if (!data?.logo_url) return null;
+  const silhouette = dark && !data.logo_dark_url;
+  return (
+    <img
+      className={silhouette ? `${className} logo-silhouette` : className}
+      src={dark ? (data.logo_dark_url ?? data.logo_url) : data.logo_url}
+      alt={data.name}
+    />
+  );
 }

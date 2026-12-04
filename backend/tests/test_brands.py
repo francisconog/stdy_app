@@ -65,7 +65,7 @@ def test_brand_endpoint_is_public_and_follows_the_host(world, settings, tmp_path
     users, _, _ = world
     b = brand("ana.localhost", users["ana"])
     platform = on("localhost").get("/api/brand").json()
-    assert platform == {"name": "stdy", "logo_url": None, "palette": {}}
+    assert platform == {"name": "stdy", "logo_url": None, "logo_dark_url": None, "palette": {}}
     mine = on("ana.localhost:5173").get("/api/brand").json()  # the port doesn't matter
     assert mine["name"] == "Ana" and mine["logo_url"] is None and mine["palette"] == b.palette()
     assert on("ana.localhost").get("/api/brand/logo").status_code == 404  # no logo yet
@@ -78,6 +78,23 @@ def test_brand_endpoint_is_public_and_follows_the_host(world, settings, tmp_path
     assert logo.status_code == 200 and logo["Cache-Control"].startswith("public")
     assert "sandbox" in logo["Content-Security-Policy"]
     assert on("localhost").get("/api/brand/logo").status_code == 404
+    assert mine["logo_dark_url"] is None and on("ana.localhost").get("/api/brand/logo-dark").status_code == 404
+
+    b.logo_dark = png()
+    b.save()
+    mine = on("ana.localhost").get("/api/brand").json()
+    assert mine["logo_dark_url"].startswith("/api/brand/logo-dark?v=")
+    dark = on("ana.localhost").get(mine["logo_dark_url"])
+    assert dark.status_code == 200 and "sandbox" in dark["Content-Security-Policy"]
+
+
+def test_the_top_bar_is_always_dark_and_the_dark_logo_needs_the_logo(world):
+    for light in ("#f1f1f1", "#c4a77d", "#a8c5e0"):  # the top bar shows the logo for dark backgrounds
+        assert "topbar" in colors.problems("#8c1b28", "#c4a77d", light)
+    only_dark = Brand(host="cia.localhost", name="Cia", logo_dark=png(), **AMANDA)
+    with pytest.raises(ValidationError) as error:
+        only_dark.full_clean()  # the version for dark backgrounds needs the logo itself
+    assert set(error.value.message_dict) == {"logo_dark"}
 
 
 def test_logo_must_be_a_small_image(world):

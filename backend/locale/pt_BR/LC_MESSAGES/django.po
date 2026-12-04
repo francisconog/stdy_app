@@ -313,5 +313,8 @@ msgstr "As etiquetas do tema escuro ficam difíceis de ler com esta cor de barra
 msgid "The logo is larger than 1 MB."
 msgstr "O logotipo tem mais de 1 MB."
 
+msgid "Add the logo first: this is its version for dark backgrounds."
+msgstr "Envie primeiro o logotipo: este é a versão dele para fundos escuros."
+
 msgid "A host name in lower case, without port or path, e.g. amanda.localhost."
 msgstr "Um nome de host em minúsculas, sem porta nem caminho, por exemplo amanda.localhost."
