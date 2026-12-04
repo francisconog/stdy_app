@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-04
 
-### A brand per teacher, picked by the host name (not committed)
+### A brand per teacher, picked by the host name (`34da834`)
 
 The app opened on a teacher's host wears that teacher's brand: its name in the top bar, the tab title and the
 login page (with the logo), and its palette in both themes, applied before the first paint. A brand has three
