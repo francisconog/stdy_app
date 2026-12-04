@@ -15,7 +15,7 @@ only, no testing access.
 |---|---|---|---|
 | Debug pages (`DJANGO_DEBUG`) | on | off (can be turned on) | off, can't be turned on |
 | `DJANGO_SECRET_KEY` | optional | required, 50+ characters | required, 50+ characters |
-| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` + `DEV_LAN_IP` | required | required |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,.localhost,127.0.0.1` + `DEV_LAN_IP` | required, every brand's host included | required, every brand's host included |
 | HTTPS (`DJANGO_HTTPS`): secure cookies, redirect to HTTPS, trusts `X-Forwarded-Proto` | off | on (can be turned off) | on, can't be turned off |
 | HSTS (`DJANGO_HSTS_SECONDS`) | none | none | 30 days |
 | Proxies in front (`DJANGO_NUM_PROXIES`): the login throttle keys on the client address from `X-Forwarded-For` | 0 | 1 (nginx) | 1 (nginx) |
@@ -26,6 +26,12 @@ only, no testing access.
 | Marked in the app | "Development" badge, tab title, admin title | "Staging" badge, tab title, admin title | nothing |
 
 The app learns the environment from `GET /api/health` (`environment`), which needs no login.
+
+**Brand hosts in development.** A brand is picked by host name (`brands_brand.host`). Browsers send any
+`*.localhost` name to this machine, Vite accepts it and Django allows `.localhost` in development, so a brand with
+host `amanda.localhost` opens at http://amanda.localhost:5173 (log in again there: sessions are per host). On
+staging and production each brand's host goes in `DJANGO_ALLOWED_HOSTS`, with its TLS certificate at the web
+server.
 
 Settings that make production unsafe are refused at startup with a message saying what to fix: debug on, HTTPS
 off, a missing or short secret key, missing allowed hosts, an unknown `APP_ENV`. Before a deployment, also run

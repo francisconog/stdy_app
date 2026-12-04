@@ -7,6 +7,7 @@ from django.utils.translation import gettext as _
 from ninja import Field as SchemaField
 from ninja import Query, Router, Schema, Status
 
+from brands.hosts import brand_id
 from content.api import Error, ExplanationIn, ExplanationOut, QuestionFilters, explanation_out
 from content.models import ItemType, Question
 from study import services, stats
@@ -142,7 +143,8 @@ class Overview(Schema):
 @router.get("/study/overview", response=Overview)
 def overview(request, filters: Query[QuestionFilters]):
     """What a study session with these filters would draw from."""
-    session = StudySession(user=request.user, settings={"filters": filters.dict()})  # not saved
+    session = StudySession(user=request.user,  # not saved
+                           settings={"filters": filters.dict(), "brand": brand_id(request)})
     scope = services.with_my_record(services.session_scope(session), request.user)
     questions = scope.exclude(edition__exam__item_type=ItemType.FLASHCARD)
     due = services.due_subjects(request.user).filter(subject__in=questions.values("label__subject"))
@@ -170,7 +172,7 @@ class DeckOut(Schema):
 @router.get("/study/decks", response=list[DeckOut])
 def decks(request):
     """The flashcard decks the user can study, with what's waiting in each."""
-    return [vars(d) for d in services.decks(request.user)]
+    return [vars(d) for d in services.decks(request.user, brand_id(request))]
 
 
 class SessionIn(Schema):
@@ -196,7 +198,7 @@ def _session_out(session: StudySession) -> dict:
 
 @router.post("/study/sessions", response={201: SessionOut})
 def start(request, data: SessionIn):
-    session = services.start_session(request.user, data.filters.dict())
+    session = services.start_session(request.user, data.filters.dict(), brand_id=brand_id(request))
     return Status(201, _session_out(session))
 
 

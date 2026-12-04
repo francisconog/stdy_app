@@ -92,7 +92,7 @@ def home(user, now: datetime | None = None) -> Home:
     # today
     subjects = questions.filter(label__subject__isnull=False).values("label__subject")
     due_subjects = services.due_subjects(user, now).filter(subject__in=subjects).count()
-    decks = services.decks(user, now)
+    decks = services.decks(user, now=now)
     answered_today = attempts.filter(created_at__gte=day_start(today, tz))
     profile = Profile.objects.filter(user=user).first()
     repeat = QuestionRecord.objects.filter(user=user, repeat_requested_at__isnull=False,

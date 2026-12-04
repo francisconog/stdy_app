@@ -2,20 +2,25 @@
    complementary version: charcoal surfaces, tan accent, wine top bar.
    Themes: light by default; dark when <html data-theme="dark">, or when no theme is chosen ("Auto") and the
    system prefers dark. Plain CSS can't share one block between those two selectors, so the dark palette is
-   written twice: keep both copies in sync. (Theme switch: src/lib/theme.tsx; no-flash script: index.html.) */
+   written twice: keep both copies in sync. (Theme switch: src/lib/theme.tsx; no-flash script: index.html.)
+   A teacher's brand recolors the accent, labels and top bar: each of those tokens reads a --brand-* property that
+   src/lib/brand.ts sets on <html> (derived from three colors in backend/brands/colors.py); unset, the values
+   here apply. */
 :root {
   --bg: #f1f1f1;
   --card: #ffffff;
   --text: #2e2e2e;
   --muted: #6e6560;
   --border: #ddd3c6;
-  --accent: #8c1b28; /* burgundy: links, primary buttons, selection */
-  --accent-hover: #4c1c24; /* wine */
-  --accent-contrast: #ffffff; /* text on accent */
-  --tag-bg: #efe5d6; /* tan #c4a77d, softened */
-  --tag-text: #4c1c24;
-  --topbar-bg: #4c1c24;
-  --topbar-text: #f1f1f1;
+  --accent: var(--brand-light-accent, #8c1b28); /* burgundy: links, primary buttons, selection */
+  --accent-hover: var(--brand-light-accent-hover, #4c1c24); /* wine */
+  --accent-contrast: var(--brand-light-accent-contrast, #ffffff); /* text on accent */
+  --tag-bg: var(--brand-light-tag-bg, #efe5d6); /* tan #c4a77d, softened */
+  --tag-text: var(--brand-light-tag-text, #4c1c24);
+  --topbar-bg: var(--brand-topbar-bg, #4c1c24);
+  --topbar-text: var(--brand-topbar-text, #f1f1f1);
+  --topbar-highlight: var(--brand-topbar-highlight, #c4a77d); /* the active tab and toggle in the top bar */
+  --topbar-highlight-text: var(--brand-topbar-highlight-text, #2e2e2e);
   --ok: #276b43;
   --ok-bg: #e6f2ea;
   --bad: #b42318;
@@ -23,6 +28,7 @@
   --on-status: #ffffff; /* text on --ok / --bad */
   --warn: #9a6a1f;
   --figure-bg: transparent;
+  --logo-plate: transparent; /* behind a brand's logo (login page) */
   /* charts (home page), checked with the dataviz palette validator on the card color. Two series (categorical),
      and a 3-step ordinal ramp (new < learning < learned). Text never wears these. */
   --series-1: #a3283a;
@@ -57,13 +63,15 @@
   --text: #f1f1f1;
   --muted: #b3aaa0;
   --border: #474240;
-  --accent: #c4a77d; /* tan reads well on charcoal; burgundy wouldn't */
-  --accent-hover: #d8c19f;
-  --accent-contrast: #2e2e2e;
-  --tag-bg: #4c1c24; /* wine */
-  --tag-text: #e6cfa8;
-  --topbar-bg: #4c1c24;
-  --topbar-text: #f1f1f1;
+  --accent: var(--brand-dark-accent, #c4a77d); /* tan reads well on charcoal; burgundy wouldn't */
+  --accent-hover: var(--brand-dark-accent-hover, #d8c19f);
+  --accent-contrast: var(--brand-dark-accent-contrast, #2e2e2e);
+  --tag-bg: var(--brand-dark-tag-bg, #4c1c24); /* wine */
+  --tag-text: var(--brand-dark-tag-text, #e6cfa8);
+  --topbar-bg: var(--brand-topbar-bg, #4c1c24);
+  --topbar-text: var(--brand-topbar-text, #f1f1f1);
+  --topbar-highlight: var(--brand-topbar-highlight, #c4a77d); /* the active tab and toggle in the top bar */
+  --topbar-highlight-text: var(--brand-topbar-highlight-text, #2e2e2e);
   --ok: #6fcf97;
   --ok-bg: #1d3326;
   --bad: #ff8a7a;
@@ -71,6 +79,7 @@
   --on-status: #1f1d1c;
   --warn: #e0b36a;
   --figure-bg: #ffffff; /* figures are black-on-white scans/diagrams */
+  --logo-plate: #f1f1f1; /* logos are drawn for light backgrounds */
   --series-1: #d65a6c;
   --series-2: #b88a2e;
   --ord-1: #6b5a42;
@@ -99,13 +108,15 @@
     --text: #f1f1f1;
     --muted: #b3aaa0;
     --border: #474240;
-    --accent: #c4a77d; /* tan reads well on charcoal; burgundy wouldn't */
-    --accent-hover: #d8c19f;
-    --accent-contrast: #2e2e2e;
-    --tag-bg: #4c1c24; /* wine */
-    --tag-text: #e6cfa8;
-    --topbar-bg: #4c1c24;
-    --topbar-text: #f1f1f1;
+    --accent: var(--brand-dark-accent, #c4a77d); /* tan reads well on charcoal; burgundy wouldn't */
+    --accent-hover: var(--brand-dark-accent-hover, #d8c19f);
+    --accent-contrast: var(--brand-dark-accent-contrast, #2e2e2e);
+    --tag-bg: var(--brand-dark-tag-bg, #4c1c24); /* wine */
+    --tag-text: var(--brand-dark-tag-text, #e6cfa8);
+    --topbar-bg: var(--brand-topbar-bg, #4c1c24);
+    --topbar-text: var(--brand-topbar-text, #f1f1f1);
+    --topbar-highlight: var(--brand-topbar-highlight, #c4a77d); /* the active tab and toggle in the top bar */
+    --topbar-highlight-text: var(--brand-topbar-highlight-text, #2e2e2e);
     --ok: #6fcf97;
     --ok-bg: #1d3326;
     --bad: #ff8a7a;
@@ -113,6 +124,7 @@
     --on-status: #1f1d1c;
     --warn: #e0b36a;
     --figure-bg: #ffffff; /* figures are black-on-white scans/diagrams */
+    --logo-plate: #f1f1f1; /* logos are drawn for light backgrounds */
     --series-1: #d65a6c;
     --series-2: #b88a2e;
     --ord-1: #6b5a42;
@@ -195,12 +207,14 @@ button.link { border: none; background: none; color: var(--accent); padding: 0; 
 .env-badge.env-staging { background: #8fb3d9; }
 .topbar nav { display: flex; gap: 20px; }
 .topbar nav a { opacity: 0.8; }
-.topbar nav a.active { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 #c4a77d; }
+.topbar nav a.active { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 var(--topbar-highlight); }
 .topbar .segmented button {
   background: transparent; color: var(--topbar-text);
   border-color: color-mix(in srgb, var(--topbar-text) 35%, transparent);
 }
-.topbar .segmented button.active { background: #c4a77d; color: #2e2e2e; border-color: #c4a77d; }
+.topbar .segmented button.active {
+  background: var(--topbar-highlight); color: var(--topbar-highlight-text); border-color: var(--topbar-highlight);
+}
 /* segmented control: EN/PT and the theme switch */
 .segmented { display: flex; }
 .segmented button { padding: 2px 8px; border-radius: 0; font-size: 0.8rem; min-width: 30px; }
@@ -215,6 +229,10 @@ main { max-width: 920px; margin: 0 auto; padding: 24px; }
 .login { display: grid; place-items: center; min-height: 100vh; }
 .login form { display: grid; gap: 14px; padding: 32px; width: min(360px, 90vw); }
 .login h1 { margin: 0 0 8px; }
+.login-logo {
+  justify-self: center; max-width: 100%; max-height: 72px; padding: 8px 12px; border-radius: var(--radius);
+  background: var(--logo-plate);
+}
 .login label { display: grid; gap: 4px; font-size: 0.9rem; }
 
 /* list */

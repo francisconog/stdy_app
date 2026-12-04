@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { useLogin, useMe } from "../api/hooks";
 import { EnvBadge } from "../components/Layout";
+import { useBrandLogo, useBrandName } from "../lib/brand";
 import { LangToggle, useT } from "../lib/lang";
 import { ThemeToggle } from "../lib/theme";
 
@@ -9,6 +10,8 @@ export function LoginPage() {
   const { data: me } = useMe();
   const login = useLogin();
   const t = useT();
+  const brandName = useBrandName();
+  const logo = useBrandLogo();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: Location } | null)?.from?.pathname ?? "/";
@@ -29,8 +32,9 @@ export function LoginPage() {
         <LangToggle />
       </div>
       <form onSubmit={submit} className="card">
+        {logo && <img className="login-logo" src={logo} alt={brandName} />}
         <h1>
-          stdy <EnvBadge />
+          {brandName} <EnvBadge />
         </h1>
         <label>
           {t.login.username}

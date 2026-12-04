@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useEnvironment, useLogout, useMe, useSyncTimeZone } from "../api/hooks";
+import { useBrandName } from "../lib/brand";
 import { LangToggle, useT } from "../lib/lang";
 import { SECTIONS, useAvailableSections } from "../lib/sections";
 import { ThemeToggle } from "../lib/theme";
@@ -19,11 +20,12 @@ export function RequireAuth() {
 /** Marks a development or staging server, in the page and in the tab's title, so it isn't taken for production. */
 export function EnvBadge() {
   const env = useEnvironment();
+  const name = useBrandName();
   const t = useT();
   const label = env && env !== "production" ? t.env[env] : null;
   useEffect(() => {
-    document.title = label ? `${label} · stdy` : "stdy";
-  }, [label]);
+    document.title = label ? `${label} · ${name}` : name;
+  }, [label, name]);
   if (!env || !label) return null;
   return (
     <span className={`env-badge env-${env}`} title={t.env.title}>
@@ -34,6 +36,7 @@ export function EnvBadge() {
 
 export function Layout() {
   const { data: me } = useMe();
+  const brandName = useBrandName();
   const sections = useAvailableSections() ?? [];
   const logout = useLogout();
   const navigate = useNavigate();
@@ -43,7 +46,7 @@ export function Layout() {
     <div className="app">
       <header className="topbar">
         <Link to="/" className="brand">
-          stdy
+          {brandName}
         </Link>
         <EnvBadge />
         <nav>

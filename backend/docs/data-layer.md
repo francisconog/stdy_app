@@ -16,6 +16,8 @@ erDiagram
     content_course ||--o{ content_subject : "has"
     content_subject }o--o{ content_subject : "requires (content_subject_requires)"
     content_exam ||--o{ content_examedition : "has"
+    brands_brand ||--o{ content_examedition : "lists"
+    brands_brand }o--o{ accounts_user : "owners (brands_brand_owners)"
     content_examedition ||--o{ content_question : "has"
     content_question ||--o{ content_figure : "has"
     content_question ||--o| content_label : "labeled by"
@@ -45,13 +47,16 @@ erDiagram
 | **Exams** | | |
 | `content_examboard` | 2 | Exam boards ("bancas"): SBC, ETS, FGV, Cebraspe, ... |
 | `content_exam` | 3 | Exam families (POSCOMP, GRE Mathematics) and flashcard decks (Anki), with their item type |
-| `content_examedition` | 28 | One sitting of an exam (a POSCOMP year, a GRE form) or one flashcard deck: license, owner, status |
+| `content_examedition` | 28 | One sitting of an exam (a POSCOMP year, a GRE form) or one flashcard deck: license, owner, brand, status |
 | `content_accessgrant` | per user | A student's access to a deck (given by an admin or the deck's owner) |
 | `content_deckversion` | per deck | Each upload of a deck's `.apkg`: a preview waiting to be applied, or an applied version (the deck's history) |
 | `content_question` | 1870 | Questions: statement, alternatives, answer, license override |
 | `content_figure` | 247 | Figure image files used by questions |
 | `content_label` | 1860 | The subject each question tests (one label per question) |
 | `content_label_secondary_subjects` | 750 | Extra subjects a question also needs |
+| **Brands** | | |
+| `brands_brand` | per teacher | A teacher's look and host name: name, logo, palette; which decks its host lists |
+| `brands_brand_owners` | – | The teachers of each brand |
 | **Study (per user)** | | |
 | `study_fsrsprofile` | per user | FSRS settings: parameters, desired retention, maximum interval |
 | `study_studysession` | per user | A sitting (review session, mock exam, practice run) grouping attempts |
@@ -145,6 +150,7 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `edition` | varchar | `2026`, `GR0568`, `criminologia`; unique together with `exam_id` |
 | `title` | varchar | Display name of a deck ("Criminologia"): the Anki deck's name on import (`edition_title`, without the author's handle, title-cased if all capitals) unless one was set in the admin or at upload; empty for exam editions |
 | `owner_id` | FK → `accounts_user`, null | The content owner (PROTECT); empty = the platform (admins). A newly imported edition of exam questions gets the owner of the exam's other editions (if they all have the same one), or `import_ingest --owner`; uploaded decks belong to their uploader |
+| `brand_id` | FK → `brands_brand`, null | SET NULL; the brand whose host lists this deck. Filled when the deck is created from its owner's brand (when they have exactly one), and when a teacher joins a brand (`brands/signals.py`); empty: listed on the platform's own host only. Not an access rule |
 | `status` | varchar | `draft` (owner only until first published; after that, a deck being revised: students with access keep it, marked "being revised", `in_revision`), `published`, `archived` (students with access keep it; no new access) |
 | `published_at` | timestamp, null | First time the deck left draft (set by `save()`, never cleared): from then on, students with access are never cut off (`open_to_students`) |
 | `board_id` | FK → `content_examboard`, null | Only when it differs from the exam's (the board changed that year: `ExamSource.board_for`, e.g. POSCOMP 2016+ Fundatec); owners may set it on their decks. The effective board is this, else the exam's |
@@ -398,13 +404,28 @@ Every edition has a `license`; a question can override it (`question.license`). 
   - `Question.objects.for_paid_decks()`: the only source for anything sold;
   - `Question.objects.visible_to(user)`: who sees what (below and in [security.md](security.md)).
 
+## Brands
+
+### `brands_brand`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `host` | varchar, unique | The host name students open, lower case, without port (`amandapalacio.com.br`; `amanda.localhost` in development); must also be in `DJANGO_ALLOWED_HOSTS` |
+| `name` | varchar | Shown in the top bar, the tab title and the login page |
+| `logo` | file, empty allowed | `brands/<file>` under `MEDIA_ROOT`: PNG, JPEG or WebP up to 1 MB, served by `GET /api/brand/logo` |
+| `accent`, `accent_dark`, `topbar` | `#rrggbb` | Links and buttons in the light theme; the same in the dark theme; the top bar. Refused when text on them would be hard to read (`brands/colors.py`); the rest of the palette is derived |
+| `created_at`, `updated_at` | timestamp | `updated_at` versions the logo's URL |
+
+`brands_brand_owners` links a brand to its teachers (`accounts_user`).
+
 ## Roles and access
 
 The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` / `is_superuser` follow from it.
 
 | role | can do |
 |---|---|
-| anonymous | `GET /api/health`, `GET /api/auth/csrf`, `POST /api/auth/login`; nothing else |
+| anonymous | `GET /api/health`, `GET /api/brand` (+ its logo), `GET /api/auth/csrf`, `POST /api/auth/login`; nothing else |
 | `student` (default) | Studies decks with an active access grant; owns their study data |
 | `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students access (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students: 5 in production, 1 in development); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
 | `admin` | Everything (superuser), including users, revoking access, and all content (also editing any question in the app) |
@@ -426,6 +447,11 @@ version, its owner's role changed), a student with an active grant keeps it; wha
 much they can reach may not. A deck with grants can't be deleted (`content_accessgrant.edition` is PROTECT).
 
 Students no longer see shareable content by default (e.g. POSCOMP): only what they've been given access to.
+
+**Brands filter, they don't grant.** On a brand's host the lists (`/api/exams`, `/api/questions`, `/api/taxonomy`,
+`/api/study/decks`, study sessions) keep to that brand's decks (`Question.objects.in_brand`, applied after
+`visible_to`); a question of another brand the student may see still opens by its URL, and a brand never shows
+a deck without a grant.
 
 ### `content_accessgrant`
 

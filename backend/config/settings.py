@@ -31,8 +31,10 @@ SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-only-insecure-key" if DEVELOP
 if not DEVELOPMENT and len(SECRET_KEY) < 50:  # e.g. .env.example's "change-me"
     raise ImproperlyConfigured("DJANGO_SECRET_KEY is too short: generate one with "
                                "python -c \"import secrets; print(secrets.token_urlsafe(50))\"")
-# Development defaults to this machine; staging and production must name their domain(s)
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"] if DEVELOPMENT else NOTSET)
+# Development defaults to this machine (".localhost" also lets brand hosts like amanda.localhost through); staging
+# and production must name their domain(s), every brand's host included (brands.Brand.host)
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS",
+                         default=["localhost", ".localhost", "127.0.0.1"] if DEVELOPMENT else NOTSET)
 # Development only: this machine's address on the local network (Wi-Fi), to open the app from other devices.
 # docker-compose.yml publishes the frontend on it too; empty: this machine only.
 DEV_LAN_IP = env.str("DEV_LAN_IP", default="") if DEVELOPMENT else ""
@@ -48,6 +50,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "ninja",  # export_openapi_schema command, docs assets
     "accounts",
+    "brands",
     "content",
     "study",
     "teaching",

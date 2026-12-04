@@ -206,6 +206,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Brand */
+        get: operations["brands_api_brand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/taxonomy": {
         parameters: {
             query?: never;
@@ -236,7 +253,7 @@ export interface paths {
         };
         /**
          * Exams
-         * @description Exams and editions with at least one question the user can see.
+         * @description Exams and editions with at least one question the user can see (on a brand's host: its decks).
          */
         get: operations["content_api_exams"];
         put?: never;
@@ -1002,6 +1019,26 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /** BrandOut */
+        BrandOut: {
+            /**
+             * Name
+             * @description Shown in the top bar, the page title and the login page
+             */
+            name: string;
+            /**
+             * Logo Url
+             * @description The logo (on the login page); null without one
+             */
+            logo_url: string | null;
+            /**
+             * Palette
+             * @description CSS custom properties to set on <html>; empty: the platform's own look (styles.css)
+             */
+            palette: {
+                [key: string]: string;
+            };
         };
         /**
          * ItemType
@@ -2441,6 +2478,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    brands_api_brand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandOut"];
                 };
             };
         };

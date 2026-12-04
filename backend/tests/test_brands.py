@@ -1,0 +1,163 @@
+"""Brands: the host picks a name, logo and palette, and which decks the catalog lists. A brand is never an
+access rule: grants and `visible_to` still decide who sees a deck (docs/security.md)."""
+import json
+import re
+from io import BytesIO
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client
+from PIL import Image
+
+from brands import colors
+from brands.models import Brand
+from content.models import AccessGrant, ExamEdition
+from tests.test_access import deck, world  # noqa: F401  (world is a fixture)
+
+pytestmark = pytest.mark.django_db
+AMANDA = {"accent": "#8c1b28", "accent_dark": "#c4a77d", "topbar": "#4c1c24"}
+
+
+def brand(host: str, owner=None, **palette) -> Brand:
+    b = Brand(host=host, name=host.split(".")[0].title(), **(palette or AMANDA))
+    b.full_clean()
+    b.save()
+    if owner:
+        b.owners.add(owner)
+    return b
+
+
+def on(host: str, user=None) -> Client:
+    c = Client(HTTP_HOST=host)
+    if user:
+        c.force_login(user)
+    return c
+
+
+def png() -> SimpleUploadedFile:
+    out = BytesIO()
+    Image.new("RGBA", (4, 2), (140, 27, 40, 255)).save(out, "PNG")
+    return SimpleUploadedFile("logo.png", out.getvalue(), content_type="image/png")
+
+
+def test_palette_must_stay_readable():
+    assert colors.problems(**AMANDA) == {}
+    assert set(colors.problems("#c4a77d", "#c4a77d", "#4c1c24")) == {"accent"}  # tan links on white
+    assert set(colors.problems("#8c1b28", "#8c1b28", "#4c1c24")) == {"accent_dark"}  # burgundy on charcoal
+    assert set(colors.problems("red", "#c4a77d", "#4c1c24")) == {"accent"}
+    with pytest.raises(ValidationError):
+        Brand(host="x.localhost", name="X", accent="#c4a77d", accent_dark="#c4a77d", topbar="#4c1c24").full_clean()
+    with pytest.raises(ValidationError):
+        Brand(host="X.localhost:5173", name="X", **AMANDA).full_clean()  # a host, not a URL
+
+
+def test_palette_derives_readable_text():
+    p = colors.palette(**AMANDA)
+    assert p["--brand-light-accent"] == "#8c1b28" and p["--brand-dark-accent"] == "#c4a77d"
+    assert p["--brand-light-accent-contrast"] == colors.LIGHT_TEXT  # light text on burgundy
+    assert p["--brand-dark-accent-contrast"] == colors.DARK_TEXT  # dark text on tan
+    assert p["--brand-topbar-text"] == colors.LIGHT_TEXT and p["--brand-topbar-highlight"] == "#c4a77d"
+    assert all(k.startswith("--brand-") for k in p)
+
+
+def test_brand_endpoint_is_public_and_follows_the_host(world, settings, tmp_path):
+    users, _, _ = world
+    b = brand("ana.localhost", users["ana"])
+    platform = on("localhost").get("/api/brand").json()
+    assert platform == {"name": "stdy", "logo_url": None, "palette": {}}
+    mine = on("ana.localhost:5173").get("/api/brand").json()  # the port doesn't matter
+    assert mine["name"] == "Ana" and mine["logo_url"] is None and mine["palette"] == b.palette()
+    assert on("ana.localhost").get("/api/brand/logo").status_code == 404  # no logo yet
+
+    b.logo = png()
+    b.save()
+    mine = on("ana.localhost").get("/api/brand").json()
+    assert mine["logo_url"].startswith("/api/brand/logo?v=")
+    logo = on("ana.localhost").get(mine["logo_url"])
+    assert logo.status_code == 200 and logo["Cache-Control"].startswith("public")
+    assert "sandbox" in logo["Content-Security-Policy"]
+    assert on("localhost").get("/api/brand/logo").status_code == 404
+
+
+def test_logo_must_be_a_small_image(world):
+    b = Brand(host="ana.localhost", name="Ana", logo=SimpleUploadedFile("logo.svg", b"<svg/>"), **AMANDA)
+    with pytest.raises(ValidationError) as error:
+        b.full_clean()
+    assert "logo" in error.value.message_dict
+
+
+def test_decks_take_their_owners_brand(world):
+    users, decks, _ = world
+    b = brand("ana.localhost", users["ana"])
+    assert ExamEdition.objects.get(pk=decks["ana"].pk).brand == b  # existing decks join when the owner is added
+    assert ExamEdition.objects.get(pk=decks["bia"].pk).brand is None
+    new = deck(decks["ana"].exam, "processo", users["ana"])
+    assert new.brand == b  # new decks too
+    brand("ana2.localhost", users["ana"])
+    assert deck(decks["ana"].exam, "outro", users["ana"]).brand is None  # two brands: an admin picks
+
+
+def test_the_host_filters_the_catalog(world):
+    users, decks, _ = world
+    stu = users["stu"]
+    for name in ("ana", "bia"):
+        AccessGrant.objects.create(user=stu, edition=decks[name], granted_by=users["admin"])
+    brand("ana.localhost", users["ana"])
+    brand("bia.localhost", users["bia"])
+
+    def listed(host):
+        c = on(host, stu)
+        decks_ = {d["edition"] for d in c.get("/api/study/decks").json()}
+        exams = {e["edition"] for x in c.get("/api/exams").json() for e in x["editions"]}
+        questions = {q["uid"].split("-")[1] for q in c.get("/api/questions").json()["items"]}
+        assert decks_ == exams == questions
+        return decks_
+
+    assert listed("localhost") == {"penal", "civil"}  # the platform's host: everything the student may see
+    assert listed("ana.localhost") == {"penal"}
+    assert listed("bia.localhost") == {"civil"}
+
+
+def test_a_brand_is_not_an_access_rule(world):
+    users, decks, _ = world
+    stu = users["stu"]
+    brand("ana.localhost", users["ana"])
+    AccessGrant.objects.create(user=stu, edition=decks["bia"], granted_by=users["admin"])
+    c = on("ana.localhost", stu)
+    assert c.get("/api/study/decks").json() == []  # no grant for ana's deck: her host lists nothing
+    other = decks["bia"].questions.first()
+    assert c.get(f"/api/questions/{other.uid}").status_code == 200  # another brand's deck: still opens by URL
+    mine = decks["ana"].questions.first()
+    assert c.get(f"/api/questions/{mine.uid}").status_code == 404  # the brand's own deck: still needs a grant
+
+
+def test_a_session_keeps_to_its_hosts_brand(world):
+    users, decks, _ = world
+    stu = users["stu"]
+    for name in ("ana", "bia"):
+        AccessGrant.objects.create(user=stu, edition=decks[name], granted_by=users["admin"])
+    brand("ana.localhost", users["ana"])
+    c = on("ana.localhost", stu)
+    session = c.post("/api/study/sessions", json.dumps({"filters": {"type": "flashcard"}}),
+                     content_type="application/json").json()
+    assert "brand" not in session["filters"]
+    seen = set()
+    for _ in range(3):
+        nxt = c.get(f"/api/study/sessions/{session['id']}/next").json()
+        if not nxt.get("uid"):
+            break
+        seen.add(nxt["uid"].split("-")[1])
+        c.post(f"/api/study/sessions/{session['id']}/skip", json.dumps({"uid": nxt["uid"]}),
+               content_type="application/json")
+    assert seen == {"penal"}
+    overview = c.get("/api/study/overview?type=flashcard").json()
+    assert overview["questions"] == 2  # ana's two cards, not bia's
+
+
+def test_every_brand_color_is_read_by_the_stylesheet():
+    from django.conf import settings
+
+    css = (settings.REPO_DIR / "frontend" / "src" / "styles.css").read_text(encoding="utf-8")
+    used = set(re.findall(r"var\((--brand-[\w-]+),", css))
+    assert used == set(colors.palette(**AMANDA))  # a property set but never read, or read but never set

@@ -112,9 +112,11 @@ language too.
 
 - `accounts`: the custom `User` model (all per-user data points to it), and the user's personal data (`Profile`,
   `Education`, `TargetExam`) behind `/api/me` (`accounts/me.py`).
+- `brands`: one platform, a look per teacher: the host name picks a `Brand` (name, logo, a palette checked for
+  readable text) and which decks the catalog lists; never an access rule.
 - `content`: taxonomy (`Field` > `Course` > `Subject`, `requires` graph, names per language), `Exam` /
   `ExamEdition`, `Question` (+ `Figure`), `Label`.
-- `config/api.py` + `<app>/api.py`: the API (auth, me, content, study, teaching routers); see [docs/code-map.md](docs/code-map.md#api-endpoints).
+- `config/api.py` + `<app>/api.py`: the API (auth, me, brand, content, study, teaching routers); see [docs/code-map.md](docs/code-map.md#api-endpoints).
 - `study`: per-user data with FSRS per subject (exam questions) or per card (flashcards): `Attempt`,
   `QuestionRecord`, `Card`, `ReviewLog`,
   `StudySession`, `FsrsProfile`. Write it only through `study/services.py`; the home page's numbers come from

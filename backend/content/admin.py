@@ -143,8 +143,9 @@ class DeckVersionInline(admin.TabularInline):
 @admin.register(ExamEdition)
 class ExamEditionAdmin(OwnerScoped, admin.ModelAdmin):
     """Exam editions and flashcard decks ("Decks" for owners)."""
-    list_display = ["__str__", "exam", "edition", "board", "owner", "status", "n_questions", "license", "imported_at"]
-    list_filter = ["exam", "status", "license", "owner", "board"]
+    list_display = ["__str__", "exam", "edition", "board", "owner", "brand", "status", "n_questions", "license",
+                    "imported_at"]
+    list_filter = ["exam", "status", "license", "owner", "brand", "board"]
     owner_list_filter = ["status"]
     readonly_fields = ["imported_at", "published_at"]
     inlines = [DeckVersionInline]

@@ -79,6 +79,13 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   whether a question exists: `content/api.py` (list, detail, exams, taxonomy counts, explanations) and
   `study/api.py` (answering, repeat queue, own explanation, skip). Study sessions only pick from it
   (`study.services.session_scope`).
+- **Brands filter, never grant.** On a brand's host the lists keep to that brand's decks
+  (`Question.objects.in_brand`, applied *after* `visible_to`), so a brand can hide a deck from a list but never
+  show one: a question of another brand still opens by URL if the user may see it, and a brand's own deck still
+  needs a grant (`tests/test_brands.py`, `test_a_brand_is_not_an_access_rule`). The host comes from the request
+  (`Host`, checked by `ALLOWED_HOSTS`); forging it only changes which of the user's own decks are listed.
+  `GET /api/brand` and its logo are public (the login page wears the brand): a name, colors and an image, nothing
+  about users or content.
 - **Per-user data** is always looked up together with the user: attempts (`pk=…, user=request.user`),
   sessions (`_own_session`), records and cards (`user=request.user`).
 - **Writes**: editing a question's default explanation needs `Question.can_edit_explanation` (the deck's owner
@@ -204,6 +211,13 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   `test_upload_rejects_bad_files`, `test_uploading_through_the_api`,
   `test_a_new_version_is_previewed_then_applied_and_kept`.
 
+### Brand logos: Low
+
+Uploaded in the admin (admins only, for now): PNG, JPEG or WebP up to 1 MB, checked as an image by Pillow
+(`ImageField`), so no SVG (it can carry scripts). Stored under `MEDIA_ROOT/brands/` with Django's storage
+naming; `media()` doesn't serve it (not a `Figure`): only `GET /api/brand/logo` does, for the request's brand,
+with `Content-Security-Policy: default-src 'none'; sandbox`.
+
 ### Network exposure (development): Low
 
 - **Found**: the database (password `stdy`), Django and Vite listened on every network interface, so other
@@ -263,7 +277,7 @@ Not done yet, most urgent first.
 | 4 | Upload size limit at the web server (`client_max_body_size`) | Medium | Django checks the size, but only after receiving the file |
 | 5 | Brute force: shared cache (Redis) for throttles, per-account lockout, throttle the admin login (`/admin/login/`) too | Medium | Before going public |
 | 6 | Two-factor authentication for admins and owners | Medium | e.g. django-otp |
-| 7 | Payments: verify webhook signatures (Mercado Pago / Pagar.me), idempotent grant creation, subscription expiry → `AccessGrant.expires_at`; give and revoke access in one place | Medium | With the payment system |
+| 7 | Payments: verify webhook signatures (Mercado Pago), idempotent grant creation, subscription expiry → `AccessGrant.expires_at`; give and revoke access in one place | Medium | With the payment system |
 | 8 | Password reset and e-mail verification flows | Medium | Before self-registration |
 | 9 | Dependency audits in CI: `pip-audit`, `npm audit` | Medium | Done: `.github/workflows/ci.yml` runs both on every push and pull request (`npm audit` fails on high and critical advisories), in a job apart from the tests |
 | 10 | Logging and alerts: failed logins, grants given/revoked, uploads (admin's LogEntry covers admin edits only) | Low-Medium | |

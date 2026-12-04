@@ -6,6 +6,25 @@ the reasons, so a later change doesn't undo a decision by accident.
 Every change a student, a teacher or a developer would notice gets an entry: what changed, then why, with its
 commit hash in the heading ("not committed" until then).
 
+## 2026-12-04
+
+### A brand per teacher, picked by the host name (not committed)
+
+The app opened on a teacher's host wears that teacher's brand: its name in the top bar, the tab title and the
+login page (with the logo), and its palette in both themes, applied before the first paint. A brand has three
+colors (the accent for the light theme, the accent for the dark theme, the top bar); the rest is derived, and a
+palette whose text would be hard to read is refused, naming the color to change. On a brand's host the exams,
+questions, subjects, deck list and new study sessions keep to that brand's decks; a deck takes its owner's brand.
+The platform's own host lists everything the user may see. Admins create brands in the admin; development opens
+them at `<name>.localhost`.
+
+**Why.** The decision of 2026-12-01: one platform with a brand per host name, so each teacher's students see the
+teacher, not the platform. The brand only filters what a host lists: access stays with grants and `visible_to`,
+so a mistake in a brand can hide a deck but never open one. Three colors instead of a whole palette keep a
+teacher's choice from breaking contrast or the charts, and the check runs on the server so the teacher's area
+can reuse it. Logos are images only (no SVG, which can carry scripts), and the brand endpoint is public because
+the login page needs it.
+
 ## 2026-12-02
 
 ### An empty LLM reply no longer stops `extract --llm` (`6da48c1`)

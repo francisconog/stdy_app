@@ -291,3 +291,27 @@ msgstr "%(name)s já tem acesso a este baralho."
 
 msgid "The end date must be in the future."
 msgstr "A data final deve ser no futuro."
+
+msgid "Use a color like #8c1b28."
+msgstr "Use uma cor como #8c1b28."
+
+msgid "Too light: links and buttons in this color are hard to read on the light theme."
+msgstr "Clara demais: links e botões nesta cor ficam difíceis de ler no tema claro."
+
+msgid "Too dark: links and buttons in this color are hard to read on the dark theme."
+msgstr "Escura demais: links e botões nesta cor ficam difíceis de ler no tema escuro."
+
+msgid "The menu's text is hard to read on this color: pick a darker or a lighter one."
+msgstr "O texto do menu fica difícil de ler nesta cor: escolha uma mais escura ou mais clara."
+
+msgid "Labels in the light theme are hard to read with this pair of accents."
+msgstr "As etiquetas do tema claro ficam difíceis de ler com este par de destaques."
+
+msgid "Labels in the dark theme are hard to read with this top bar color."
+msgstr "As etiquetas do tema escuro ficam difíceis de ler com esta cor de barra superior."
+
+msgid "The logo is larger than 1 MB."
+msgstr "O logotipo tem mais de 1 MB."
+
+msgid "A host name in lower case, without port or path, e.g. amanda.localhost."
+msgstr "Um nome de host em minúsculas, sem porta nem caminho, por exemplo amanda.localhost."

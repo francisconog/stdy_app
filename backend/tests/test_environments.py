@@ -32,7 +32,8 @@ def load_settings(**variables) -> dict:
 
 def test_development_is_open_to_this_machine_and_the_lan_ip():
     s = load_settings(APP_ENV="development", DEV_LAN_IP="192.168.0.10")
-    assert s == {"APP_ENV": "development", "DEBUG": True, "ALLOWED_HOSTS": ["localhost", "127.0.0.1", "192.168.0.10"],
+    assert s == {"APP_ENV": "development", "DEBUG": True,
+                 "ALLOWED_HOSTS": ["localhost", ".localhost", "127.0.0.1", "192.168.0.10"],  # .localhost: brand hosts
                  "SESSION_COOKIE_SECURE": False, "SECURE_SSL_REDIRECT": False, "SECURE_HSTS_SECONDS": 0,
                  "TESTING_GRANTS": True, "TEACHING_MIN_STUDENTS": 1}
 

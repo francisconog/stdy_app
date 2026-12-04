@@ -447,6 +447,28 @@
         ]
       }
     },
+    "/api/brand": {
+      "get": {
+        "operationId": "brands_api_brand",
+        "summary": "Brand",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "brand"
+        ]
+      }
+    },
     "/api/taxonomy": {
       "get": {
         "operationId": "content_api_taxonomy",
@@ -548,7 +570,7 @@
             }
           }
         },
-        "description": "Exams and editions with at least one question the user can see.",
+        "description": "Exams and editions with at least one question the user can see (on a brand's host: its decks).",
         "tags": [
           "content"
         ],
@@ -2971,6 +2993,42 @@
           "new_password"
         ],
         "title": "PasswordIn",
+        "type": "object"
+      },
+      "BrandOut": {
+        "properties": {
+          "name": {
+            "description": "Shown in the top bar, the page title and the login page",
+            "title": "Name",
+            "type": "string"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The logo (on the login page); null without one",
+            "title": "Logo Url"
+          },
+          "palette": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "CSS custom properties to set on <html>; empty: the platform's own look (styles.css)",
+            "title": "Palette",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "logo_url",
+          "palette"
+        ],
+        "title": "BrandOut",
         "type": "object"
       },
       "ItemType": {

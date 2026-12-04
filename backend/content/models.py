@@ -141,6 +141,10 @@ class ExamEdition(models.Model):
     title = models.CharField(max_length=200, blank=True, help_text="Display name, e.g. a deck's \"Criminologia\".")
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                               related_name="decks", help_text="The content owner; empty = the platform (admins).")
+    brand = models.ForeignKey("brands.Brand", on_delete=models.SET_NULL, null=True, blank=True, related_name="decks",
+                              help_text="Listed on this brand's host. Filled from the owner's brand when they have "
+                                        "exactly one; empty: listed on the platform's own host only. Not an access "
+                                        "rule: AccessGrant decides who sees the deck.")
     status = models.CharField(max_length=20, choices=DeckStatus.choices, default=DeckStatus.PUBLISHED)
     board = models.ForeignKey(ExamBoard, on_delete=models.PROTECT, null=True, blank=True, related_name="editions",
                               help_text="Only when it differs from the exam's board (e.g. a new board this year).")
@@ -169,6 +173,9 @@ class ExamEdition(models.Model):
         return self.title or f"{self.exam.title} {self.edition}"
 
     def save(self, *args, **kwargs):
+        if self.brand_id is None and self.owner_id is not None and self._state.adding:
+            from brands.models import Brand
+            self.brand = Brand.only_one_of(self.owner_id)
         if self.status != DeckStatus.DRAFT and self.published_at is None:
             self.published_at = timezone.now()
             if kwargs.get("update_fields") is not None:
@@ -220,6 +227,11 @@ class QuestionQuerySet(models.QuerySet):
             testing = granted.filter(source=AccessGrant.Source.TESTING)
             rule |= Q(Exists(testing), open_to_students("edition__"))
         return self.with_effective_license().filter(rule, removed=False)
+
+    def in_brand(self, brand_id):
+        """The catalog of a brand's host: its decks only. None (the platform's own host): no filter. Not an access
+        rule (that is `visible_to`): it only decides what the host lists."""
+        return self if brand_id is None else self.filter(edition__brand_id=brand_id)
 
 
 class Question(models.Model):

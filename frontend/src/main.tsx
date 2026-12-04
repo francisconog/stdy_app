@@ -6,6 +6,7 @@ import { RouterProvider } from "react-router/dom";
 import { ApiError } from "./api/client";
 import { keys } from "./api/hooks";
 import { Layout, RequireAuth } from "./components/Layout";
+import { BrandSync } from "./lib/brand";
 import { LangProvider, useT } from "./lib/lang";
 import { ThemeProvider } from "./lib/theme";
 import { AccountPage } from "./pages/AccountPage";
@@ -78,6 +79,7 @@ function OldQuestionsLink() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <BrandSync />
       <ThemeProvider>
         <LangProvider>
           <RouterProvider router={router} />

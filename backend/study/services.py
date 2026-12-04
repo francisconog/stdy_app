@@ -265,14 +265,17 @@ def next_question(user, subject: Subject, now: datetime | None = None,
 
 
 # --- study sessions ------------------------------------------------------------------------------------
-def start_session(user, filters: dict, mode: str = Mode.STUDY) -> StudySession:
+def start_session(user, filters: dict, mode: str = Mode.STUDY, brand_id: int | None = None) -> StudySession:
+    """brand_id: the brand of the host the session started on; it keeps to that brand's decks (brands/hosts.py)."""
     clean = {k: filters[k] for k in FILTER_KEYS if filters.get(k) not in (None, "")}
-    return StudySession.objects.create(user=user, mode=mode, settings={"filters": clean, "skipped": []})
+    return StudySession.objects.create(user=user, mode=mode,
+                                       settings={"filters": clean, "skipped": [], "brand": brand_id})
 
 
 def session_scope(session: StudySession) -> QuerySet:
-    """The questions the session can serve: visible to the user, gradable, matching its filters, not skipped."""
-    qs = Question.objects.visible_to(session.user).filter(annulled=False)
+    """The questions the session can serve: visible to the user, in the session's brand, gradable, matching its
+    filters, not skipped."""
+    qs = Question.objects.visible_to(session.user).in_brand(session.settings.get("brand")).filter(annulled=False)
     qs = filter_questions(qs, session.user, session.settings.get("filters", {}))
     return qs.exclude(uid__in=session.settings.get("skipped", []))
 
@@ -418,10 +421,12 @@ class DeckStats:
     in_revision: bool = False  # its teacher moved it back to draft to revise it (ExamEdition.in_revision)
 
 
-def decks(user, now: datetime | None = None) -> list[DeckStats]:
-    """The flashcard decks the user can study, with what's waiting in each (the Flashcards section)."""
+def decks(user, brand_id: int | None = None, now: datetime | None = None) -> list[DeckStats]:
+    """The flashcard decks the user can study, with what's waiting in each (the Flashcards section); on a brand's
+    host, that brand's decks."""
     now = now or timezone.now()
-    visible = Question.objects.visible_to(user).filter(edition__exam__item_type=ItemType.FLASHCARD, annulled=False)
+    visible = (Question.objects.visible_to(user).in_brand(brand_id)
+               .filter(edition__exam__item_type=ItemType.FLASHCARD, annulled=False))
     answered = QuestionRecord.objects.filter(user=user, times_seen__gt=0).values("question")
     totals = {row["edition"]: row for row in visible.values("edition").order_by()
               .annotate(cards=Count("id"), new=Count("id", filter=~Q(pk__in=answered)))}

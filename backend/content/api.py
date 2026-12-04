@@ -16,6 +16,7 @@ from ninja import Field as SchemaField
 from ninja import Query, Router, Schema, Status
 from ninja.pagination import PageNumberPagination, paginate
 
+from brands.hosts import brand_id
 from content.models import Exam, Field, ItemType, Question
 from content.queries import filter_questions
 from ingest.sources.anki_cards.apkg import STYLE_TAGS
@@ -49,7 +50,8 @@ class FieldNode(Schema):
 def taxonomy(request, type: ItemType | None = None, exam: str | None = None, edition: str | None = None):
     """The whole taxonomy with the number of questions the user can see per subject: of one item type (the
     Exams section counts exam questions only) and of one exam or edition (a flashcard deck's subjects)."""
-    visible = filter_questions(Question.objects.visible_to(request.user).filter(label__subject__isnull=False),
+    visible = filter_questions(Question.objects.visible_to(request.user).in_brand(brand_id(request))
+                               .filter(label__subject__isnull=False),
                                request.user, {"type": type, "exam": exam, "edition": edition})
     counts = Counter(visible.values_list("label__subject", flat=True))
     fields = Field.objects.prefetch_related("courses__subjects").order_by("position")
@@ -86,8 +88,9 @@ class ExamOut(Schema):
 
 @router.get("/exams", response=list[ExamOut])
 def exams(request):
-    """Exams and editions with at least one question the user can see."""
-    counts = Counter(Question.objects.visible_to(request.user).values_list("edition__exam", "edition__edition"))
+    """Exams and editions with at least one question the user can see (on a brand's host: its decks)."""
+    counts = Counter(Question.objects.visible_to(request.user).in_brand(brand_id(request))
+                     .values_list("edition__exam", "edition__edition"))
     out = []
     for exam in Exam.objects.select_related("board").prefetch_related("editions__board").order_by("slug"):
         editions = [{"edition": e.edition, "title": e.title, "year": e.year, "board": e.board or exam.board,
@@ -179,7 +182,7 @@ class QuestionSummary(Schema):
 
 def _visible_questions(request):
     user_records = QuestionRecord.objects.filter(user=request.user, question=OuterRef("pk"))
-    return (Question.objects.visible_to(request.user)
+    return (Question.objects.visible_to(request.user).in_brand(brand_id(request))
             .select_related("edition__exam", "label")
             .annotate(my_times_seen=Subquery(user_records.values("times_seen")[:1]),
                       my_last_correct=Subquery(user_records.values("last_correct")[:1])))
