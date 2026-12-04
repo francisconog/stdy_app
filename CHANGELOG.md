@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-04
 
-### A logo for dark backgrounds, no plate (not committed)
+### A logo for dark backgrounds, no plate (`776eb81`)
 
 A brand can have a second logo, in light colors, for dark backgrounds: the top bar (always dark: a light one
 fails the palette's label check) and the login page in the dark theme. Without it, the logo is drawn there as a
