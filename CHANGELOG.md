@@ -8,6 +8,12 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-04
 
+### On the login page, the logo stands in for the name (not committed)
+
+A brand with a logo heads the login page with the logo alone, the development or staging badge below it; the
+name is the logo's alt text. A brand without a logo, and the platform, still show the name. **Why:** the name
+under a logo that already spells it looked doubled.
+
 ### A logo for dark backgrounds, no plate (`776eb81`)
 
 A brand can have a second logo, in light colors, for dark backgrounds: the top bar (always dark: a light one

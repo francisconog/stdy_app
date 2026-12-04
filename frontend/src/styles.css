@@ -236,6 +236,7 @@ main { max-width: 920px; margin: 0 auto; padding: 24px; }
 .login { display: grid; place-items: center; min-height: 100vh; }
 .login form { display: grid; gap: 14px; padding: 32px; width: min(360px, 90vw); }
 .login h1 { margin: 0 0 8px; }
+.login h1.login-brand { display: grid; justify-items: center; gap: 6px; } /* a brand's logo, the badge below it */
 .login-logo {
   justify-self: center; max-width: 100%; max-height: 72px; padding: 8px 12px;
 }

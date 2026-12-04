@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
-import { useLogin, useMe } from "../api/hooks";
+import { useBrand, useLogin, useMe } from "../api/hooks";
 import { EnvBadge } from "../components/Layout";
 import { BrandLogo, useBrandName } from "../lib/brand";
 import { LangToggle, useT } from "../lib/lang";
@@ -11,6 +11,7 @@ export function LoginPage() {
   const login = useLogin();
   const t = useT();
   const brandName = useBrandName();
+  const hasLogo = !!useBrand().data?.logo_url;
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: Location } | null)?.from?.pathname ?? "/";
@@ -31,11 +32,18 @@ export function LoginPage() {
         <LangToggle />
       </div>
       <form onSubmit={submit} className="card">
-        <BrandLogo dark={false} className="login-logo logo-for-light" />
-        <BrandLogo dark className="login-logo logo-for-dark" />
-        <h1>
-          {brandName} <EnvBadge />
-        </h1>
+        {hasLogo ? (
+          // the logo stands in for the name (its alt text names the heading)
+          <h1 className="login-brand">
+            <BrandLogo dark={false} className="login-logo logo-for-light" />
+            <BrandLogo dark className="login-logo logo-for-dark" />
+            <EnvBadge />
+          </h1>
+        ) : (
+          <h1>
+            {brandName} <EnvBadge />
+          </h1>
+        )}
         <label>
           {t.login.username}
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus required />
