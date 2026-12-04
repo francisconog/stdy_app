@@ -106,6 +106,46 @@ The release happens in three stages, each one building on the one before:
   platform's domain. Why: "NF" reads as *nota fiscal* in Brazil, and initials plus a generic word ("tech",
   "soluções") are hard to register and to find free as a domain. The product name itself is open (Private beta,
   "Product name"). Decided 2026-12-01.
+- **Payments: Mercado Pago, split 1:1, one payment per period; Asaas as the fallback until the contract is
+  signed.** A student buys a period (monthly, quarterly or yearly) with Pix or a card in Mercado Pago's Checkout
+  Pro. The teacher is the seller: she connects her own Mercado Pago account (OAuth) and is paid there, and the
+  platform keeps its fee in the same payment (`marketplace_fee`). A verified webhook grants access once per
+  payment: an `AccessGrant` with a payment source and `expires_at` at the end of the period. A refund or a
+  chargeback revokes that grant (kept as history): "students are never cut off" protects what was paid for, not
+  what was paid back. Renewal is a new payment; automatic renewal (a card subscription or Pix Automático) is open.
+  Payments are stored independently of the gateway (provider and the provider's payment id), so the fallback is
+  one more webhook. Why: the platform never holds a teacher's money and invoices only its fee; the split is
+  self-service; Pix at 0.99%, a card at 3.99% (paid out in 30 days) or 4.98% (at once), checked 2026-12-03; a
+  checkout students know. The fallback: Asaas, with the platform receiving everything and paying the teacher her
+  share (a card at 2.99% + R$0.49, Pix at R$1.99 flat, NFS-e issued by Asaas), about R$350 a year cheaper at 200
+  students paying R$300 a year, but the platform holds the teacher's money (tax on the gross or on the fee only?
+  regulated intermediation?). Known costs of the choice: in a 1:1 split a refund the teacher's balance can't
+  cover is charged to the platform, and Mercado Pago can hold the teacher's balance. Pricing: a few months of the
+  monthly plan shouldn't cost less than a combo bought when an exam notice comes out. Set aside: Pagar.me (split
+  only on a negotiated plan, prices not published); Stripe (Brazilian fees not confirmed); Hotmart or Kiwify
+  (about 9–10% + R$2.49 a sale, and the student pays on their checkout, not under the teacher's brand); each
+  teacher selling on her own account and paying the platform a monthly fee (simplest legally, but a fee billed
+  apart). Reopens, and the fallback replaces Mercado Pago, with: the accountant or the lawyer preferring the
+  platform to receive everything, a teacher who can't or won't use Mercado Pago, or Mercado Pago refusing the
+  marketplace or changing its split rules or fees, before the contract is signed. Decided 2026-12-03; final once
+  the platform signs with Mercado Pago.
+- **Studying survives a lost connection; offline mode grows in steps, without a local copy of the database.**
+  First (D): answers go through an outbox on the device and are retried until the server has them (each with an
+  id, so a retry never counts twice, and the time it was given, so the server applies it as of then); the
+  session keeps a few cards ahead, so a dropped connection on the bus doesn't stop a session. Then (A), for
+  flashcards: the app becomes installable (a web app manifest per brand host and a service worker), and while
+  online it downloads a study pack (the cards due over the next few days and some new ones) to IndexedDB;
+  offline answers wait in the same outbox and the server replays them in the order given (`review()` already
+  takes the time). It's automatic: no offline mode to switch on. The pack holds only decks the student has an
+  active grant for and content `visible_to` already shows, stops opening after some days without a sync (a
+  revoked grant reaches the device on the next sync), and logging out wipes it. Why: students on phones lose the
+  connection for minutes far more often than for days; with the server as the only source of truth nothing has
+  to be merged; a pack, unlike a full copy, puts only part of a teacher's paid deck on the device. Set aside,
+  kept in mind: (B) a local SQLite copy of the student's data synced both ways (all of the study rules in the
+  browser, schema changes on every device, conflicts to resolve, Safari's weaker support for SQLite storage);
+  (C) a sync service such as PowerSync (a monthly fee and another processor of students' data). Reopens with:
+  students offline for days rather than minutes, so that the pack keeps running out (B becomes the option); or
+  exam questions needed offline (per-subject scheduling and the 24-hour rule in the browser). Decided 2026-12-04.
 - **Statistics for teachers are aggregate only**, from 5 students in production. Per-student statistics may
   become a paid extra later (Amanda also sells mentorship), after updating the terms of service and privacy
   notice.
@@ -135,7 +175,9 @@ Needed before anyone outside this machine can use the app.
 | Database and files | A least-privilege database user for the app; encrypted backups off the server of the database and of the figure and deck-upload volumes (#13) |
 | Back up `backend/data/` off this machine | Copyrighted PDFs, paid decks and paid LLM outputs exist only on this disk (#1) |
 | Logging and alerts | Failed logins, access given or revoked, uploads (#10) |
-| Production content | On the fresh database: create Amanda's account; she uploads her latest decks in the teacher's area (the development decks aren't imported) |
+| Studying through a lost connection | The first step of offline studying (see the decision above): an outbox for answers on the device (an id and the time per answer, retried until saved), a few cards fetched ahead in a session, and the server accepting answers given earlier, once each. Automatic, no setting. The second step, the study pack, is under Later improvements |
+| Production content | On the fresh database: create Amanda's account, then `import_ingest --exam anki_cards --owner amanda` |
+| Amanda's decks' license | They are `private`, so students with access can't see them yet (the teacher's area says so). An admin sets them to `sellable` once Amanda agrees; decks she uploads in the app are `sellable` from the start |
 
 ### 2. Public launch
 
@@ -157,7 +199,7 @@ Needed before anyone can sign up on their own.
 | Item | Notes |
 |---|---|
 | The platform's CNPJ | An ME in the Simples Nacional (see the decision above), opened about 1–2 months before the first sale, so the activity codes, the Simples option and the payment provider's approval are ready in time. Before: an accountant (questions below) and a launch window from Amanda. Then: move the AWS account, the domains and the GitHub organization to the CNPJ |
-| Payments | Mercado Pago or Pagar.me: verified webhooks, access granted once per payment, subscriptions ending through `AccessGrant.expires_at`, giving and revoking access in one place (#7) |
+| Payments | Decided: Mercado Pago, split 1:1, one payment per period (see the decision above); Asaas is the fallback until the contract is signed. The work: the teacher connects her Mercado Pago account (OAuth, the token kept as a secret); Checkout Pro with Pix and card; a payment table independent of the gateway (provider, provider's payment id, amount, fee, status); verified webhooks granting access once per payment (`AccessGrant` with a payment source, `expires_at` at the end of the period); refunds and chargebacks revoke the grant; giving and revoking access in one place (#7). Open: the prices of the three plans, automatic renewal, instalments (interest paid by the student). Before: the platform's CNPJ and its Mercado Pago account approved as a marketplace; the accountant's and the lawyer's answers (who issues which NFS-e, who covers a refund the teacher's balance can't, whether the teacher needs a CNPJ); Amanda's Mercado Pago account |
 | Checkout data | CPF (check digits validated) and billing address collected at checkout, only what the payment provider and invoices need (#17) |
 | Upload processing | Parse uploaded decks in a background worker (#12); this matters once owners other than family upload |
 
@@ -184,6 +226,13 @@ Needed before anyone can sign up on their own.
 Not needed for a release:
 
 - Per-student statistics for teachers, as a paid extra (mentorship), once the terms of service allow it.
+- Studying offline, the second step (see the decision above), for flashcards: a manifest per brand host and a
+  service worker; a study-pack endpoint and IndexedDB storage; choosing the next card in the browser, and FSRS
+  interval previews with `ts-fsrs` checked against the Python `fsrs` by tests (the same FSRS version); the pack
+  expiring without a sync, and logout wiping it. Open: the pack's size and how many days it opens without a
+  sync. Before: brands (each host's manifest), and from Amanda's students how often they're offline and on
+  which phones (iPhones install through Share → Add to Home Screen and have no background sync, so the outbox
+  is sent while the app is open).
 - POSCOMP fixes (done by hand, locally): questions without a subject or with parser warnings (10 and 18 as of
   2026-11-10, before the page-by-page transcription). Questions marked `locked` ignore re-imports: untick it in the admin
   for a fix made in the source files to reach the app.
