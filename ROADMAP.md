@@ -176,8 +176,7 @@ Needed before anyone outside this machine can use the app.
 | Back up `backend/data/` off this machine | Copyrighted PDFs, paid decks and paid LLM outputs exist only on this disk (#1) |
 | Logging and alerts | Failed logins, access given or revoked, uploads (#10) |
 | Studying through a lost connection | The first step of offline studying (see the decision above): an outbox for answers on the device (an id and the time per answer, retried until saved), a few cards fetched ahead in a session, and the server accepting answers given earlier, once each. Automatic, no setting. The second step, the study pack, is under Later improvements |
-| Production content | On the fresh database: create Amanda's account, then `import_ingest --exam anki_cards --owner amanda` |
-| Amanda's decks' license | They are `private`, so students with access can't see them yet (the teacher's area says so). An admin sets them to `sellable` once Amanda agrees; decks she uploads in the app are `sellable` from the start |
+| Production content | On the fresh database: create Amanda's account; she uploads her latest decks in the teacher's area (the development decks aren't imported) |
 
 ### 2. Public launch
 
