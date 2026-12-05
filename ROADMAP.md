@@ -1,12 +1,14 @@
 # Roadmap
 
-What the app does today (with the commit that added it) and what is left before it can be released. Status as of 2026-11-30.
+What the app does today (with the commit that added it) and what is left before it can be released. Status as of 2026-12-05.
 
-The release happens in three stages, each one building on the one before:
+The release happens in three stages, each one building on the one before, timed to Amanda's next version of her
+decks in March 2027 (see the decision below):
 
-1. **Private beta.** The app runs on a server; Amanda's students get accounts and access from her or an admin.
-2. **Public launch.** Anyone can sign up.
-3. **Selling.** Paid access to decks, e.g. Amanda's law decks, through subscriptions.
+1. **Private beta, January–February 2027.** The app runs on a server; a small group of Amanda's students get
+   accounts and access from her or an admin.
+2. **Public launch.** Anyone can sign up. Ready with selling, by the end of February 2027.
+3. **Selling, from March 2027.** Paid access to decks, e.g. Amanda's law decks, through subscriptions.
 
 ## Implemented
 
@@ -68,6 +70,22 @@ The release happens in three stages, each one building on the one before:
   region (cheaper on those three, about 0.5 s slower per card). Reopens with: startup credits once the
   platform's CNPJ exists, the need for a managed database, or a load beyond one server (a Lightsail snapshot
   exports to EC2). Decided 2026-12-01.
+- **Production stack: Caddy at the edge, an nginx inside each stack; deploys by hand with `deploy.sh`.** Caddy
+  terminates TLS for every host on the server (each brand's domain, staging, production), getting and renewing
+  the certificates on its own, and routes by host name to the production or the staging stack. Each stack is the
+  same Docker Compose project: nginx (the built SPA, the CSP, figures and logos through X-Accel-Redirect, the
+  upload size limit) in front of gunicorn, with Postgres and volumes. Two proxies in a row, so
+  `DJANGO_NUM_PROXIES=2`. A deploy is `deploy.sh <tag>`, run over SSH on staging first, then on production with
+  the same tag: it builds the images on the server from that tag, dumps the database, stops the app, runs
+  `migrate` and `collectstatic`, starts the new version and checks `/api/health`. Up to 30 s of downtime per
+  deploy is accepted, so migrations never need to work with the code they replace. Why: teachers' domains keep
+  arriving, and automatic certificates remove the step most likely to fail unnoticed (a renewal); each stack is
+  self-contained, so staging rehearses production and deploying it never touches production; a script run by
+  hand is the least to set up for the beta. Set aside: one shared nginx with certbot (renewals to run, both
+  stacks in one config); Caddy alone (its X-Accel support is marked experimental); building in CI and pulling
+  from a registry (credentials and tags to manage). Reopens with: frequent deploys or a failed build on the
+  server (→ build in CI), downtime no longer acceptable (→ migrations that work with the running code), or
+  Caddy's X-Accel support becoming stable (→ Caddy alone). Decided 2026-12-05.
 - **One platform for every teacher, a brand per host name.** Teachers (Amanda first; later acquaintances with
   their own content, e.g. a tutoring course for ENEM or tax-auditor exams) share one deployment, one database
   and one codebase. Each has a brand: host name, name shown, logo and a limited palette (accent and top bar,
@@ -83,6 +101,16 @@ The release happens in three stages, each one building on the one before:
   hard to merge); a brand per URL path on one domain (teachers want their own domain). Reopens with: a teacher
   who wants to run the app themselves, or needs different features rather than a different look. Decided
   2026-12-01.
+- **The platform sells from March 2027, after a private beta in January–February.** Amanda releases her next
+  version of the decks (cards updated, new decks) in March 2027, and her students hear now that it comes through
+  the platform. So the public launch's and selling's items are due by the end of February, and the private beta's
+  by January, leaving January–February to test with a small group and fix what it finds. Working back: the ME
+  opens in January (decision below); the accountant's and the lawyer's answers, and Mercado Pago's marketplace
+  approval, by the end of January; Amanda's domain and the server by early January. Set aside: only a private
+  beta in March, with Amanda selling the new version as she does today and granting access (fewer deadlines,
+  but the release wouldn't sell through the platform). Reopens with: Amanda moving her release, or the company,
+  the answers or the approval not ready by February; the fallback is then that private beta: she sells as today
+  and grants access in the app. Decided 2026-12-05.
 - **The company is an ME, opened about 1–2 months before the first sale.** A MEI can't run software activities
   (no software activity code is allowed for a MEI, according to accounting sources; confirm on the Portal do
   Empreendedor), so the platform's CNPJ is an ME (a single-owner LTDA) in the Simples Nacional. Not opened yet:
@@ -92,7 +120,8 @@ The release happens in three stages, each one building on the one before:
   `.com.br` can move from a CPF to a CNPJ later). An accountant comes first: their answers (in Selling, below)
   set the activity codes and how payments flow. Set aside: a MEI (not allowed); opening now (months of fees
   while the launch date is open). Reopens with: a firm launch date, anyone paying the developer before launch,
-  a need for startup credits, or the MEI being opened to software (PLP 25/2026). Decided 2026-12-01.
+  a need for startup credits, or the MEI being opened to software (PLP 25/2026). Decided 2026-12-01. The first sale
+  is now planned for March 2027 (decision above), so the ME opens in January 2027.
 - **Code on GitHub, private, in the developer's personal account.** Why: the code existed only on this disk, so
   hosting it is also its backup; the CI planned for the private beta (#9) fits in the free Actions minutes; the
   repository stays private and nobody else works on it before the release. It moves into a free organization
@@ -168,11 +197,11 @@ Needed before anyone outside this machine can use the app.
 
 | Item | Notes |
 |---|---|
-| Hosting and domains | Decided: Lightsail in São Paulo, 2 GB, staging on the same server (see the decision above; shape in [architecture.md](backend/docs/architecture.md#staging-and-production-planned)). Left: the AWS account, in the developer's name until the ME opens; Amanda's domain, registered by the developer under the CPF (a `.com.br` can move to the CNPJ later); the platform's domain once the product is named (staging on a subdomain) |
+| Hosting and domains | Decided: Lightsail in São Paulo, 2 GB, staging on the same server (see the decision above; shape in [architecture.md](backend/docs/architecture.md#staging-and-production-planned)). Left: the AWS account, in the developer's name until the ME opens; Amanda's domain, registered by the developer under the CPF (a `.com.br` can move to the CNPJ later); the platform's domain once the product is named (staging on a subdomain). Amanda's domain: she's choosing it, with the developer; staging at `staging.<her domain>` until the platform has its own domain |
 | Brands | Done: the brand table, host lookup, palette and logo, catalog per brand (see Implemented). Left: the owner edits their brand in the teacher's area (name, logo, colors; admins only today); e-mails with the brand's name and address (with password reset and sign-up, #8); per brand host at deploy: `DJANGO_ALLOWED_HOSTS`, CSRF trusted origins if needed, CSP and a TLS certificate; a favicon and an app icon per brand (also the manifest for offline, below); a mascot or avatar for Amanda's brand, later, from an illustrator once she says what she wants. Before deploying: Amanda's domain. The platform's own look is still Amanda's palette until the product is named |
 | Product name | Open: brainstorm a distinctive name for "Powered by …", and before choosing, check it's free at INPI (classes 41 and 42), registro.br and the Junta Comercial. Then: the platform's domain, a company mailbox on it (free to start: Zoho Mail or forwarding; Google Workspace once a second person joins), and the GitHub organization. The INPI application (about R$880 for two classes with the ME discount) once revenue is in sight. Doesn't block the beta: Amanda's domain carries it |
-| Production settings | Done through `APP_ENV=production` (HTTPS, HSTS, SMTP, no testing access). Left: a content security policy allowing `connect-src https://viacep.com.br` at the web server, HSTS subdomains/preload once the domain is settled (security #2) |
-| Production stack | A production Docker Compose file and image: gunicorn behind nginx serving the built frontend, figures served through X-Accel-Redirect with `MEDIA_ROOT` internal only (#3), an upload size limit (#4), migrations as a deploy step. The same stack runs staging ([architecture.md](backend/docs/architecture.md#what-runs)) |
+| Production settings | Done through `APP_ENV=production` (HTTPS, HSTS, SMTP, no testing access). Left: a content security policy allowing `connect-src https://viacep.com.br` at the web server (move index.html's inline script, theme and brand before the first paint, into a file so `script-src 'self'` holds; Report-Only on staging during the beta, enforced before selling), HSTS subdomains/preload once the domain is settled (security #2) |
+| Production stack | Decided: Caddy at the edge, an nginx per stack, `deploy.sh` by hand (see the decision above). The work: a production Dockerfile (gunicorn, no `migrate` on start) and Compose file; each stack's nginx: the built SPA, figures and logos through X-Accel-Redirect with `MEDIA_ROOT` internal only (#3), `client_max_body_size` of about 201 MB on the deck upload paths and 1–2 MB elsewhere (#4), the CSP (#2); gunicorn's timeout at about 120 s (decks are parsed inside the request); the Caddyfile; `DJANGO_NUM_PROXIES=2`, with a test that the login throttle sees the client's address; `deploy.sh` and a swap file; [architecture.md](backend/docs/architecture.md#what-runs) updated (nginx no longer handles TLS). First on staging: time and memory of parsing Amanda's largest deck, which sets the timeout and whether the background worker (#12) comes before March. Before: the server and Amanda's domain |
 | Database and files | A least-privilege database user for the app; encrypted backups off the server of the database and of the figure and deck-upload volumes (#13) |
 | Back up `backend/data/` off this machine | Copyrighted PDFs, paid decks and paid LLM outputs exist only on this disk (#1) |
 | Logging and alerts | Failed logins, access given or revoked, uploads (#10) |
@@ -198,7 +227,7 @@ Needed before anyone can sign up on their own.
 
 | Item | Notes |
 |---|---|
-| The platform's CNPJ | An ME in the Simples Nacional (see the decision above), opened about 1–2 months before the first sale, so the activity codes, the Simples option and the payment provider's approval are ready in time. Before: an accountant (questions below) and a launch window from Amanda. Then: move the AWS account, the domains and the GitHub organization to the CNPJ |
+| The platform's CNPJ | An ME in the Simples Nacional (see the decision above), opened about 1–2 months before the first sale, so the activity codes, the Simples option and the payment provider's approval are ready in time. Before: an accountant (questions below). Opens in January 2027, for the first sale in March. Then: move the AWS account, the domains and the GitHub organization to the CNPJ |
 | Payments | Decided: Mercado Pago, split 1:1, one payment per period (see the decision above); Asaas is the fallback until the contract is signed. The work: the teacher connects her Mercado Pago account (OAuth, the token kept as a secret); Checkout Pro with Pix and card; a payment table independent of the gateway (provider, provider's payment id, amount, fee, status); verified webhooks granting access once per payment (`AccessGrant` with a payment source, `expires_at` at the end of the period); refunds and chargebacks revoke the grant; giving and revoking access in one place (#7). Open: the prices of the three plans, automatic renewal, instalments (interest paid by the student). Before: the platform's CNPJ and its Mercado Pago account approved as a marketplace; the accountant's and the lawyer's answers (who issues which NFS-e, who covers a refund the teacher's balance can't, whether the teacher needs a CNPJ); Amanda's Mercado Pago account |
 | Checkout data | CPF (check digits validated) and billing address collected at checkout, only what the payment provider and invoices need (#17) |
 | Upload processing | Parse uploaded decks in a background worker (#12); this matters once owners other than family upload |
