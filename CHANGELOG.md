@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-07
 
-### Security events and alerts (not committed)
+### Security events and alerts (`3e92412`)
 
 Logins and failed logins (the app's and the admin's), logins refused for too many attempts, password and e-mail
 changes, role changes, access given or revoked and deck uploads are now recorded with who, when and from which
