@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-05
 
-### The production stack, ready to deploy (not committed)
+### The production stack, ready to deploy (`11999be`)
 
 Staging and production can now run on one server from `deploy/`: Caddy at the edge gets and renews a TLS
 certificate for every host and routes each to its stack; each stack is nginx (the built SPA, figures and brand
