@@ -50,7 +50,7 @@ def corpus():
         names.add(p.stem)
         in_data = DATA in p.parents
         if (p.suffix in (".yaml", ".yml") if in_data else p.suffix in CODE_EXT) and p.stat().st_size < 2_000_000:
-            text.append(p.read_text(errors="ignore"))
+            text.append(p.read_text(encoding="utf-8", errors="ignore"))
     code = "\n".join(text)
     return code, names, {c.lower() for c in re.findall(r"^class (\w+)", code, re.M)}
 
@@ -93,7 +93,7 @@ def slug(heading: str) -> str:  # GitHub's anchor for a heading
 
 def anchors(path: Path) -> set[str]:
     out, seen = set(), {}
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if m := re.match(r"#{1,6} (.+)", line):
             a = slug(m.group(1))
             n = seen.get(a, 0)
@@ -116,6 +116,16 @@ def endpoint_rows(text: str):
                     yield method, norm_path(path), i
 
 
+def hidden_endpoints(code: str) -> set[tuple[str, str]]:
+    """(method, path) of Ninja routes left out of the API schema (`include_in_schema=False`, e.g. a brand's logo,
+    a file rather than JSON): they're real endpoints the schema doesn't list. Paths are the router's, without the
+    mount prefix."""
+    found = set()
+    for m in re.finditer(r"@router\.(get|post|put|patch|delete)\(\s*\"([^\"]+)\"[^)]*include_in_schema=False", code):
+        found.add((m.group(1).upper(), norm_path(m.group(2))))
+    return found
+
+
 def main(argv):
     docs = [ROOT / a for a in argv] if argv else sorted({p for g in DOCS for p in ROOT.glob(g)})
     code, names, classes = corpus()
@@ -126,7 +136,7 @@ def main(argv):
         findings.append((doc.relative_to(ROOT).as_posix(), line, kind, what))
 
     for doc in docs:
-        text = doc.read_text()
+        text = doc.read_text(encoding="utf-8")
         in_fence = False
         for i, line in enumerate(text.splitlines(), 1):
             if line.lstrip().startswith("```"):
@@ -135,7 +145,7 @@ def main(argv):
             if in_fence:
                 continue
             # links
-            for target in re.findall(r"\]\(([^)\s]+)\)", line):
+            for target in re.findall(r"\]\(([^)\s]+)\)", re.sub(r"`[^`\n]*`", "", line)):
                 if target.startswith(("http:", "https:", "mailto:")) or re.search(r"[<>…]", target):
                     continue
                 file, _, anchor = target.partition("#")
@@ -181,15 +191,16 @@ def main(argv):
                 add(doc, i, "name", tok)
 
     # the code map's endpoint table against the API schema
-    spec = json.loads((ROOT / "frontend/openapi.json").read_text())
+    spec = json.loads((ROOT / "frontend/openapi.json").read_text(encoding="utf-8"))
     api = {(m.upper(), norm_path(p)) for p, ops in spec["paths"].items() for m in ops}
     code_map = ROOT / "backend/docs/code-map.md"
-    rows = list(endpoint_rows(code_map.read_text()))
+    rows = list(endpoint_rows(code_map.read_text(encoding="utf-8")))
     documented = {(m, p) for m, p, _ in rows}
     for m, p in sorted(api - documented):
         add(code_map, 0, "endpoint", f"{m} {p}: in the API, not in the endpoint table")
+    hidden = hidden_endpoints(code)
     for m, p, i in rows:
-        if (m, p) not in api:
+        if (m, p) not in api and not any(m == hm and p.endswith(hp) for hm, hp in hidden):
             add(code_map, i, "endpoint", f"{m} {p}: in the table, not in the API")
 
     for doc, line, kind, what in findings:

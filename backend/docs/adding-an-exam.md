@@ -39,8 +39,9 @@ reference implementations: `ingest/sources/poscomp/` (text PDFs, many layouts, 2
 - **Never rename or remove taxonomy ids**: labels in the database and gold files reference them. Only add.
 - **Rights fail closed**: if you can't establish that the material may be redistributed, it's `restricted`
   (copyright notice found) or `unknown`. The app hides anything not `redistributable` from other users.
-- **Copyrighted material in git**: if the rights are `restricted`, tell the user that `data/<exam>/` should
-  probably be git-ignored before the repo is ever pushed anywhere public.
+- **Copyrighted material in git**: `backend/data/` is already git-ignored (only `taxonomy.yaml` and
+  `LABELING_PIPELINE.md` are tracked), so nothing new needs ignoring; keep restricted material out of the files
+  that are tracked.
 
 ## Environment
 
@@ -269,7 +270,7 @@ needs and what each paid step will cost, then what to check. Fill in the templat
 ````markdown
 ## <Title>: ready to run
 
-Editions: <list>. Rights: <status> (<one-line basis>).<If restricted: consider git-ignoring backend/data/<exam>/.>
+Editions: <list>. Rights: <status> (<one-line basis>).
 
 ```bash
 cd backend
@@ -284,7 +285,7 @@ python manage.py grant_access --user teste --exam <exam> --testing  # optional: 
 ```
 
 - `--owner` is needed on this first import only: later editions inherit the owner. Without it the editions
-  have no owner and only admins see them (fix: set the owner per edition in the admin, Decks).
+  have no owner and only admins see them (fix: set the owner per edition in the admin, Exam editions).
 
 - `extract --llm` sends <N> pages (<which>) to the vision model; `--fix-equations` sends <M> questions.
 - `label` sends <K> questions.

@@ -3,13 +3,13 @@
 What was checked, what protects the app today (and where in the code), and what is still to do, with a
 risk rating for each item. Keep this file current: when something here changes, update its row and its test.
 
-Last reviewed: 2026-11-28.
+Last reviewed: 2026-12-07.
 
 ## What we protect, and from whom
 
 | Asset | Why it matters |
 |---|---|
-| Copyrighted questions (GRE practice books: license `private`) | May only be seen by the platform admin |
+| Copyrighted questions (GRE practice books: license `private`) | Seen only by their owner and admins (outside production, also test accounts with a testing grant) |
 | Paid decks (content owners' flashcards) | Their business: only students with access may see them |
 | Students' data (answers, schedules, own explanations) | Private to each student |
 | Accounts and the admin | An owner must never reach another owner's content, users, or the admin's account |
@@ -46,15 +46,17 @@ friends; **Medium** = fix before going public / taking payments; **Low** = good 
 | Licensing (copyrighted content) | Fails closed | Low |
 | Personal data (profile, address, education) | Own rows only, admins in the admin; minimal collection | Low |
 | Repository contents (`backend/data`) | Git-ignored (but the data needs its own backup) | Low |
-| Production settings (HTTPS, headers, media server) | **Not done** (no production yet) | High at deployment |
+| Production settings (HTTPS, content security policy and headers, media server) | Built (`deploy/`), not deployed; HSTS subdomains and preload left | High until deployed |
+| Security events and alerts | Built (`audit/`, `deploy/watch.sh`); alert e-mails once SES is set up | Low |
+| Database user and backups | Built (`deploy/db/app-role.sql`, `deploy/backup.sh`), not deployed | Low |
 
 ## Checks and measures
 
 ### SQL injection: Low
 
 - **Checked**: every query goes through Django's ORM, which sends values as parameters, never as SQL text.
-  A search for `.raw(`, `.extra(`, `RawSQL`, `cursor(` and `execute(` in `accounts/`, `content/`, `study/`,
-  `teaching/` and `config/` finds nothing (migrations excepted). Free text from users (the `q` search filter,
+  A search for `.raw(`, `.extra(`, `RawSQL`, `cursor(` and `execute(` in `accounts/`, `audit/`, `brands/`,
+  `content/`, `study/`, `teaching/` and `config/` finds nothing (migrations excepted). Free text from users (the `q` search filter,
   `content/queries.py`) is used only in `icontains` lookups.
 - **Rule**: don't add raw SQL. If it's ever unavoidable, use `params=[...]`, never string formatting.
 
@@ -124,7 +126,8 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 
 - Owners get **no Django model permissions**. Each admin screen they may use is an `OwnerScoped` admin
   (`content/admin.py`) that decides by role and filters every list and object page to their own decks:
-  - Decks (`ExamEditionAdmin`): view, rename, publish/archive (owner and license are read-only), upload;
+  - Decks (`ExamEditionAdmin`): view, rename, publish/archive, set the board (exam, edition and license are
+    read-only; the owner isn't shown), upload;
   - Cards (`QuestionAdmin`): view only;
   - Access (`AccessGrantAdmin`): view their decks' grants and **add** grants; no change, delete or the
     "Revoke access" action (admins only).
@@ -176,8 +179,9 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   stack's nginx: Caddy writes the client's address to `X-Forwarded-For`, ignoring the client's own value, and nginx
   appends Caddy's). It was bypassable until 2026-11-28: with the setting unset, Ninja keyed on the whole
   `X-Forwarded-For` header, which a client can change on every attempt. Tests: `test_login_is_throttled`,
-  `test_login_throttle_ignores_a_forged_forwarded_for`. Limits: the count is per process (local memory cache)
-  and per IP, so a distributed attack isn't stopped, and the admin login (`/admin/login/`) isn't throttled.
+  `test_login_throttle_ignores_a_forged_forwarded_for`. Limits: the count is per process (local memory cache),
+  so production's 3 gunicorn workers count apart and up to about 30 attempts a minute get through; it's per IP,
+  so a distributed attack isn't stopped, and the admin login (`/admin/login/`) isn't throttled.
   See the to-do.
 
 ### XSS: Low
@@ -256,26 +260,75 @@ Users' personal information (name, birth date, phone, address, education, goals)
 - **Minimal collection**: everything is optional. The CPF isn't collected, and the address isn't required, until
   payments need them (at checkout).
 - **Account takeover**: changing the e-mail or the password needs the current password, throttled per user at
-  the login rate (`PasswordCheckThrottle`); new passwords go through Django's validators; a password change
+  the login rate (`PasswordCheckThrottle`, per process like the login's); new passwords go through Django's validators; a password change
   keeps the current session and ends the others (`update_session_auth_hash`). Tests: `test_change_email_*`,
   `test_change_password`, `test_password_checks_are_throttled`.
 - **Input**: validated server-side (lengths, CEP and phone as digits, UF list, plausible dates, IANA time zones);
   React escapes everything shown.
 - **ViaCEP**: the address lookup runs in the browser and sends only the 8 CEP digits, without cookies or referrer
-  (`frontend/src/lib/cep.ts`); its answer is used as plain strings in form fields. A content security policy
-  (to-do #2) must allow `connect-src https://viacep.com.br`.
+  (`frontend/src/lib/cep.ts`); its answer is used as plain strings in form fields. The content security policy
+  allows it (`connect-src https://viacep.com.br`, below).
 - **Target exams** link to an app exam only when the user can see it, so they don't reveal which exams exist.
 - **E-mail uniqueness** (database constraint, ignoring case) means changing to an address in use says so: an
   existence check, limited to logged-in users and throttled (to-do #14).
 
+### Content security policy and headers (staging and production): Low once deployed
+
+The stack's nginx sets them on the SPA's pages (`deploy/nginx/security-headers.inc.template`); Django sets its own
+on the API and the admin.
+
+- Scripts, styles, fonts and images only from the app's own origin, and no inline script (the theme and brand
+  script is `frontend/public/boot.js`); `connect-src` adds ViaCEP; `object-src 'none'`, `frame-ancestors 'none'`.
+- Enforced on production; Report-Only on staging during the beta (`CSP_HEADER` in `.env.<stack>`), so a violation
+  shows in the browser's console without breaking anything.
+- Also `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and HSTS as long as Django's
+  (`DJANGO_HSTS_SECONDS`: 30 days on production, 0 on staging).
+- No automated test: the headers come from nginx, outside the test suite.
+
+### Security events and alerts: Low
+
+- **Recorded** (`audit/`, table `audit_event`): logins, failed logins and logouts, refused attempts, wrong
+  passwords and e-mail or password changes (without the values), role changes, access given or revoked, deck and
+  version uploads and rejected uploads; each with the account, the username and the client's address
+  (`audit/events.py`, `client_ip`: the address the first proxy saw, as for the throttles).
+- **Read-only**: admins see them in the admin (Security events); nobody adds, changes or deletes them there. The
+  app's database user can add and read events but not change or delete them (`deploy/db/app-role.sql`), so code
+  run in the app can't hide what it did. `prune_events` removes them after six months (Marco Civil art. 15), as the
+  database owner, after the nightly backup.
+- **Alerts** (`audit/alerts.py`), e-mailed to `DJANGO_ALERT_EMAILS`: 20 failed logins from one address or 10 on
+  one username within 15 minutes, a login refused for too many attempts, and server errors (`audit/errors.py`: the
+  method, path, account id and traceback, never the request's headers, cookies or body, unlike Django's own error
+  e-mails), each at most once an hour per address, account or error; an account made admin, every time.
+- **From the server** (`deploy/watch.sh`, every 5 minutes): the site through Caddy over HTTPS, the containers and
+  the disk, reported to healthchecks.io, which also e-mails when the reports stop.
+- **Tests**: `tests/test_audit.py` (`test_logins_are_recorded_with_the_clients_address`,
+  `test_client_address_is_never_garbage`, `test_many_failed_logins_on_one_account_alert_once`,
+  `test_a_new_admin_sets_off_an_alert_every_time`, `test_events_are_for_admins_and_read_only`,
+  `test_server_errors_are_emailed_once_an_hour_without_the_request`, `test_old_events_are_pruned`).
+
+### Database user and backups (staging and production): Low
+
+- **The app's database user** reads and writes rows, nothing else: not a superuser, it can't create or alter
+  tables, read the server's files or run programs (`deploy/db/app-role.sql`, set up on every deploy after the
+  migrations and on every restore). Migrations, dumps and restores run as the database owner, whose password is in
+  `.env.<stack>.owner`, given only to the db container, `manage` and `backup`, never to the app.
+- **Backups** (`deploy/backup.sh`, nightly on production): the database and the files (`MEDIA_ROOT`,
+  `INGEST_DATA_DIR`), encrypted to two age public keys whose private keys aren't on the server, sent to an S3
+  bucket in São Paulo that the server's key can only add to (`deploy/backup/iam-policy.json`: no list, read or
+  delete); daily ones kept 30 days, monthly ones a year (`lifecycle.json`). A missed or failed night e-mails
+  through healthchecks.io. Restoring: `deploy/restore.sh` ([deploying.md](deploying.md#restoring-a-backup)).
+- **No automated test**: tried by hand on a local stack with an S3 stand-in (the app's user refused DDL,
+  `COPY TO PROGRAM` and file reads; the backup key couldn't list or read; restores from a backup and from a
+  deploy's dump).
+
 ## To-do
 
-Not done yet, most urgent first.
+Open items, and those built but not yet in force; done ones say so.
 
 | # | Item | Risk | Notes |
 |---|---|---|---|
-| 1 | Back up `backend/data/` (copyrighted GRE PDFs, paid `.apkg` decks, paid LLM outputs) outside git | Medium | Done: git ignores it except `taxonomy.yaml` and `LABELING_PIPELINE.md`; it now exists only on this disk |
-| 2 | Production settings: a content security policy for the SPA (`connect-src 'self' https://viacep.com.br`), set by the web server; HSTS subdomains and preloading once the domain is settled | **High** at deployment | HTTPS only, HSTS (30 days), `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT` and SMTP mail are done (`APP_ENV=production`); `check --deploy` warns only about HSTS subdomains and preloading. Built: the policy on the SPA's pages (`deploy/nginx/security-headers.inc.template`, the theme and brand script moved to `public/boot.js`), Report-Only on staging during the beta, enforced before selling; Caddy sets `X-Forwarded-Proto` |
+| 1 | Back up `backend/data/` (copyrighted GRE PDFs, paid `.apkg` decks, paid LLM outputs) outside git | Medium | Half done: git ignores it except `taxonomy.yaml` and `LABELING_PIPELINE.md`, but it exists only on this disk, with no backup off it yet (ROADMAP, "Back up `backend/data/`") |
+| 2 | Production settings: a content security policy for the SPA (`connect-src 'self' https://viacep.com.br`), set by the web server; HSTS subdomains and preloading once the domain is settled | **High** at deployment | HTTPS only, HSTS (30 days), `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT` and SMTP mail are done (`APP_ENV=production`); `check --deploy` warns only about HSTS subdomains and preloading. Built: the policy on the SPA's pages (`deploy/nginx/security-headers.inc.template`, the theme and brand script moved to `public/boot.js`), enforced on production, Report-Only on staging during the beta; Caddy sets `X-Forwarded-Proto` |
 | 3 | Production media: X-Accel-Redirect (or X-Sendfile) with `MEDIA_ROOT` internal-only | **High** at deployment | Built: `deploy/` (nginx `internal;` location, the setting in `compose.yml`); done once the stacks are deployed |
 | 4 | Upload size limit at the web server (`client_max_body_size`) | Medium | Built: 2 MB, about 201 MB on the deck upload paths and the admin (`deploy/nginx/default.conf.template`); done once the stacks are deployed |
 | 5 | Brute force: shared cache (Redis) for throttles, per-account lockout, throttle the admin login (`/admin/login/`) too | Medium | Before going public |
@@ -283,11 +336,11 @@ Not done yet, most urgent first.
 | 7 | Payments: verify webhook signatures (Mercado Pago), idempotent grant creation, subscription expiry → `AccessGrant.expires_at`; give and revoke access in one place | Medium | With the payment system |
 | 8 | Password reset and e-mail verification flows | Medium | Before self-registration |
 | 9 | Dependency audits in CI: `pip-audit`, `npm audit` | Medium | Done: `.github/workflows/ci.yml` runs both on every push and pull request (`npm audit` fails on high and critical advisories), in a job apart from the tests |
-| 10 | Logging and alerts: failed logins, grants given/revoked, uploads (admin's LogEntry covers admin edits only) | Low-Medium | Built: security events in `audit_event` (logins and failures, refused attempts, password and e-mail changes, role changes, access given and revoked, uploads), read-only in the admin for admins, add-only for the app's database user, kept six months (`audit/`); alert e-mails for failed-login bursts, a refused login, a new admin and server errors (without the request's headers, cookies or body), at most one an hour per kind; the site, containers and disk watched from the server (`deploy/watch.sh`). Done once SES and the alert addresses are set up on the server ([deploying.md](deploying.md#alerts)) |
+| 10 | Logging and alerts: failed logins, grants given/revoked, uploads (admin's LogEntry covers admin edits only) | Low-Medium | Built: security events in `audit_event` (logins and failures, refused attempts, password and e-mail changes, role changes, access given and revoked, uploads), read-only in the admin for admins, add-only for the app's database user, kept six months (`audit/`); alert e-mails for failed-login bursts, a refused login, a new admin and server errors (without the request's headers, cookies or body), at most one an hour per address, account or error (a new admin every time); the site, containers and disk watched from the server (`deploy/watch.sh`). Done once SES and the alert addresses are set up on the server ([deploying.md](deploying.md#alerts)) |
 | 11 | Session lifetime: shorter `SESSION_COOKIE_AGE` | Low | Django default is 2 weeks |
 | 12 | Parse uploads in a background worker / separate process | Low | Owners are trusted today |
 | 13 | Database user with least privilege for the app (no superuser) and encrypted backups | Low | Built: the app's user reads and writes rows only (`deploy/db/app-role.sql`), the owner's password never reaches the app; nightly backups encrypted to age keys kept off the server, to an S3 bucket the server can only add to (`deploy/backup.sh`, `restore.sh`; [deploying.md](deploying.md#backups)). Done once production runs them. Backups cover the database and the figure and deck-upload volumes (`MEDIA_ROOT`, `INGEST_DATA_DIR`: the app writes uploaded decks there), stored off the server ([architecture.md](architecture.md#staging-and-production-planned)) |
-| 14 | Account existence can be learned: owners' grant form and the teacher's area (username/e-mail), and changing one's e-mail to an address in use | Low | Owners are trusted; the e-mail change needs the password and is throttled. Revisit with sign-up (answer the same way whether or not the address exists, and confirm by e-mail) |
+| 14 | Account existence can be learned: owners' grant form and the teacher's area (username/e-mail), the search of their grants list in the admin (by a student's e-mail), and changing one's e-mail to an address in use | Low | Owners are trusted; the e-mail change needs the password and is throttled. Revisit with sign-up (answer the same way whether or not the address exists, and confirm by e-mail) |
 | 15 | Testing grants open private content to their account | Low | Done for production: they can't be given there and open nothing (`TESTING_GRANTS`). They remain in development and staging, where only test data should live |
 | 16 | Personal data rights (LGPD): download my data, delete my account; a privacy notice saying what is collected and why | Medium | Before the app is public |
 | 17 | CPF and billing address at checkout: validate the CPF check digits, store only what the payment provider and invoices need | Medium | With payments (#7) |

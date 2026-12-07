@@ -1,4 +1,4 @@
-# Shared by deploy.sh, backup.sh and restore.sh (backend/docs/deploying.md): sourced with STACK set, from the root
+# Shared by deploy.sh, backup.sh, restore.sh and watch.sh (backend/docs/deploying.md): sourced with STACK set, from the root
 # of that stack's clone. Not run on its own.
 
 [[ $STACK == staging || $STACK == production ]] || { echo "the stack is staging or production" >&2; exit 2; }

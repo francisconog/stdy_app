@@ -71,9 +71,9 @@ docker compose exec -e DJANGO_ENV_FILE=/app/.env.staging backend python manage.p
 
 `.env.*` files are git-ignored (only `.env.example` is committed).
 
-Staging and production also need a production stack (gunicorn behind a web server that serves the built frontend
-and the figures via `X-Accel-Redirect`); that is still pending (ROADMAP, "Private beta"). How it is planned,
-next to the development stack, with diagrams: [architecture.md](architecture.md).
+Staging and production run on their own stack (gunicorn behind nginx, which serves the built frontend and the
+figures via `X-Accel-Redirect`), built in `deploy/` and not deployed yet: [deploying.md](deploying.md); next to
+the development stack, with diagrams: [architecture.md](architecture.md).
 
 ## Accounts and data per environment
 
@@ -92,7 +92,7 @@ Read the setting that names the behavior, not `APP_ENV` itself, so a test can sw
 | `TESTING_GRANTS` | `QuestionQuerySet.visible_to`, `AccessGrant.save`, the access grant admin form, `grant_access --testing` |
 | `TEACHING_MIN_STUDENTS` | `teaching/stats.py` |
 | `DEV_LAN_IP` | `ALLOWED_HOSTS` (settings), `docker-compose.yml` |
-| `APP_ENV` | `/api/health` (the badge), the admin's title (`config/urls.py`) |
+| `APP_ENV` | `/api/health` (the badge), the admin's title (`config/urls.py`), the e-mail subject prefix (`EMAIL_SUBJECT_PREFIX`, settings) |
 
 Tests: `tests/test_environments.py` loads the settings in a fresh interpreter for each environment, with no
 `.env` (`DJANGO_ENV_FILE=/dev/null`). The test suite itself runs with your `.env`, so it needs

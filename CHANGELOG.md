@@ -8,6 +8,25 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-07
 
+### Docs audit (not committed)
+
+A `/check-docs` audit after the production stack, backups and alerts. Fixes:
+
+- the deploy guide's commands, which failed as written: compose needs `STACK` and both env files;
+- the edge's host list: Caddy refuses hosts separated by a bare comma, so they're separated by ", ";
+- alert limits: per address, account or error, and every time for a new admin;
+- the login throttle: it counts per gunicorn worker, so about 3× the rate gets through in production;
+- security #1: `backend/data/` isn't backed up yet;
+- grants: an admin can still delete them;
+- new sections in security.md for the content security policy, security events and the database user and
+  backups;
+- stale counts, dates and file names across the code map, data layer, environments, ROADMAP and runbooks.
+
+`check_docs.py` now reads files as UTF-8, ignores links inside inline code, and knows the routes left out of the
+API schema.
+
+**Why.** The deploy commands and the throttle claim would have misled the first deploy and the security review.
+
 ### Security events and alerts (`3e92412`)
 
 Logins and failed logins (the app's and the admin's), logins refused for too many attempts, password and e-mail

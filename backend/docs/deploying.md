@@ -12,7 +12,7 @@ Not deployed yet: the server and Amanda's domain come first (ROADMAP, "Hosting a
 |---|---|
 | `edge/compose.yml`, `edge/Caddyfile` | Caddy on ports 80 and 443, one for the whole server: TLS for every host, routed by host name to a stack's nginx. Hosts in `edge/.env` ([`edge/env.example`](../../deploy/edge/env.example)) |
 | `compose.yml` | One stack (production or staging): `db` (Postgres), `app` (Django on gunicorn), `web` (nginx). Nothing published on the host; `web` joins the `edge` network as `<stack>-web`. Two one-off containers: `manage` (Django as the database owner: migrations) and `backup` |
-| `Dockerfile` (+ `.dockerignore`) | The `app`, `web` and `backup` images, built from the repository root. Never sees `backend/data/` or `.env` files |
+| `Dockerfile` (+ `Dockerfile.dockerignore`) | The `app`, `web` and `backup` images, built from the repository root. Never sees `backend/data/` or `.env` files |
 | `nginx/*.template` | The stack's nginx: the SPA, `/static/`, figures and logos through `/protected-media/` (internal), upload limits, the content security policy |
 | `gunicorn.conf.py` | Workers (`GUNICORN_WORKERS`), the 120 s timeout |
 | `healthcheck.py` | The app container's health check (`/api/health`, addressed to the first allowed host) |
@@ -22,7 +22,7 @@ Not deployed yet: the server and Amanda's domain come first (ROADMAP, "Hosting a
 | `watch.sh` | Every 5 minutes: the site, the containers, the disk, reported to healthchecks.io |
 | `backup/iam-policy.json`, `backup/lifecycle.json` | The S3 key that can only add files; how long backups are kept |
 | `restore.sh` | Replaces a stack's database, and its files, with a backup or `deploy.sh`'s dump |
-| `lib.sh` | What the three scripts share: the env files, `compose`, the database user |
+| `lib.sh` | What `deploy.sh`, `backup.sh`, `restore.sh` and `watch.sh` share: the env files, `compose`, the database user |
 | `stack.env.example` | What the app sees, copied to `.env.<stack>` |
 | `owner.env.example` | What the app doesn't: the database owner's password, the backup's keys; copied to `.env.<stack>.owner` |
 
@@ -44,9 +44,10 @@ Not deployed yet: the server and Amanda's domain come first (ROADMAP, "Hosting a
 4. DNS: each host (Amanda's domain, `staging.<her domain>`) pointing at the static IP.
 5. The edge, from the production clone: `deploy/edge/.env` from `env.example`, then
    `docker compose -f deploy/edge/compose.yml up -d`. Caddy gets each certificate on the first request.
-6. The first deploy of each stack (below), then an admin account:
-   `docker compose -f deploy/compose.yml -p stdy-production --env-file .env.production exec app python manage.py createsuperuser`.
-   Before inviting anyone: `... exec app python manage.py check --deploy`.
+6. The first deploy of each stack (below), then an admin account, from the stack's clone:
+   `STACK=production docker compose -f deploy/compose.yml -p stdy-production --env-file .env.production --env-file .env.production.owner exec app python manage.py createsuperuser`.
+   Compose needs `STACK` and both env files, as `deploy/lib.sh` gives them; `...` below stands for all of it before
+   `exec`. Before inviting anyone: `... exec app python manage.py check --deploy`.
 7. Backups for production, then alerts (next sections).
 
 ## Backups
@@ -111,14 +112,15 @@ Two kinds, both ending in an e-mail to you:
 
 - **From the app** (`backend/audit/alerts.py`), through Amazon SES: 20 failed logins from one address or 10 on one
   account within 15 minutes, a login refused for too many attempts, an account made admin, and server errors (the
-  method, path, account id and traceback; no headers, cookies or body). Each kind at most once an hour.
+  method, path, account id and traceback; no headers, cookies or body). Each at most once an hour per address,
+  account or error; an account made admin every time.
 - **From the server** (`deploy/watch.sh` every 5 minutes, and the nightly backup), through healthchecks.io: the site
   through Caddy over HTTPS (an expired certificate counts), the containers, the disk. If the server is down, the
   pings stop and healthchecks.io e-mails anyway.
 
 Every security event (logins and failures, access given or revoked, uploads, password, e-mail and role changes) is in
-the admin, Security events, for six months; the alerts link there. Container logs: `docker compose -f
-deploy/compose.yml -p stdy-production logs app` (5 × 10 MB kept per container).
+the admin, Security events, for six months; the alerts link there. Container logs: `... logs app` (the command
+of "Setting up the server", step 6; 5 × 10 MB kept per container).
 
 Once, when a domain exists (Amanda's or the platform's):
 
@@ -138,7 +140,8 @@ Once, when a domain exists (Amanda's or the platform's):
 
 ## Restoring a backup
 
-1. On your machine, with your own AWS credentials (the server's can't read): download a backup and decrypt it.
+1. On your machine, with your own AWS credentials (the server's can't read): download a backup (`monthly/`
+   instead of `daily/` for one taken on the 1st of a month) and decrypt it.
 
    ```bash
    aws s3 cp --recursive s3://<bucket>/daily/production/<time>/ .
@@ -173,7 +176,7 @@ Once, when a domain exists (Amanda's or the platform's):
    cd /srv/stdy/production && deploy/deploy.sh production v2027.01.10
    ```
 
-`deploy.sh` builds both images from the tag while the old version keeps running, dumps the database to
+`deploy.sh` builds the images (app, web, backup) from the tag while the old version keeps running, dumps the database to
 `backups/` in the clone, stops the app, migrates, starts the new version and waits for its health check. The
 app is down from the stop to the health check, usually under 30 s; nginx keeps serving the SPA meanwhile, and
 the API answers 502. Migrations therefore never need to work with the code they replace.
@@ -184,7 +187,8 @@ it, so old dumps can go.
 ## A new brand's domain
 
 1. DNS for the domain, pointing at the server.
-2. The domain in the stack's `DJANGO_ALLOWED_HOSTS` (`.env.<stack>`) and in `deploy/edge/.env`.
+2. The domain in the stack's `DJANGO_ALLOWED_HOSTS` (`.env.<stack>`, comma-separated) and in `deploy/edge/.env`
+   (separated by ", ": Caddy refuses a comma without a space).
 3. `docker compose -f deploy/edge/compose.yml up -d --force-recreate` (Caddy takes the new hosts and gets the
    certificate), and the stack's app restarted with its new variables (`deploy.sh` with the running tag).
 4. The brand in the admin, with that host.
@@ -209,8 +213,8 @@ The same files run locally over plain HTTP, without certificates:
 - a clean clone with a tag (`deploy.sh` refuses local changes), and `.env.staging` with `APP_ENV=staging`,
   `DJANGO_HTTPS=false`, `DJANGO_ALLOWED_HOSTS=staging.localhost,amanda.localhost`, `DJANGO_HSTS_SECONDS=0`, plus
   `.env.staging.owner`;
-- `deploy/edge/.env` with `http://` hosts and other ports (the commented lines in `env.example`), so Caddy
-  serves http://amanda.localhost:8088;
+- `deploy/edge/.env` with `http://` hosts and other ports (the commented lines in `env.example`: both
+  `.localhost` hosts under `STAGING_HOSTS`), so Caddy serves http://amanda.localhost:8088;
 - `deploy/deploy.sh staging <tag>`.
 
 `*.localhost` reaches this machine in every browser, so brands work as in development.

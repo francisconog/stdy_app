@@ -1,6 +1,6 @@
 # Roadmap
 
-What the app does today (with the commit that added it) and what is left before it can be released. Status as of 2026-12-05.
+What the app does today (with the commit that added it) and what is left before it can be released. Status as of 2026-12-07.
 
 The release happens in three stages, each one building on the one before, timed to Amanda's next version of her
 decks in March 2027 (see the decision below):
@@ -32,7 +32,7 @@ decks in March 2027 (see the decision below):
 | Deck filter | Filter a deck by subject when browsing it; studying then covers only the filtered cards | `eee2c7a` |
 | Portuguese | The whole interface in English or Portuguese (browser language first, then the EN/PT switch); dates, numbers and server messages translated; readable validation errors | `fc90905` |
 | Question editor | Admins fix a question's statement, alternatives, answer key and annulment in the app, with a live preview; re-imports keep the edit | `c2ca13f` |
-| Teacher's area ("Professor(a)") | Deck owners manage their decks in the app: upload a new deck or version, rename, publish or archive, give students access, and edit their own cards. Aggregate statistics: active students, answers per day, hardest cards, per subject; shown only from 5 students (1 in development) | `488c3b4` |
+| Teacher's area ("Professor(a)") | Deck owners manage their decks in the app: upload a new deck or version, rename, publish or archive, give students access, and edit their own cards. Aggregate statistics: active students, answers per day, hardest cards, per subject; shown only from 5 students (1 outside production) | `488c3b4` |
 | Study loop performance | Persistent database connections (`CONN_MAX_AGE`), new questions picked without `ORDER BY random()`, query budgets per study request (`tests/test_query_counts.py`) | `23bef55` |
 | POSCOMP transcription and figures | Booklets transcribed page by page with a vision model (`extract --llm`), each page checked against the PDF's text layer so an invented page is rejected: fixes the tables, matrices, fractions and symbols the text layer loses. Better figure placement (`extract --figures-only`), figures fixed by hand (`fixed_figures/`), figure URLs that change with the picture (`?v=<digest>`) | `eefb254` |
 | Environments | `APP_ENV` (development, staging, production; unset: production) sets debug pages, HTTPS, HSTS, allowed hosts, e-mail, testing access (none in production) and the statistics minimum, and refuses unsafe production settings at startup. `DEV_LAN_IP` opens the development app to the Wi-Fi. Development and staging are marked in the app. [backend/docs/environments.md](backend/docs/environments.md) | `38c499c` |
@@ -78,9 +78,9 @@ decks in March 2027 (see the decision below):
   the certificates on its own, and routes by host name to the production or the staging stack. Each stack is the
   same Docker Compose project: nginx (the built SPA, the CSP, figures and logos through X-Accel-Redirect, the
   upload size limit) in front of gunicorn, with Postgres and volumes. Two proxies in a row, so
-  `DJANGO_NUM_PROXIES=2`. A deploy is `deploy.sh <tag>`, run over SSH on staging first, then on production with
+  `DJANGO_NUM_PROXIES=2`. A deploy is `deploy.sh <stack> <tag>`, run over SSH on staging first, then on production with
   the same tag: it builds the images on the server from that tag, dumps the database, stops the app, runs
-  `migrate` and `collectstatic`, starts the new version and checks `/api/health`. Up to 30 s of downtime per
+  `migrate` (`collectstatic` runs when the image is built), starts the new version and checks `/api/health`. Up to 30 s of downtime per
   deploy is accepted, so migrations never need to work with the code they replace. Why: teachers' domains keep
   arriving, and automatic certificates remove the step most likely to fail unnoticed (a renewal); each stack is
   self-contained, so staging rehearses production and deploying it never touches production; a script run by

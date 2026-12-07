@@ -76,7 +76,7 @@ Who owns what is imported (only owners, admins and granted users see a deck):
   have the same one) and its board (`board_for`), so nothing is left to set in the admin.
 - **A brand-new exam** has no editions to copy an owner from: without `--owner` its editions have none, and only
   admins see them. Pass `--owner <username>` on its first import (e.g. `--owner francisco`); later editions
-  then follow it. To fix an import made without it, set the owner on each edition in the admin (Decks).
+  then follow it. To fix an import made without it, set the owner on each edition in the admin (Exam editions).
 - **Flashcard decks** are someone's product: the importer never guesses their owner. They belong to whoever
   uploads them (teacher's area or admin), or to `--owner`.
 - **Test accounts** see new editions only after `python manage.py grant_access --user <test user> --testing`
@@ -163,7 +163,8 @@ ingest/
     taxonomy.py  label.py  evaluate.py  review.py
   sources/                       one package per exam family
     base.py        the ExamSource interface
-    poscomp/       config.py (everything POSCOMP-specific), modern.py (2016+), legacy.py (2002-2015)
+    poscomp/       config.py (everything POSCOMP-specific), modern.py (2016+), legacy.py (2002-2015),
+                   transcribe.py (page transcription with --llm, checked against the text layer)
     gre_math/      config.py, __init__.py (vision transcription per page, figure boxes, shared passages)
     anki_cards/    config.py, apkg.py (.apkg reading, HTML -> Markdown incl. tables), __init__.py (CERTO/ERRADO cards,
                    justification as explanation, subjects from sub-decks via import-labels --as-human)

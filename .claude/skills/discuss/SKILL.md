@@ -22,8 +22,9 @@ Read only what bears on the question:
   [CHANGELOG.md](../../../CHANGELOG.md) (the reasons behind past choices).
 - **Architecture, hosting and environments:**
   [architecture.md](../../../backend/docs/architecture.md) (development today, staging and production planned,
-  storage, growth per release), [environments.md](../../../backend/docs/environments.md), `docker-compose.yml`,
-  `backend/config/settings.py`.
+  storage, growth per release), [environments.md](../../../backend/docs/environments.md),
+  [deploying.md](../../../backend/docs/deploying.md) (the staging and production stack, backups, alerts),
+  `docker-compose.yml`, `deploy/`, `backend/config/settings.py`.
 - **Data, access and licensing:** [data-layer.md](../../../backend/docs/data-layer.md),
   [security.md](../../../backend/docs/security.md).
 - **Rules and standing decisions:** [CLAUDE.md](../../../CLAUDE.md) and the user's memory.

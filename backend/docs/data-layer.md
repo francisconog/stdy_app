@@ -1,10 +1,11 @@
 # Data layer
 
 Postgres 17 (Docker, `docker-compose.yml`); SQLite works too when `DATABASE_URL` is unset. The schema is
-defined by Django models in three apps, `accounts` (users), `content` (shared content) and `study`
-(per-user study data), plus Django's built-in apps. Content tables are filled by
+defined by Django models in five apps, `accounts` (users), `content` (shared content), `study`
+(per-user study data), `brands` (teachers' looks and hosts) and `audit` (security events), plus Django's built-in
+apps. Content tables are filled by
 `python manage.py import_ingest` from the ingest pipeline's files (`backend/data/`); study tables are written
-only through `study/services.py`.
+only through `study/services.py` (and `reset_study_data` erases one user's).
 
 Row counts below are from the current import (POSCOMP 2002–2026 and five GRE Mathematics forms).
 
@@ -45,7 +46,7 @@ erDiagram
 | `content_subject` | 213 | Subjects: the unit questions are labeled with and users study |
 | `content_subject_requires` | 263 | Prerequisite edges between subjects (a DAG) |
 | **Exams** | | |
-| `content_examboard` | 2 | Exam boards ("bancas"): SBC, ETS, FGV, Cebraspe, ... |
+| `content_examboard` | 3 | Exam boards ("bancas"): SBC, Fundatec, ETS, FGV, Cebraspe, ... |
 | `content_exam` | 3 | Exam families (POSCOMP, GRE Mathematics) and flashcard decks (Anki), with their item type |
 | `content_examedition` | 28 | One sitting of an exam (a POSCOMP year, a GRE form) or one flashcard deck: license, owner, brand, status |
 | `content_accessgrant` | per user | A student's access to a deck (given by an admin or the deck's owner) |
@@ -60,10 +61,12 @@ erDiagram
 | **Study (per user)** | | |
 | `study_fsrsprofile` | per user | FSRS settings: parameters, desired retention, maximum interval |
 | `study_studysession` | per user | A sitting (review session, mock exam, practice run) grouping attempts |
-| `study_attempt` | per user | Every answer to every question (append-only history) |
+| `study_attempt` | per user | Every answer to every question (append-only history in the app) |
 | `study_questionrecord` | per user | Summary per user × question: times seen/correct, last seen, flag, repeat queue, own explanation |
 | `study_card` | per user | FSRS memory state per user × subject (exam questions) or × flashcard (what is scheduled) |
-| `study_reviewlog` | per user | Every FSRS review of a card, subject or flashcard (append-only) |
+| `study_reviewlog` | per user | Every FSRS review of a card, subject or flashcard (append-only in the app) |
+| **Security events** | | |
+| `audit_event` | kept six months | Logins and failures, refused attempts, account and role changes, access given or revoked, uploads, alerts sent |
 | **Users** | | |
 | `accounts_user` | – | Users (custom model; all per-user data points here). E-mail unique ignoring case, when set |
 | `accounts_profile` | per user | Personal information, address, goals, time zone (all optional) |
@@ -71,7 +74,7 @@ erDiagram
 | `accounts_targetexam` | per user | Exams the user is preparing for, with dates |
 | `accounts_user_groups`, `accounts_user_user_permissions` | – | Django auth links (unused for now) |
 | **Django internals** | | |
-| `auth_group`, `auth_group_permissions`, `auth_permission` | 100 perms | Django permission system |
+| `auth_group`, `auth_group_permissions`, `auth_permission` | 4 perms per model | Django permission system |
 | `django_session` | – | Login sessions (session-cookie auth) |
 | `django_admin_log` | – | History of changes made in the admin |
 | `django_content_type`, `django_migrations` | – | Model registry, applied migrations |
@@ -125,7 +128,7 @@ The graph is acyclic (checked when the taxonomy is loaded). Reverse access: `sub
 
 | column | type | notes |
 |---|---|---|
-| `slug` | varchar PK | `sbc`, `ets`, `fgv`, `cebraspe` |
+| `slug` | varchar PK | `sbc`, `fundatec`, `ets`, `fgv`, `cebraspe` |
 | `name` | varchar | Short name shown in the app: `SBC`, `FGV` |
 | `full_name`, `url` | varchar | `Fundação Getulio Vargas`, its website |
 
@@ -149,7 +152,7 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `exam_id` | FK → `content_exam` | PROTECT |
 | `edition` | varchar | `2026`, `GR0568`, `criminologia`; unique together with `exam_id` |
 | `title` | varchar | Display name of a deck ("Criminologia"): the Anki deck's name on import (`edition_title`, without the author's handle, title-cased if all capitals) unless one was set in the admin or at upload; empty for exam editions |
-| `owner_id` | FK → `accounts_user`, null | The content owner (PROTECT); empty = the platform (admins). A newly imported edition of exam questions gets the owner of the exam's other editions (if they all have the same one), or `import_ingest --owner`; uploaded decks belong to their uploader |
+| `owner_id` | FK → `accounts_user`, null | The content owner (PROTECT); empty = the platform (admins). A newly imported edition gets `import_ingest --owner`, else, for exam questions, the owner of the exam's other editions (if they all have the same one); uploaded decks belong to their uploader |
 | `brand_id` | FK → `brands_brand`, null | SET NULL; the brand whose host lists this deck. Filled when the deck is created from its owner's brand (when they have exactly one), and when a teacher joins a brand (`brands/signals.py`); empty: listed on the platform's own host only. Not an access rule |
 | `status` | varchar | `draft` (owner only until first published; after that, a deck being revised: students with access keep it, marked "being revised", `in_revision`), `published`, `archived` (students with access keep it; no new access) |
 | `published_at` | timestamp, null | First time the deck left draft (set by `save()`, never cleared): from then on, students with access are never cut off (`open_to_students`) |
@@ -162,7 +165,7 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `sections` | json | Exam section → question range: `{"1": [1, 20], ...}` |
 | `parser_version` | smallint, null | Ingest parser version |
 | `warnings` | json | Parse warnings for the whole edition |
-| `imported_at` | timestamp | Last import |
+| `imported_at` | timestamp | Last save of the row (`auto_now`): an import, but also a rename or a status change |
 
 ### `content_question`
 
@@ -182,13 +185,13 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `annulled` | bool | Annulled by the exam board: keep for study, exclude from scoring |
 | `source_field` | varchar | Area as printed in the answer key (old POSCOMP keys), if any |
 | `stats` | json, null | From the answer key, e.g. GRE `{"p_correct": 84}` (% of examinees right) |
-| `explanation` | text | Default explanation (Markdown + LaTeX) by the deck's owner or an admin (`can_edit_explanation`). Written in the app, or imported when the source has one (Anki: the card's justification); the importer never replaces one saved in the app (`explanation_updated_by_id` set) |
+| `explanation` | text | Default explanation (Markdown + LaTeX) by the deck's owner or an admin (`can_edit_explanation`). Written in the app, or imported when the source has one (Anki: the card's justification); the importer never replaces one saved in the app (`explanation_updated_by_id` set), except a new version of the deck uploaded by its owner, which replaces it |
 | `explanation_updated_at`, `explanation_updated_by_id` | timestamp / FK → user, null | Last edit of the default explanation |
 | `answers_by_key` | json, null | When an edition has several different answer keys: `{"TIPO 1": "B", ...}` |
 | `content_hash` | varchar | sha256 of stem + alternatives; tells when a label is stale |
 | `warnings` | json | Parse warnings for this question |
 | `license` | varchar, null | Overrides the edition's license for this question |
-| `locked` | bool | Edited in the admin or in the app ("Edit question": the deck's owner or an admin): re-imports leave its content alone, except a new version of the deck uploaded by its owner, which replaces it |
+| `locked` | bool | Edited in the admin or in the app ("Edit question": the deck's owner or an admin): re-imports leave its content alone, except a new version of the deck uploaded by its owner, which replaces it and unlocks it |
 | `removed` | bool | A new version of the deck dropped this card: hidden from everyone (`visible_to`), its study history kept; back if a later version has it again |
 | `answer_changed_at` | timestamp, null | When a new version of the deck changed its answer (or annulment): every student's `study_card` for it started over then; shown to students as "answer updated" |
 | `updated_at` | timestamp | |
@@ -231,7 +234,8 @@ Many-to-many `Label.secondary_subjects`: up to two extra subjects the question a
 ## Study (per user)
 
 Every study table has a `user_id` foreign key to `accounts_user` (CASCADE: deleting a user deletes their
-study data). They are written only by `study/services.py`, which keeps them consistent with each other.
+study data). They are written only by `study/services.py`, which keeps them consistent with each other; the one
+exception, `reset_study_data`, erases one user's history (test accounts).
 
 **Scheduling model: FSRS per subject or per flashcard**, decided by the exam's `item_type`, never by the user.
 FSRS (Free Spaced Repetition Scheduler, library `fsrs`) works on `study_card` rows:
@@ -312,11 +316,11 @@ served again in it.
 | `mode` | varchar | `study` (served questions), `review`, `mock_exam`; browsing has no session |
 | `edition_id` | FK → `content_examedition`, null | The edition of a mock exam (SET NULL) |
 | `started_at`, `ended_at` | timestamp | `ended_at` null while open |
-| `settings` | json | `{"filters": {type, board, exam, edition, field, course, subject, status, q}, "skipped": [uid, ...]}` |
+| `settings` | json | `{"filters": {type, board, exam, edition, field, course, subject, status, q}, "skipped": [uid, ...], "brand": <id or null>}`: `brand` is the brand of the host the session started on, whose decks it keeps to |
 
 ### `study_attempt`
 
-Append-only: the source of truth for statistics and mastery.
+Append-only in the app (`reset_study_data` erases one user's): the source of truth for statistics and mastery.
 
 | column | type | notes |
 |---|---|---|
@@ -368,7 +372,7 @@ Indexes: (`user`, `question`), (`user`, `-created_at`), (`user`, `subject`).
 
 ### `study_reviewlog`
 
-Append-only: the history FSRS needs to fit a user's parameters.
+Append-only in the app (`reset_study_data` erases one user's): the history FSRS needs to fit a user's parameters.
 
 | column | type | notes |
 |---|---|---|
@@ -446,9 +450,9 @@ The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` /
 
 | role | can do |
 |---|---|
-| anonymous | `GET /api/health`, `GET /api/brand` (+ its logos), `GET /api/auth/csrf`, `POST /api/auth/login`; nothing else |
+| anonymous | `GET /api/health`, `GET /api/brand` (+ its logos), `GET /api/auth/csrf`, `POST /api/auth/login`, and the admin's login page; nothing else |
 | `student` (default) | Studies decks with an active access grant; owns their study data |
-| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students access (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students: 5 in production, 1 in development); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
+| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students access (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students: 5 in production, 1 elsewhere); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
 | `admin` | Everything (superuser), including users, revoking access, and all content (also editing any question in the app) |
 
 Who sees which question (`Question.objects.visible_to`, the single gate for the API, media files and study
@@ -465,7 +469,7 @@ Cards a new version removed (`removed`) are hidden from everyone, admins include
 
 **Students are never cut off.** Whatever happens to a deck once published (back to draft, archived, a new
 version, its owner's role changed), a student with an active grant keeps it; what they see may change, how
-much they can reach may not. A deck with grants can't be deleted (`content_accessgrant.edition` is PROTECT).
+much they can reach may not. A deck with grants can't be deleted (`content_accessgrant.edition` is PROTECT) until an admin deletes them.
 
 Students no longer see shareable content by default (e.g. POSCOMP): only what they've been given access to.
 
@@ -485,7 +489,7 @@ a deck without a grant.
 | `granted_by_id` | FK → `accounts_user`, null | Who gave it |
 | `created_at` | timestamp | |
 | `expires_at` | timestamp, null | Null = doesn't expire (subscriptions will set it) |
-| `revoked_at`, `revoked_by_id` | timestamp / FK, null | Set by an admin; never deleted, so the history stays |
+| `revoked_at`, `revoked_by_id` | timestamp / FK, null | Set by an admin (`revoked_by_id` only through the "Revoke access" action). Grants are revoked, not deleted, so the history stays; an admin can still delete one in the admin (a `grant_revoked` event with `deleted: true` remains), and deleting a user deletes theirs (CASCADE) |
 
 Index (`user`, `edition`). Several grants may exist for one pair (history); one active grant is enough.
 

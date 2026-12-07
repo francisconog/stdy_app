@@ -19,8 +19,9 @@ The diagrams are Mermaid: GitHub and VS Code (with a Mermaid extension) draw the
 | **Ingest pipeline** | Offline: exam PDFs and Anki decks → `exams/<edition>.json` → subject labels ([ingest/README.md](../ingest/README.md)) | The developer's machine only. It works on `backend/data/` (`INGEST_DATA_DIR`) and calls OpenRouter for transcription and labeling |
 | **Importer** | `import_ingest`: pipeline outputs → database rows + figure files | Wherever the database is: run by hand |
 
-Outside services: **SMTP** (e-mail, staging and production), **ViaCEP** (the browser looks up an address from
-a CEP on the account page), **OpenRouter** (the pipeline only, never the running app).
+Outside services: **SMTP** (e-mail, staging and production: Amazon SES), **ViaCEP** (the browser looks up an
+address from a CEP on the account page), **OpenRouter** (the pipeline only, never the running app); from the
+server, **Amazon S3** (encrypted backups) and **healthchecks.io** (the backup's and `watch.sh`'s checks).
 
 ```mermaid
 flowchart LR
@@ -63,7 +64,7 @@ this too: Vite proxies `/api` and `/media` to Django.
 | Users, roles, access grants | PostgreSQL | `Question.objects.visible_to(user)` is the single access check: API, figures and study sessions all go through it ([security.md](security.md)) |
 | Study progress (answers, question records, FSRS cards, review log) | PostgreSQL | Read and written directly on every card; see [Performance](#performance) |
 | Sessions (login) | PostgreSQL | Django's database sessions |
-| Login throttle counts | Django's cache: in memory, per process | Fine with one process. Must move to a shared cache (Redis) before going public (security #5) |
+| Login throttle counts | Django's cache: in memory, per process | Production's 3 gunicorn workers count apart, so about 3× `DJANGO_LOGIN_THROTTLE_RATE` gets through. Must move to a shared cache (Redis) before going public (security #5) |
 | Figure files | `MEDIA_ROOT` (folder) | Served only after the access check |
 | Decks uploaded in the teacher's area | `INGEST_DATA_DIR` (folder) | The running app writes there too: the `.apkg` and its parsed JSON, then imports it (`content/decks.py`) |
 | Source PDFs, paid decks, LLM outputs | `backend/data/` on the developer's machine | Not in git, not on the servers (except decks meant for production). Backed up separately (security #1) |
@@ -211,7 +212,7 @@ flowchart LR
 | E-mail | Printed to the console | SMTP (`DJANGO_EMAIL_*`) |
 | Files | Repository folder | Docker volumes on the server's disk |
 | Logs | the console | Each container's log (`docker compose logs`), 5 × 10 MB per container. Security events (logins, failures, access, uploads, role changes) also in `audit_event`, six months, read in the admin (security #10) |
-| Alerts | none | E-mail through Amazon SES to `DJANGO_ALERT_EMAILS`: failed-login bursts, a refused login, a new admin, server errors, at most one an hour per kind (`audit/alerts.py`). From the server, through healthchecks.io: the site through Caddy, the containers, the disk (`deploy/watch.sh`, every 5 minutes) and the nightly backup; silence (the server down) alerts too |
+| Alerts | none | E-mail through Amazon SES to `DJANGO_ALERT_EMAILS`: failed-login bursts, a refused login, a new admin, server errors, at most one an hour per address, account or error, a new admin every time (`audit/alerts.py`). From the server, through healthchecks.io: the site through Caddy, the containers, the disk (`deploy/watch.sh`, every 5 minutes) and the nightly backup; silence (the server down) alerts too |
 | Backups | none | Production, nightly (`deploy/backup.sh`, by cron): the database dump and the media and data volumes, encrypted on the server with age public keys whose private keys aren't there, streamed to an S3 bucket in São Paulo with a key that can only add files; 30 days, plus a monthly one kept a year. `deploy/restore.sh` puts one back (security #13) |
 | Migrations | On container start | `deploy/deploy.sh`: dumps the database, stops the app, migrates as the database owner, starts the new version (up to 30 s down) |
 | Data | Every exam, developer accounts | Staging: test accounts and a copy of production's content. Production: a fresh database with Amanda's decks only ([environments.md](environments.md#accounts-and-data-per-environment)) |

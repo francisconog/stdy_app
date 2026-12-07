@@ -50,7 +50,7 @@ For a full audit, split the docs across parallel subagents, one per large doc or
 1. `code-map.md`;
 2. `data-layer.md`;
 3. `security.md`;
-4. `architecture.md` + `environments.md`;
+4. `architecture.md` + `environments.md` + `deploying.md`;
 5. the READMEs, `ROADMAP.md`, `CLAUDE.md`, the runbooks and skills.
 
 Give each agent its docs and the checklist above, and tell it to only read: no edits and no commands that run

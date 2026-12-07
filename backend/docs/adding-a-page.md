@@ -38,7 +38,7 @@ app already has before adding one.
   keyboard use doesn't clash with the solver's shortcuts.
 - Backend and frontend tests pass, the type check passes, and `frontend/openapi.json` matches the API.
 - You looked at it in the browser as a test user, and deleted that user afterwards.
-- The docs say what changed (step 8).
+- The docs say what changed (step 9).
 
 ## 1. Backend: the endpoint
 
@@ -156,7 +156,8 @@ Open `http://localhost:5173`, log in as `_e2e`, and check:
 - the keyboard;
 - what another role sees.
 
-Then delete the user (its study data goes with it):
+Then delete the user (its study data goes with it). If it uploaded a deck, delete the deck first, in the
+admin (Exam editions): a deck's owner is `PROTECT`, so the delete below fails while `_e2e` owns one.
 
 ```bash
 docker compose exec backend python manage.py shell -c "from accounts.models import User; User.objects.filter(username='_e2e').delete()"
