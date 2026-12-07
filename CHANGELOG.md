@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-07
 
-### Backups off the server, and an app that can only touch rows (not committed)
+### Backups off the server, and an app that can only touch rows (`0a0bcb5`)
 
 The app now connects to Postgres as its own user, which reads and writes rows and nothing else: it can't create,
 alter, drop or truncate tables, read the server's files or run programs. The owner's password moved to
