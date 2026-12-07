@@ -79,6 +79,28 @@ def readable(errors: list[dict]) -> str:
     return " ".join(dict.fromkeys(out)) or _("Invalid data.")
 
 
+def throttled_event(request) -> None:
+    """A security event for a refused request (security #10), at most one a minute per address and path, so a
+    flood of attempts doesn't become a flood of rows; a refused login also sends an alert (one an hour)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from audit.alerts import alert
+    from audit.events import client_ip, record
+    from audit.models import Event, Kind
+
+    ip = client_ip(request)
+    recent = Event.objects.filter(kind=Kind.THROTTLED, ip=ip, detail__path=request.path,
+                                  at__gte=timezone.now() - timedelta(minutes=1))
+    if not recent.exists():
+        record(Kind.THROTTLED, request, path=request.path)
+    if request.path.endswith("/auth/login"):
+        alert(f"throttled-login:{ip}", f"Too many login attempts from {ip}",
+              f"Logins from {ip} are being refused for too many attempts (more than the login throttle allows)."
+              f"\n\nSecurity events in the admin: /admin/audit/event/?ip={ip}")
+
+
 def install(api: NinjaAPI) -> None:
     @api.exception_handler(ValidationError)
     def validation_error(request, exc: ValidationError):
@@ -86,5 +108,6 @@ def install(api: NinjaAPI) -> None:
 
     @api.exception_handler(Throttled)
     def throttled(request, exc: Throttled):
+        throttled_event(request)
         return api.create_response(request, {"detail": _("Too many attempts. Wait a minute and try again.")},
                                    status=429)

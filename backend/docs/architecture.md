@@ -210,6 +210,8 @@ flowchart LR
 | Database connections | Kept open between requests (`CONN_MAX_AGE`, 60 s) | Same |
 | E-mail | Printed to the console | SMTP (`DJANGO_EMAIL_*`) |
 | Files | Repository folder | Docker volumes on the server's disk |
+| Logs | the console | Each container's log (`docker compose logs`), 5 × 10 MB per container. Security events (logins, failures, access, uploads, role changes) also in `audit_event`, six months, read in the admin (security #10) |
+| Alerts | none | E-mail through Amazon SES to `DJANGO_ALERT_EMAILS`: failed-login bursts, a refused login, a new admin, server errors, at most one an hour per kind (`audit/alerts.py`). From the server, through healthchecks.io: the site through Caddy, the containers, the disk (`deploy/watch.sh`, every 5 minutes) and the nightly backup; silence (the server down) alerts too |
 | Backups | none | Production, nightly (`deploy/backup.sh`, by cron): the database dump and the media and data volumes, encrypted on the server with age public keys whose private keys aren't there, streamed to an S3 bucket in São Paulo with a key that can only add files; 30 days, plus a monthly one kept a year. `deploy/restore.sh` puts one back (security #13) |
 | Migrations | On container start | `deploy/deploy.sh`: dumps the database, stops the app, migrates as the database owner, starts the new version (up to 30 s down) |
 | Data | Every exam, developer accounts | Staging: test accounts and a copy of production's content. Production: a fresh database with Amanda's decks only ([environments.md](environments.md#accounts-and-data-per-environment)) |

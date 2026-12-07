@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "content",
     "study",
     "teaching",
+    "audit",
 ]
 
 MIDDLEWARE = [
@@ -149,8 +150,8 @@ MEDIA_ROOT = Path(env("DJANGO_MEDIA_ROOT", default=str(BASE_DIR / "media")))
 # (X-Accel-Redirect, content/views.py). Empty: Django sends the file itself (development).
 MEDIA_ACCEL_REDIRECT = env("DJANGO_MEDIA_ACCEL_REDIRECT", default="")
 
-# E-mail: printed to the console in development; sent through an SMTP server elsewhere (nothing sends e-mail
-# yet: set these with password reset and sign-up, security to-do #8)
+# E-mail: printed to the console in development; sent through an SMTP server elsewhere (Amazon SES, once a domain
+# is verified there). Alerts use it now (audit/alerts.py); password reset and sign-up will (security to-do #8).
 MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}} if DEVELOPMENT else {
     "default": {
         "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
@@ -159,6 +160,29 @@ MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBacken
                     "username": env.str("DJANGO_EMAIL_USER", default=""),
                     "password": env.str("DJANGO_EMAIL_PASSWORD", default=""),
                     "use_tls": True},
+    },
+}
+# The sender (an address on a domain verified in SES) and who gets alerts (security #10, audit/alerts.py):
+# comma-separated; empty, alerts only reach the app's log
+DEFAULT_FROM_EMAIL = SERVER_EMAIL = env.str("DJANGO_EMAIL_FROM", default="") or "stdy@localhost"
+ADMINS = env.list("DJANGO_ALERT_EMAILS", default=[])
+EMAIL_SUBJECT_PREFIX = f"[stdy {APP_ENV}] "
+
+# Logs go to stdout (docker compose logs app). Security events also go to the database (audit/), and server
+# errors become alert e-mails (audit/errors.py) instead of Django's own, whose reports carry the request's
+# headers, cookies and body.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"line": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
+    "filters": {"require_debug_false": {"()": "django.utils.log.RequireDebugFalse"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "line"},
+        "alert": {"class": "audit.errors.ErrorEmailHandler", "level": "ERROR", "filters": ["require_debug_false"]},
+    },
+    "loggers": {
+        "django": {"handlers": ["console", "alert"], "level": "ERROR"},  # 500s and suspicious requests
+        "stdy": {"handlers": ["console"], "level": "INFO"},  # stdy.audit (every event), stdy.alerts
     },
 }
 

@@ -8,6 +8,27 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-07
 
+### Security events and alerts (not committed)
+
+Logins and failed logins (the app's and the admin's), logins refused for too many attempts, password and e-mail
+changes, role changes, access given or revoked and deck uploads are now recorded with who, when and from which
+address, and shown read-only to admins in the admin (Security events). The app can add events but never change or
+delete them; they're pruned after six months. Alerts go by e-mail: 20 failed logins from one address or 10 on one
+account in 15 minutes, a refused login, an account made admin, and server errors, each kind at most once an hour.
+Error e-mails carry the method, path, account id and traceback, not Django's full report. `deploy/watch.sh` checks
+the site through Caddy, the containers and the disk every 5 minutes and reports to healthchecks.io; container logs
+are rotated. A trial on this machine showed the app's user refused changing or deleting events, the client's
+address read through both proxies with a forged `X-Forwarded-For` ignored, and `watch.sh` reporting a stopped app
+and a full disk. Also fixed: gunicorn's control socket, which logged an error at every start (no home folder for
+the app's user); `deploy/edge/env.example` now says `ACME_EMAIL` is required, since Caddy doesn't start without it.
+**Why:** the beta brings real accounts in January, and nothing recorded a failed login or a grant until now.
+Events in the database rather than only in rotated logs: they can be searched in the admin without SSH, last the
+six months Brazil's Marco Civil asks of a company for access records, and no longer (LGPD). Add-only, so code run
+in the app can't hide what it did. E-mail through SES because password reset and sign-up (#8) need the same
+setup; Telegram was set aside as a second channel to keep. Errors by our own e-mail rather than Sentry: no new
+service, and no error data sent abroad. The server's own health goes through healthchecks.io, since an app can't
+report that it's down.
+
 ### Backups off the server, and an app that can only touch rows (`0a0bcb5`)
 
 The app now connects to Postgres as its own user, which reads and writes rows and nothing else: it can't create,

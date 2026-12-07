@@ -22,6 +22,8 @@ from ninja.throttling import UserRateThrottle
 from pydantic import field_validator
 
 from accounts.models import BR_STATES, Education, Profile, TargetExam, User
+from audit.events import record
+from audit.models import Kind
 from content.models import Exam, Question
 
 router = Router(tags=["me"])
@@ -248,6 +250,7 @@ def save_time_zone(request, data: TimeZoneIn):
 @router.post("/email", response={200: ProfileOut, 400: Error, 422: Error}, throttle=[PasswordCheckThrottle()])
 def change_email(request, data: EmailIn):
     if not request.user.check_password(data.password):
+        record(Kind.PASSWORD_CHECK_FAILED, request, to="change the e-mail")
         return Status(400, {"detail": _("Wrong password.")})
     email = data.email.strip()
     try:
@@ -259,6 +262,7 @@ def change_email(request, data: EmailIn):
         return Status(422, {"detail": _("This e-mail is already used by another account.")})
     request.user.email = email
     request.user.save(update_fields=["email"])
+    record(Kind.EMAIL_CHANGED, request)  # not the addresses: they're in the account
     return _out(request.user)
 
 
@@ -266,6 +270,7 @@ def change_email(request, data: EmailIn):
 def change_password(request, data: PasswordIn):
     user = request.user
     if not user.check_password(data.current_password):
+        record(Kind.PASSWORD_CHECK_FAILED, request, to="change the password")
         return Status(400, {"detail": _("Wrong current password.")})
     try:
         password_validation.validate_password(data.new_password, user)
@@ -274,4 +279,5 @@ def change_password(request, data: PasswordIn):
     user.set_password(data.new_password)
     user.save(update_fields=["password"])
     update_session_auth_hash(request, user)  # stay logged in here; other sessions of this user end
+    record(Kind.PASSWORD_CHANGED, request)
     return Status(204, None)

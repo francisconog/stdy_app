@@ -420,6 +420,26 @@ Every edition has a `license`; a question can override it (`question.license`). 
 
 `brands_brand_owners` links a brand to its teachers (`accounts_user`).
 
+## Security events
+
+### `audit_event`
+
+What happened, who and from where (security #10, `audit/`). The app's database user can only add and read rows
+(`deploy/db/app-role.sql`); `prune_events` deletes those older than six months as the database owner. Read-only in the
+admin, for admins only.
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `at` | timestamp, indexed | |
+| `kind` | varchar | `login`, `login_failed`, `logout`, `throttled`, `password_check_failed`, `password_changed`, `email_changed`, `role_changed`, `grant_given`, `grant_revoked`, `deck_uploaded`, `version_uploaded`, `version_applied`, `version_cancelled`, `upload_rejected`, `alert` |
+| `user_id` | integer, null | Who did it, when logged in. Not a foreign key: deleting an account would have to update its events, which the app's user can't |
+| `username` | varchar | Their username then; for a failed login, the one that was tried |
+| `ip` | inet, null | The client's address, read like the login throttle reads it (two proxies in `deploy/`) |
+| `detail` | jsonb | Ids, names and counts the event needs (deck, grant, student, file name and size, reason); never passwords, file contents or e-mail addresses |
+
+Indexes on (`kind`, `at`), (`ip`, `at`), (`username`, `at`): the alerts count recent failures by address and username.
+
 ## Roles and access
 
 The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` / `is_superuser` follow from it.

@@ -18,7 +18,8 @@ Not deployed yet: the server and Amanda's domain come first (ROADMAP, "Hosting a
 | `healthcheck.py` | The app container's health check (`/api/health`, addressed to the first allowed host) |
 | `db/app-role.sql` | The app's database user: rows only (no tables, no files, no programs); set up on every deploy and restore |
 | `deploy.sh` | Deploys a tag to a stack |
-| `backup.sh`, `backup/run.sh` | The nightly encrypted backup to S3 |
+| `backup.sh`, `backup/run.sh` | The nightly encrypted backup to S3; then old security events are pruned |
+| `watch.sh` | Every 5 minutes: the site, the containers, the disk, reported to healthchecks.io |
 | `backup/iam-policy.json`, `backup/lifecycle.json` | The S3 key that can only add files; how long backups are kept |
 | `restore.sh` | Replaces a stack's database, and its files, with a backup or `deploy.sh`'s dump |
 | `lib.sh` | What the three scripts share: the env files, `compose`, the database user |
@@ -46,7 +47,7 @@ Not deployed yet: the server and Amanda's domain come first (ROADMAP, "Hosting a
 6. The first deploy of each stack (below), then an admin account:
    `docker compose -f deploy/compose.yml -p stdy-production --env-file .env.production exec app python manage.py createsuperuser`.
    Before inviting anyone: `... exec app python manage.py check --deploy`.
-7. Backups for production (next section).
+7. Backups for production, then alerts (next sections).
 
 ## Backups
 
@@ -103,6 +104,37 @@ On the server:
 
 Then a restore drill: a real backup restored into a stack on this machine ("Trying the stacks on this machine"),
 removed afterwards, so the first restore isn't during an emergency. Again every few months.
+
+## Alerts
+
+Two kinds, both ending in an e-mail to you:
+
+- **From the app** (`backend/audit/alerts.py`), through Amazon SES: 20 failed logins from one address or 10 on one
+  account within 15 minutes, a login refused for too many attempts, an account made admin, and server errors (the
+  method, path, account id and traceback; no headers, cookies or body). Each kind at most once an hour.
+- **From the server** (`deploy/watch.sh` every 5 minutes, and the nightly backup), through healthchecks.io: the site
+  through Caddy over HTTPS (an expired certificate counts), the containers, the disk. If the server is down, the
+  pings stop and healthchecks.io e-mails anyway.
+
+Every security event (logins and failures, access given or revoked, uploads, password, e-mail and role changes) is in
+the admin, Security events, for six months; the alerts link there. Container logs: `docker compose -f
+deploy/compose.yml -p stdy-production logs app` (5 × 10 MB kept per container).
+
+Once, when a domain exists (Amanda's or the platform's):
+
+1. **SES in São Paulo (sa-east-1)**: verify the domain (the DKIM records it gives, in the domain's DNS) and your own
+   address. A new SES account sends only to verified addresses (its sandbox), which is enough for alerts; password
+   reset and sign-up (#8) will need production access, requested in the SES console.
+2. **SMTP credentials** in SES (an IAM user of their own, separate from the backup's key), then in
+   `.env.production`: `DJANGO_EMAIL_USER`, `DJANGO_EMAIL_PASSWORD`, `DJANGO_EMAIL_FROM` (an address on the verified
+   domain) and `DJANGO_ALERT_EMAILS`; restart the app (`deploy.sh` with the running tag). Try it:
+   `... exec app python manage.py sendtestemail --admins`.
+3. **A second healthchecks.io check** for the server: period 5 minutes, grace 10 minutes; its URL as
+   `WATCH_PING_URL` in `.env.production.owner`. Then `/etc/cron.d/stdy-watch`:
+
+   ```
+   */5 * * * * <deploying user> cd /srv/stdy/production && deploy/watch.sh production >> /srv/stdy/watch.log 2>&1
+   ```
 
 ## Restoring a backup
 
@@ -190,6 +222,5 @@ server's key is checked against the real bucket (Backups, step 6).
 
 ## Not covered yet
 
-Logging and alerts (#10). Copying `backend/data/` off the development machine (#1) is separate: it never
-reaches the server. Before March: how long parsing Amanda's largest deck takes on staging, which sets gunicorn's timeout and
+Copying `backend/data/` off the development machine (#1) is separate: it never reaches the server. Before March: how long parsing Amanda's largest deck takes on staging, which sets gunicorn's timeout and
 whether the background worker (#12) comes first.

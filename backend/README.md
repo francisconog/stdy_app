@@ -123,6 +123,8 @@ language too.
   `study/stats.py`.
 - `teaching`: the teacher's area API (`teaching/api.py`: an owner's decks, students, uploads) and its aggregate
   statistics (`teaching/stats.py`).
+- `audit`: security events (`Event`: logins and failures, access, uploads, role changes), kept six months, and
+  alert e-mails (`audit/alerts.py`).
 - `config/api.py`: the Django Ninja API. Session-cookie auth (`django_auth`) with CSRF on unsafe methods.
 
 ## Content rules

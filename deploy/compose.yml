@@ -6,8 +6,17 @@
 # (deploy/edge/) reaches `web` over the shared `edge` network, and `app` and `db` are reachable only inside the
 # stack.
 
+# Each container's log (docker compose logs <service>) kept to 5 files of 10 MB: what's needed longer is in the
+# database (security events, backend/audit/) or came by e-mail (alerts).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   db:
+    logging: *logging
     image: postgres:17  # same as docker-compose.yml
     restart: unless-stopped
     environment:
@@ -27,6 +36,7 @@ services:
       retries: 10
 
   app:
+    logging: *logging
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -53,6 +63,7 @@ services:
       start_period: 20s
 
   web:
+    logging: *logging
     build:
       context: ..
       dockerfile: deploy/Dockerfile

@@ -13,6 +13,7 @@ graceful_timeout = 30
 max_requests = 1000
 max_requests_jitter = 100
 worker_tmp_dir = "/dev/shm"  # heartbeat files off the container's disk
+control_socket_disable = True  # newer gunicorn's control socket wants a home folder the app's user doesn't have
 accesslog = "-"
 errorlog = "-"
 # the address nginx saw (the edge's): client addresses are in X-Forwarded-For, read through DJANGO_NUM_PROXIES

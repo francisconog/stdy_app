@@ -14,6 +14,8 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
 
+from audit.events import record
+from audit.models import Kind
 from content.models import AccessGrant, Exam, ExamEdition
 
 
@@ -45,5 +47,8 @@ class Command(BaseCommand):
         has = set(AccessGrant.objects.active().filter(user=account, source=source).values_list("edition", flat=True))
         new = [AccessGrant(user=account, edition=e, source=source) for e in editions if e.pk not in has]
         AccessGrant.objects.bulk_create(new)
+        for grant in new:
+            record(Kind.GRANT_GIVEN, grant=grant.pk, deck=grant.edition_id, name=str(grant.edition),
+                   student=account.username, source=source, via="grant_access")
         self.stdout.write(self.style.SUCCESS(
             f"{account}: {len(new)} {source} grant(s) given, {editions.count() - len(new)} already in place."))

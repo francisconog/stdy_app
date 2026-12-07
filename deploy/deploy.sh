@@ -33,9 +33,6 @@ compose --profile tools build --pull
 step "starting the database"
 compose up -d --wait db
 
-step "the app's database user"
-db_roles
-
 step "dumping the database"
 mkdir -p backups
 DUMP="backups/$STACK-$(date -u +%Y%m%dT%H%M%SZ)-before-$REF.sql.gz"
@@ -48,6 +45,9 @@ compose stop app
 
 step "migrating"
 compose run --rm --no-deps manage python manage.py migrate --noinput  # as the owner: the app can't alter tables
+
+step "the app's database user (its rights on the tables just made too)"
+db_roles
 
 step "starting the new version"
 compose up -d --wait --remove-orphans

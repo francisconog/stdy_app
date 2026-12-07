@@ -21,6 +21,7 @@ only, no testing access.
 | Proxies in front (`DJANGO_NUM_PROXIES`): the login throttle keys on the client address from `X-Forwarded-For` | 0 | 2 (Caddy, then the stack's nginx) | 2 (Caddy, then the stack's nginx) |
 | Figures sent by (`DJANGO_MEDIA_ACCEL_REDIRECT`) | Django (empty) | nginx: `/protected-media/`, set by `deploy/compose.yml` | nginx: `/protected-media/`, set by `deploy/compose.yml` |
 | E-mail | printed to the console | SMTP (`DJANGO_EMAIL_*`) | SMTP (`DJANGO_EMAIL_*`) |
+| Alerts (`DJANGO_ALERT_EMAILS`; failed-login bursts, server errors, a new admin) | the console, when set | e-mail, when set; else the log | e-mail, when set; else the log |
 | Testing grants (test accounts see private content) | yes | yes | no: can't be given, and existing ones open nothing |
 | Teacher statistics shown from (`DJANGO_TEACHING_MIN_STUDENTS`) | 1 student | 1 student | 5 students |
 | Marked in the app | "Development" badge, tab title, admin title | "Staging" badge, tab title, admin title | nothing |

@@ -21,7 +21,7 @@ Tables and their columns are described in [data-layer.md](data-layer.md).
 | `settings.py` | All settings, read from the environment / repo-root `.env` (django-environ; `DJANGO_ENV_FILE` for another file). `APP_ENV` (development / staging / production, unset: production) sets the defaults and refuses unsafe combinations ([environments.md](environments.md)): `DEBUG`, `SECRET_KEY`, `ALLOWED_HOSTS` (+ `DEV_LAN_IP`; development also lets `*.localhost` through, for brand hosts), `HTTPS` (secure cookies, SSL redirect, proxy header, HSTS), `TESTING_GRANTS`, `DATABASE_URL` (Postgres; SQLite when unset; connections kept open between requests: `CONN_MAX_AGE`, `DJANGO_CONN_MAX_AGE`), `AUTH_USER_MODEL = accounts.User`, session/CSRF cookie flags for the same-domain SPA, `MEDIA_ROOT` (figure files), `INGEST_DATA_DIR` (where `import_ingest` reads from), `MAILERS` (console in development, SMTP elsewhere); `TEACHING_MIN_STUDENTS` (5 in production, 1 elsewhere; `teaching/stats.py`); security-related: `LOGIN_THROTTLE_RATE`, `NINJA_NUM_PROXIES` (`DJANGO_NUM_PROXIES`: the login throttle's client address), `MEDIA_ACCEL_REDIRECT` (see [security.md](security.md)); languages: `LocaleMiddleware` (the request's Accept-Language, sent by the app), `LANGUAGES` (en, pt-br), `LOCALE_PATHS` (`locale/`) |
 | `urls.py` | Routes: `/admin/` (Django admin), `/api/` (the Ninja API), `/media/…` (figures, behind the access check of `content/views.py`) |
 | `api.py` | The `NinjaAPI` instance mounted at `/api`: requires a session on every endpoint by default (`auth=django_auth`, which also enforces CSRF on POST/PUT/DELETE), mounts the app routers (`brands/api.py`'s endpoints are public), and has `GET /api/health` (no login; returns `environment`, from `APP_ENV`). OpenAPI schema at `/api/openapi.json`, interactive docs at `/api/docs`, both for admins only (they list every endpoint) |
-| `errors.py` | Every API error as `{"detail": "<one sentence>"}` in the request's language: 422 validation errors become "<field label>: <problem>" (our validators' own sentences unlabeled), 429 gets a translated message |
+| `errors.py` | Every API error as `{"detail": "<one sentence>"}` in the request's language: 422 validation errors become "<field label>: <problem>" (our validators' own sentences unlabeled), 429 gets a translated message and a security event (one a minute per address and path; a refused login sends an alert) |
 | `wsgi.py`, `asgi.py` | Server entry points (Django defaults) |
 | `__init__.py` | Package marker |
 
@@ -37,6 +37,23 @@ Tables and their columns are described in [data-layer.md](data-layer.md).
 | `migrations/0001_initial.py` | Creates `accounts_user` and its group/permission link tables |
 | `migrations/0002_role.py` | Adds `role`, derived from the existing staff/superuser flags |
 | `migrations/0003_profile.py` | `accounts_profile`, `accounts_education`, `accounts_targetexam`, the unique e-mail constraint |
+
+## Security events: `audit/`
+
+What happened, who did it and from where, kept six months; alerts by e-mail (security #10). Read-only in the admin, for
+admins.
+
+| file | contents |
+|---|---|
+| `models.py` | `Event` (`at`, `kind`, `user_id`, `username`, `ip`, `detail`) and its kinds (`Kind`); `RETENTION_DAYS` (183) |
+| `events.py` | `record(kind, request, **detail)`: a row and a log line (`stdy.audit`); `client_ip(request)`: the client's address by the login throttle's rule (`NINJA_NUM_PROXIES`), None when it isn't one |
+| `signals.py` | Logins and logouts (the app's and the admin's), failed logins (then `check_login_failures`), role changes however they're made; a new admin sends an alert |
+| `alerts.py` | `alert(key, subject, body)`: `mail_admins` at most once an hour per key (an `alert` event, plus this process's memory when the database is down), the log only without `ADMINS`; `check_login_failures`: 20 failures from one address or 10 on one username in 15 minutes |
+| `errors.py` | `ErrorEmailHandler`, the `django` logger's handler for 500s and suspicious requests (settings.LOGGING): the method, path, account id and traceback through `alert`, in place of Django's error e-mails |
+| `admin.py` | `EventAdmin`: admins only, nothing added, changed or deleted; filters by kind, `?ip=` and `?username=` (the alerts' links) |
+| `apps.py` | App config; connects `signals.py` |
+| `management/commands/prune_events.py` | Deletes events older than `RETENTION_DAYS`; run nightly by `deploy/backup.sh` as the database owner |
+| `migrations/0001_initial.py` | Creates `audit_event` |
 
 ## Brands: `brands/`
 
@@ -234,14 +251,15 @@ environment (nginx, gunicorn, Postgres, volumes).
 | file | contents |
 |---|---|
 | `edge/compose.yml`, `edge/Caddyfile`, `edge/env.example` | Caddy on 80/443 for the whole server: TLS for every host (certificates on its own), each host routed to its stack's nginx over the `edge` network |
-| `compose.yml` | One stack: `db`, `app` (gunicorn), `web` (nginx); nothing published on the host. Sets `DJANGO_MEDIA_ACCEL_REDIRECT`, the media and data volumes. The app connects as its own user; `manage` (migrations) and `backup` get the owner's password, run once each (profile `tools`) |
+| `compose.yml` | One stack: `db`, `app` (gunicorn), `web` (nginx); nothing published on the host; each container's log kept to 5 × 10 MB. Sets `DJANGO_MEDIA_ACCEL_REDIRECT`, the media and data volumes. The app connects as its own user; `manage` (migrations) and `backup` get the owner's password, run once each (profile `tools`) |
 | `Dockerfile`, `Dockerfile.dockerignore` | The `app` image (the requirements, gunicorn, `collectstatic` at build, an unprivileged user), the `web` image (nginx with the built SPA and the static files) and the `backup` image (pg_dump, age, the AWS CLI). The ignore file is an allowlist: never `backend/data/` or `.env` files |
 | `nginx/default.conf.template`, `proxy.inc.template`, `security-headers.inc.template` | The stack's nginx: SPA (assets cached, `index.html` not), `/static/`, `/protected-media/` (internal, after Django's check), upload limits (2 MB; about 201 MB on deck uploads and the admin), the content security policy, HSTS; proxy headers for two proxies |
-| `gunicorn.conf.py` | Sync workers (`GUNICORN_WORKERS`), 120 s timeout (decks are parsed inside the request), worker recycling |
+| `gunicorn.conf.py` | Sync workers (`GUNICORN_WORKERS`), 120 s timeout (decks are parsed inside the request), worker recycling, no control socket |
 | `healthcheck.py` | The app container's health check: `/api/health`, addressed to the first allowed host |
-| `db/app-role.sql` | The app's database user: created if missing, rows only (no DDL, no files or programs), default privileges for the owner's future tables; run by `lib.sh` on every deploy and restore |
+| `db/app-role.sql` | The app's database user: created if missing, rows only (no DDL, no files or programs), default privileges for the owner's future tables, and only add and read on `audit_event`; run by `lib.sh` after every deploy's migrations and every restore |
 | `deploy.sh` | `deploy.sh <staging or production> <tag>`: build, the app's database user, database dump, stop, migrate as the owner, start, wait until healthy |
-| `backup.sh`, `backup/run.sh` | `backup.sh <stack>` (nightly by cron, production): the `backup` container dumps the database and tars both volumes, encrypts them with age to `BACKUP_AGE_RECIPIENTS` and streams them to S3 (`daily/` or, on the 1st, `monthly/`); pings `BACKUP_PING_URL` (healthchecks.io) at start, end and failure |
+| `watch.sh` | `watch.sh <stack>` (every 5 minutes by cron, production): the site through Caddy over HTTPS (certificate checked), the db, app and web containers, the disk below `WATCH_DISK_PERCENT`; pings `WATCH_PING_URL` (healthchecks.io), `<url>/fail` with what's wrong |
+| `backup.sh`, `backup/run.sh` | `backup.sh <stack>` (nightly by cron, production), then `prune_events` as the owner: the `backup` container dumps the database and tars both volumes, encrypts them with age to `BACKUP_AGE_RECIPIENTS` and streams them to S3 (`daily/` or, on the 1st, `monthly/`); pings `BACKUP_PING_URL` (healthchecks.io) at start, end and failure |
 | `backup/iam-policy.json`, `backup/lifecycle.json` | The server's S3 key: add files only; the bucket keeps dailies 30 days and monthlies a year |
 | `restore.sh` | `restore.sh <stack> <db.dump or .sql.gz> [files.tar]`: after a confirmation, recreates the database, the app's rights and, with the archive, both volumes |
 | `lib.sh` | Sourced by the three scripts: the two env files, `compose`, `step`, `db_roles` |
@@ -264,6 +282,7 @@ environment (nginx, gunicorn, Postgres, volumes).
 | `tests/test_extract_legacy.py` | POSCOMP 2002–2015 layout extraction; figure anchors (cleaned-up text, 2013 Q10's graph), `--figures-only` keeping the text; a damaged question header pointed out by `parse` |
 | `tests/test_gre_math.py` | GRE answer keys, page selection, transcription assembly, figure crops, shared passages |
 | `tests/test_access.py` | Roles and access (see [security.md](security.md)): role → flags, who sees what (grants, drafts, archived, expired/revoked, private, deactivated), API and media IDOR, owners in the admin (only their decks; give access but not revoke; no users), deck uploads (draft, new version, another owner's deck, bad files, zip bomb), login throttle, API docs for admins |
+| `tests/test_audit.py` | Security events and alerts: logins and failures with the client's address through two proxies, a garbage `X-Forwarded-For`, failed-login and refused-login alerts once each, account changes without the values, a new admin alerting every time, access and uploads (teacher's area, admin, `grant_access`), events read-only and admins-only, a server error e-mailed once without the session or headers, pruning after six months |
 | `tests/test_me.py` | The account endpoints: login required, normalization and validation, lists replaced, target exams linked only to visible exams, time zone, e-mail (password, unique ignoring case, database constraint), password (validators, stays logged in), throttle, each user sees only their own |
 | `tests/test_i18n.py` | Messages follow Accept-Language (login, our validators, pydantic's errors as one sentence, Django's password rules); every `.po` entry translated and the `.mo` compiled from it |
 | `tests/test_stats.py` | Home page: streaks, days in the user's time zone (an answer at 22:00 in Fortaleza counts that day), time cap, forecast, next exam, weak spots, progress per subject and per exam, endpoints |

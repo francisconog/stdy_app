@@ -21,6 +21,8 @@ from ninja import File, Form, Router, Schema, Status, UploadedFile
 
 from content.decks import (UploadError, apply_version, cancel_version, package_path, preview_version,
                            upload_anki_deck)
+from audit.events import record
+from audit.models import Kind
 from content.models import AccessGrant, DeckStatus, DeckVersion, ExamEdition, ItemType, License
 from study.stats import user_tz
 from teaching.stats import deck_stats, students_of
@@ -107,7 +109,10 @@ def _upload(request, file, title: str, deck: ExamEdition | None, rights: bool):
     try:
         result = upload_anki_deck(file, owner=request.user, title=title, deck=deck)
     except UploadError as e:
+        record(Kind.UPLOAD_REJECTED, request, file=file.name, size=file.size, reason=str(e), via="teacher's area")
         return Status(422, {"detail": str(e)})
+    record(Kind.DECK_UPLOADED, request, deck=result.edition.pk, name=str(result.edition), created=result.created,
+           cards=result.cards, file=file.name, size=file.size, via="teacher's area")
     edition = ExamEdition.objects.select_related("owner").get(pk=result.edition.pk)
     return Status(201 if result.created else 200, {"deck": deck_out(edition), "created": result.created,
                                                    "cards": result.cards, "warnings": result.warnings[:20]})
@@ -193,7 +198,11 @@ def new_version(request, deck_id: int, file: File[UploadedFile], rights: Form[bo
         if apply:
             apply_version(version)
     except UploadError as e:
+        record(Kind.UPLOAD_REJECTED, request, deck=deck.pk, file=file.name, size=file.size, reason=str(e),
+               via="teacher's area")
         return Status(422, {"detail": str(e)})
+    record(Kind.VERSION_UPLOADED, request, deck=deck.pk, name=str(deck), version=version.pk, applied=apply,
+           file=file.name, size=file.size)
     return Status(201, version_out(DeckVersion.objects.select_related("uploaded_by").get(pk=version.pk)))
 
 
@@ -207,16 +216,19 @@ def apply(request, deck_id: int, version_id: int):
         apply_version(version)
     except UploadError as e:
         return Status(422, {"detail": str(e)})
+    record(Kind.VERSION_APPLIED, request, deck=version.edition_id, name=str(version.edition), version=version.pk)
     return Status(200, version_out(DeckVersion.objects.select_related("uploaded_by").get(pk=version.pk)))
 
 
 @router.delete("/teaching/decks/{deck_id}/versions/{version_id}", response={204: None, 404: Error, 422: Error})
 def cancel(request, deck_id: int, version_id: int):
     """Drop a preview. Applied versions stay in the history."""
+    version = _version(request, deck_id, version_id)
     try:
-        cancel_version(_version(request, deck_id, version_id))
+        cancel_version(version)
     except UploadError as e:
         return Status(422, {"detail": str(e)})
+    record(Kind.VERSION_CANCELLED, request, deck=deck_id, version=version_id)
     return Status(204, None)
 
 
@@ -277,6 +289,8 @@ def add_student(request, deck_id: int, data: StudentIn):
         if expires_at <= timezone.now():
             return Status(422, {"detail": _("The end date must be in the future.")})
     grant = AccessGrant.objects.create(user=user, edition=deck, granted_by=request.user, expires_at=expires_at)
+    record(Kind.GRANT_GIVEN, request, grant=grant.pk, deck=deck.pk, name=str(deck), student=user.username,
+           expires_at=expires_at, via="teacher's area")
     return Status(201, student_out(grant))
 
 

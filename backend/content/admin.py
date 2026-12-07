@@ -14,6 +14,8 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
 
+from audit.events import record
+from audit.models import Kind
 from content.decks import UploadError, upload_anki_deck
 from content.models import (AccessGrant, Course, DeckStatus, DeckVersion, Exam, ExamBoard, ExamEdition, Field,
                             Figure, ItemType, Label, Question, Subject)
@@ -180,12 +182,16 @@ class ExamEditionAdmin(OwnerScoped, admin.ModelAdmin):
         decks = self.uploadable_decks(request)
         form = DeckUploadForm(request.POST or None, request.FILES or None, decks=decks)
         if request.method == "POST" and form.is_valid():
+            file = form.cleaned_data["file"]
             try:
-                result = upload_anki_deck(form.cleaned_data["file"], owner=request.user,
+                result = upload_anki_deck(file, owner=request.user,
                                           title=form.cleaned_data["title"], deck=form.cleaned_data["deck"])
             except UploadError as e:
+                record(Kind.UPLOAD_REJECTED, request, file=file.name, size=file.size, reason=str(e), via="admin")
                 form.add_error("file", str(e))
             else:
+                record(Kind.DECK_UPLOADED, request, deck=result.edition.pk, name=str(result.edition),
+                       created=result.created, cards=result.cards, file=file.name, size=file.size, via="admin")
                 state = "created as a draft: publish it when it's ready" if result.created else "updated"
                 messages.success(request, f"{result.edition}: {result.cards} cards, {state}.")
                 for warning in result.warnings[:20]:
@@ -341,10 +347,32 @@ class AccessGrantAdmin(OwnerScoped, admin.ModelAdmin):
         if not change:
             obj.granted_by = request.user
         super().save_model(request, obj, form, change)
+        if not change:
+            self._event(Kind.GRANT_GIVEN, request, obj, expires_at=obj.expires_at, source=obj.source)
+        elif "revoked_at" in form.changed_data and obj.revoked_at:
+            self._event(Kind.GRANT_REVOKED, request, obj)
+
+    def delete_model(self, request, obj):
+        self._event(Kind.GRANT_REVOKED, request, obj, deleted=True)
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for grant in queryset.select_related("user", "edition"):
+            self._event(Kind.GRANT_REVOKED, request, grant, deleted=True)
+        super().delete_queryset(request, queryset)
+
+    @staticmethod
+    def _event(kind, request, grant, **detail):
+        record(kind, request, grant=grant.pk, deck=grant.edition_id, name=str(grant.edition),
+               student=grant.user.username, via="admin", **detail)
 
     @admin.action(description="Revoke access")
     def revoke(self, request, queryset):
         if not is_admin(request):
             raise PermissionDenied
-        n = queryset.filter(revoked_at__isnull=True).update(revoked_at=timezone.now(), revoked_by=request.user)
+        active = list(queryset.filter(revoked_at__isnull=True).select_related("user", "edition"))
+        n = AccessGrant.objects.filter(pk__in=[g.pk for g in active]).update(revoked_at=timezone.now(),
+                                                                           revoked_by=request.user)
+        for grant in active:
+            self._event(Kind.GRANT_REVOKED, request, grant)
         messages.success(request, f"{n} access grant(s) revoked.")
