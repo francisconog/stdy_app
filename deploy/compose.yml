@@ -1,17 +1,23 @@
-# One stack, production or staging, on the server (backend/docs/deploying.md). deploy/deploy.sh runs it as
-#   docker compose -f deploy/compose.yml -p stdy-<stack> --env-file .env.<stack> ...
-# from that stack's clone of the repository. Its variables are in the clone's .env.<stack> (never in git; see
-# deploy/stack.env.example). Nothing here is published on the host: Caddy (deploy/edge/) reaches `web` over the
-# shared `edge` network, and `app` and `db` are reachable only inside the stack.
+# One stack, production or staging, on the server (backend/docs/deploying.md). deploy/lib.sh runs it as
+#   docker compose -f deploy/compose.yml -p stdy-<stack> --env-file .env.<stack> --env-file .env.<stack>.owner ...
+# from that stack's clone of the repository. Its variables are in the clone's .env.<stack>, what the app sees
+# (deploy/stack.env.example), and .env.<stack>.owner, what it doesn't: the database owner's password and the
+# backup's keys (deploy/owner.env.example). Neither is in git. Nothing here is published on the host: Caddy
+# (deploy/edge/) reaches `web` over the shared `edge` network, and `app` and `db` are reachable only inside the
+# stack.
 
 services:
   db:
     image: postgres:17  # same as docker-compose.yml
     restart: unless-stopped
     environment:
+      # the owner: a superuser, used by migrations, dumps and restores, never by the app
       POSTGRES_DB: ${POSTGRES_DB:-stdy}
       POSTGRES_USER: ${POSTGRES_USER:-stdy}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.<stack>}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.<stack>.owner}
+      # the app's user, created and granted rows only by deploy/db/app-role.sql (security #13)
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-stdy_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env.<stack>}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -27,9 +33,9 @@ services:
       target: app
     image: stdy-app:${STACK:?run through deploy/deploy.sh}  # one image per stack: building staging leaves production's
     restart: unless-stopped
-    env_file: ../.env.${STACK}
+    env_file: ../.env.${STACK}  # never .env.<stack>.owner
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-stdy}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-stdy}
+      DATABASE_URL: postgres://${POSTGRES_APP_USER:-stdy_app}:${POSTGRES_APP_PASSWORD}@db:5432/${POSTGRES_DB:-stdy}
       DJANGO_MEDIA_ROOT: /srv/media
       DJANGO_MEDIA_ACCEL_REDIRECT: /protected-media/  # nginx sends the file after Django's check (security #3)
       INGEST_DATA_DIR: /srv/data  # uploaded decks, kept (content/decks.py)
@@ -67,6 +73,49 @@ services:
       edge:
         aliases:
           - ${STACK}-web  # what Caddy proxies to (deploy/edge/Caddyfile)
+
+  # --- one-off containers (profile tools: never started by `up`) ------------------------------------------------
+  # Django as the database owner, for what the app's user can't do: migrations (deploy.sh), restoring files
+  # (restore.sh), dbshell. `compose run --rm --no-deps manage python manage.py <command>`
+  manage:
+    profiles: [tools]
+    image: stdy-app:${STACK}
+    env_file: ../.env.${STACK}
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-stdy}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-stdy}
+      DJANGO_MEDIA_ROOT: /srv/media
+      INGEST_DATA_DIR: /srv/data
+    volumes:
+      - media:/srv/media
+      - data:/srv/data
+
+  # The nightly encrypted backup to S3 (deploy/backup.sh, deploy/backup/run.sh; security #13): the database and
+  # both volumes, encrypted with the age public keys, so the server can't read its own backups; the S3 key can
+  # only add files.
+  backup:
+    profiles: [tools]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: backup
+    image: stdy-backup:${STACK}
+    environment:
+      STACK: ${STACK}
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-stdy}
+      PGUSER: ${POSTGRES_USER:-stdy}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      # checked by run.sh when it runs, so a stack without backups (staging) still deploys
+      BACKUP_BUCKET: ${BACKUP_BUCKET:-}
+      BACKUP_AGE_RECIPIENTS: ${BACKUP_AGE_RECIPIENTS:-}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${BACKUP_AWS_REGION:-sa-east-1}
+    volumes:
+      - media:/srv/media:ro
+      - data:/srv/data:ro
 
 volumes:
   pgdata:

@@ -6,6 +6,27 @@ the reasons, so a later change doesn't undo a decision by accident.
 Every change a student, a teacher or a developer would notice gets an entry: what changed, then why, with its
 commit hash in the heading ("not committed" until then).
 
+## 2026-12-07
+
+### Backups off the server, and an app that can only touch rows (not committed)
+
+The app now connects to Postgres as its own user, which reads and writes rows and nothing else: it can't create,
+alter, drop or truncate tables, read the server's files or run programs. The owner's password moved to
+`.env.<stack>.owner`, which only the database, migrations and the backup get. Production's database and both
+volumes (figures and logos, uploaded decks) are backed up every night to an S3 bucket in São Paulo, encrypted on
+the server with age public keys whose private keys stay off it, through an S3 key that can only add files; the
+bucket keeps 30 days plus the 1st of each month for a year, and healthchecks.io sends an e-mail when a night
+fails or is missed. `deploy/restore.sh` puts a nightly backup, or the dump a deploy made, back. A trial on this
+machine, with SeaweedFS standing in for S3, backed up, restored the database and files after deleting them, and
+showed the app's user refused DDL, `COPY ... TO PROGRAM` and `pg_read_file`. `deploy.sh` now reads all of itself
+before checking out the tag, so a tag that changes it can't change the run halfway. **Why:** the beta brings real
+students' answers in January. As a superuser, an SQL injection or code run in the app could take the whole
+database server; with rows only it can't. A backup the server could read or delete would be lost with the server
+it protects, so the server only encrypts and adds. S3 in São Paulo keeps the data in Brazil and in the account
+already chosen; a Lightsail bucket was set aside because its keys can always delete, and another provider for a
+second account and bill. healthchecks.io now, because logging and alerts (#10) come later and a backup that fails
+silently is the usual way to have none.
+
 ## 2026-12-05
 
 ### The production stack, ready to deploy (`11999be`)

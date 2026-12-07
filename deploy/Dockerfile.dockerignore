@@ -5,6 +5,7 @@
 !deploy/gunicorn.conf.py
 !deploy/healthcheck.py
 !deploy/nginx/
+!deploy/backup/run.sh
 
 # never in an image: copyrighted and paid content, local files, secrets
 backend/data

@@ -234,14 +234,19 @@ environment (nginx, gunicorn, Postgres, volumes).
 | file | contents |
 |---|---|
 | `edge/compose.yml`, `edge/Caddyfile`, `edge/env.example` | Caddy on 80/443 for the whole server: TLS for every host (certificates on its own), each host routed to its stack's nginx over the `edge` network |
-| `compose.yml` | One stack: `db`, `app` (gunicorn), `web` (nginx); nothing published on the host. Sets `DJANGO_MEDIA_ACCEL_REDIRECT`, the media and data volumes |
-| `Dockerfile`, `Dockerfile.dockerignore` | The `app` image (the requirements, gunicorn, `collectstatic` at build, an unprivileged user) and the `web` image (nginx with the built SPA and the static files). The ignore file is an allowlist: never `backend/data/` or `.env` files |
+| `compose.yml` | One stack: `db`, `app` (gunicorn), `web` (nginx); nothing published on the host. Sets `DJANGO_MEDIA_ACCEL_REDIRECT`, the media and data volumes. The app connects as its own user; `manage` (migrations) and `backup` get the owner's password, run once each (profile `tools`) |
+| `Dockerfile`, `Dockerfile.dockerignore` | The `app` image (the requirements, gunicorn, `collectstatic` at build, an unprivileged user), the `web` image (nginx with the built SPA and the static files) and the `backup` image (pg_dump, age, the AWS CLI). The ignore file is an allowlist: never `backend/data/` or `.env` files |
 | `nginx/default.conf.template`, `proxy.inc.template`, `security-headers.inc.template` | The stack's nginx: SPA (assets cached, `index.html` not), `/static/`, `/protected-media/` (internal, after Django's check), upload limits (2 MB; about 201 MB on deck uploads and the admin), the content security policy, HSTS; proxy headers for two proxies |
 | `gunicorn.conf.py` | Sync workers (`GUNICORN_WORKERS`), 120 s timeout (decks are parsed inside the request), worker recycling |
 | `healthcheck.py` | The app container's health check: `/api/health`, addressed to the first allowed host |
-| `deploy.sh` | `deploy.sh <staging or production> <tag>`: build, database dump, stop, migrate, start, wait until healthy |
-| `stack.env.example` | A stack's variables (`.env.<stack>` on the server) |
-| `../.gitattributes` | Shell scripts keep LF line endings on Windows checkouts |
+| `db/app-role.sql` | The app's database user: created if missing, rows only (no DDL, no files or programs), default privileges for the owner's future tables; run by `lib.sh` on every deploy and restore |
+| `deploy.sh` | `deploy.sh <staging or production> <tag>`: build, the app's database user, database dump, stop, migrate as the owner, start, wait until healthy |
+| `backup.sh`, `backup/run.sh` | `backup.sh <stack>` (nightly by cron, production): the `backup` container dumps the database and tars both volumes, encrypts them with age to `BACKUP_AGE_RECIPIENTS` and streams them to S3 (`daily/` or, on the 1st, `monthly/`); pings `BACKUP_PING_URL` (healthchecks.io) at start, end and failure |
+| `backup/iam-policy.json`, `backup/lifecycle.json` | The server's S3 key: add files only; the bucket keeps dailies 30 days and monthlies a year |
+| `restore.sh` | `restore.sh <stack> <db.dump or .sql.gz> [files.tar]`: after a confirmation, recreates the database, the app's rights and, with the archive, both volumes |
+| `lib.sh` | Sourced by the three scripts: the two env files, `compose`, `step`, `db_roles` |
+| `stack.env.example`, `owner.env.example` | A stack's variables on the server: `.env.<stack>` (what the app sees) and `.env.<stack>.owner` (the owner's password, the backup's keys) |
+| `../.gitattributes` | Shell and SQL scripts keep LF line endings on Windows checkouts |
 
 ## Other files
 

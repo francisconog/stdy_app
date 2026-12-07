@@ -206,12 +206,12 @@ flowchart LR
 | Figures | Django sends the file | Django checks access, nginx sends the file from `/protected-media/`, which browsers can't ask for (`DJANGO_MEDIA_ACCEL_REDIRECT`, set by `deploy/compose.yml`; brand logos too; security #3) |
 | Uploads | Django checks the size | nginx `client_max_body_size` too: about 201 MB on the deck upload paths and the admin, 2 MB elsewhere, so an oversized file is refused before Django reads it (security #4). nginx receives the whole upload before passing it on, so a slow client never holds a worker |
 | Content security policy | none | Set by nginx on the SPA's pages (`deploy/nginx/security-headers.inc.template`): only this origin, plus `connect-src https://viacep.com.br`; the theme and brand script is a file (`public/boot.js`), not inline. Report-Only while it's tried on staging (security #2) |
-| Database | Postgres, superuser from `.env` | Postgres on the stack's internal network only; the app connects as a least-privilege user (security #13) |
+| Database | Postgres, superuser from `.env` | Postgres on the stack's internal network only. The app connects as its own user, which reads and writes rows and nothing else (`deploy/db/app-role.sql`, security #13); the owner's password is in `.env.<stack>.owner`, which the app never gets |
 | Database connections | Kept open between requests (`CONN_MAX_AGE`, 60 s) | Same |
 | E-mail | Printed to the console | SMTP (`DJANGO_EMAIL_*`) |
 | Files | Repository folder | Docker volumes on the server's disk |
-| Backups | none | Encrypted, off the server: a database dump plus the media and data volumes (security #13) |
-| Migrations | On container start | `deploy/deploy.sh`: dumps the database, stops the app, migrates, starts the new version (up to 30 s down) |
+| Backups | none | Production, nightly (`deploy/backup.sh`, by cron): the database dump and the media and data volumes, encrypted on the server with age public keys whose private keys aren't there, streamed to an S3 bucket in São Paulo with a key that can only add files; 30 days, plus a monthly one kept a year. `deploy/restore.sh` puts one back (security #13) |
+| Migrations | On container start | `deploy/deploy.sh`: dumps the database, stops the app, migrates as the database owner, starts the new version (up to 30 s down) |
 | Data | Every exam, developer accounts | Staging: test accounts and a copy of production's content. Production: a fresh database with Amanda's decks only ([environments.md](environments.md#accounts-and-data-per-environment)) |
 
 ### How content reaches production

@@ -1,6 +1,7 @@
 # Staging and production images (deploy/compose.yml), built from the repository root by deploy/deploy.sh:
 #   app: Django on gunicorn;
-#   web: nginx with the built SPA and Django's static files, in front of app.
+#   web: nginx with the built SPA and Django's static files, in front of app;
+#   backup: the nightly encrypted backup (deploy/backup.sh).
 # The development image is backend/Dockerfile (source mounted, runserver). What reaches the build context is
 # listed in Dockerfile.dockerignore: never backend/data/ (copyrighted and paid content) or any .env file.
 
@@ -38,3 +39,11 @@ COPY --from=frontend /app/frontend/dist /usr/share/nginx/html
 COPY --from=app /app/backend/staticfiles /srv/static
 # filled in at start from the stack's variables (CSP_HEADER, HSTS_SECONDS); nginx's own $variables are left alone
 COPY deploy/nginx/ /etc/nginx/templates/
+
+# --- the nightly backup (deploy/backup/run.sh): pg_dump, tar, age, the AWS CLI -----------------------------------
+FROM alpine:3.22 AS backup
+# pg_dump's major version matches the server's (postgres:17 in compose.yml)
+RUN apk add --no-cache postgresql17-client age aws-cli curl tar
+COPY deploy/backup/run.sh /usr/local/bin/backup
+RUN chmod 755 /usr/local/bin/backup
+CMD ["backup"]

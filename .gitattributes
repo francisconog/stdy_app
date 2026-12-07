@@ -1,3 +1,4 @@
-# Shell scripts run on Linux (the server, containers): always LF, also when checked out on Windows
-# (core.autocrlf would otherwise give them CRLF, which bash refuses).
+# Shell and SQL scripts run on Linux (the server, containers): always LF, also when checked out on Windows
+# (core.autocrlf would otherwise give them CRLF, which bash and psql's backslash commands refuse).
 *.sh text eol=lf
+*.sql text eol=lf
