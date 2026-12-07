@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-07
 
-### Grants and decks in the admin (not committed)
+### Grants and decks in the admin (`2e2a42c`)
 
 Three fixes the docs audit found:
 
