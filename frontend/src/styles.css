@@ -2,7 +2,7 @@
    complementary version: charcoal surfaces, tan accent, wine top bar.
    Themes: light by default; dark when <html data-theme="dark">, or when no theme is chosen ("Auto") and the
    system prefers dark. Plain CSS can't share one block between those two selectors, so the dark palette is
-   written twice: keep both copies in sync. (Theme switch: src/lib/theme.tsx; no-flash script: index.html.)
+   written twice: keep both copies in sync. (Theme switch: src/lib/theme.tsx; no-flash script: public/boot.js.)
    A teacher's brand recolors the accent, labels and top bar: each of those tokens reads a --brand-* property that
    src/lib/brand.ts sets on <html> (derived from three colors in backend/brands/colors.py); unset, the values
    here apply. */

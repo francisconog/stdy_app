@@ -7,3 +7,4 @@ pyyaml
 pytest
 pytest-django
 fsrs>=6.3,<7
+gunicorn>=23  # staging and production (deploy/gunicorn.conf.py)

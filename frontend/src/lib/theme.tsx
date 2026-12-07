@@ -1,13 +1,13 @@
 /**
  * Light / dark mode. The preference is "system" (follow the OS), "light" or "dark", stored in localStorage.
  * It is applied as <html data-theme="light|dark"> (no attribute for "system"); styles.css defines both
- * palettes. index.html applies the stored preference before the first paint, so there's no flash.
+ * palettes. public/boot.js applies the stored preference before the first paint, so there's no flash.
  */
 import { useT } from "./lang";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type ThemePreference = "system" | "light" | "dark";
-export const THEME_KEY = "theme"; // same key as the inline script in index.html
+export const THEME_KEY = "theme"; // same key as public/boot.js
 
 const ThemeContext = createContext<{ theme: ThemePreference; setTheme: (t: ThemePreference) => void }>({
   theme: "system",

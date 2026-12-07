@@ -1,0 +1,11 @@
+# The SPA's pages (index.html). Django sets its own headers on its responses (the API, the admin).
+#
+# Content security policy (security #2): scripts, styles, fonts and images only from this origin (the theme and
+# brand script is public/boot.js, not inline); the address lookup calls ViaCEP. ${CSP_HEADER} is
+# Content-Security-Policy-Report-Only on staging during the beta (violations show in the browser's console,
+# nothing breaks) and Content-Security-Policy once enforced (deploy/compose.yml).
+add_header ${CSP_HEADER} "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://viacep.com.br; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "same-origin" always;
+# the same as Django's (DJANGO_HSTS_SECONDS): 0 on staging
+add_header Strict-Transport-Security "max-age=${HSTS_SECONDS}" always;

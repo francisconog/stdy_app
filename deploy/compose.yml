@@ -1,0 +1,78 @@
+# One stack, production or staging, on the server (backend/docs/deploying.md). deploy/deploy.sh runs it as
+#   docker compose -f deploy/compose.yml -p stdy-<stack> --env-file .env.<stack> ...
+# from that stack's clone of the repository. Its variables are in the clone's .env.<stack> (never in git; see
+# deploy/stack.env.example). Nothing here is published on the host: Caddy (deploy/edge/) reaches `web` over the
+# shared `edge` network, and `app` and `db` are reachable only inside the stack.
+
+services:
+  db:
+    image: postgres:17  # same as docker-compose.yml
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-stdy}
+      POSTGRES_USER: ${POSTGRES_USER:-stdy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.<stack>}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: app
+    image: stdy-app:${STACK:?run through deploy/deploy.sh}  # one image per stack: building staging leaves production's
+    restart: unless-stopped
+    env_file: ../.env.${STACK}
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-stdy}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-stdy}
+      DJANGO_MEDIA_ROOT: /srv/media
+      DJANGO_MEDIA_ACCEL_REDIRECT: /protected-media/  # nginx sends the file after Django's check (security #3)
+      INGEST_DATA_DIR: /srv/data  # uploaded decks, kept (content/decks.py)
+    volumes:
+      - media:/srv/media
+      - data:/srv/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "/app/deploy/healthcheck.py"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+      start_period: 20s
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+    image: stdy-web:${STACK}
+    restart: unless-stopped
+    environment:
+      # Content-Security-Policy-Report-Only while it's being tried (staging, during the beta), then
+      # Content-Security-Policy (deploy/nginx/security-headers.inc.template)
+      CSP_HEADER: ${CSP_HEADER:?set CSP_HEADER in .env.<stack>}
+      HSTS_SECONDS: ${DJANGO_HSTS_SECONDS:?set DJANGO_HSTS_SECONDS in .env.<stack>}
+    volumes:
+      - media:/srv/media:ro  # sent only through /protected-media/, after Django's check
+    depends_on:
+      - app
+    networks:
+      default:
+      edge:
+        aliases:
+          - ${STACK}-web  # what Caddy proxies to (deploy/edge/Caddyfile)
+
+volumes:
+  pgdata:
+  media:
+  data:
+
+networks:
+  edge:
+    external: true  # created by deploy/edge/compose.yml

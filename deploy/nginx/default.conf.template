@@ -1,0 +1,70 @@
+# nginx inside each stack (staging, production): the built SPA, Django's static files, figures and brand logos
+# after Django's access check (X-Accel-Redirect, security #3), upload limits (#4) and the content security policy
+# (#2). Caddy (deploy/edge/) terminates TLS in front of it; this server is reachable only from Caddy, on the
+# stack's edge network, never from the internet.
+#
+# The nginx image fills in ${...} in these templates from the stack's variables when it starts (deploy/compose.yml)
+# and writes them to /etc/nginx/conf.d/; nginx's own $variables are left alone.
+
+server {
+    listen 80 default_server;
+    server_name _;
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+    client_max_body_size 2m;  # API requests and forms; deck uploads get more below
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # --- Django: the API, the admin, figures (checked, then sent below) -------------------------------------------
+    # Caddy sets X-Forwarded-For to the client's address and X-Forwarded-Proto to https; nginx appends Caddy's
+    # address, so Django counts two proxies (DJANGO_NUM_PROXIES=2) and keys the login throttle on the client.
+    # $http_host keeps the Host the browser sent, port included: ALLOWED_HOSTS and the CSRF origin check see it.
+    location /api/ {
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+    # deck uploads (content/decks.py: at most 200 MB), parsed inside the request
+    location ~ ^/api/teaching/decks(/[0-9]+/versions)?$ {
+        client_max_body_size 201m;
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+    # the admin uploads decks too (and brand logos); admins only, checked by Django
+    location /admin/ {
+        client_max_body_size 201m;
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+    location /media/ {
+        include /etc/nginx/conf.d/proxy.inc;
+    }
+
+    # Figures and brand logos: only after Django allowed them (DJANGO_MEDIA_ACCEL_REDIRECT=/protected-media/).
+    # internal: a browser asking for /protected-media/ directly gets a 404. On an X-Accel-Redirect nginx keeps
+    # only a few of Django's headers (Content-Type and Cache-Control among them), so the sandbox Django sets on
+    # these files (an SVG opened on its own can't run scripts) is set here again.
+    location /protected-media/ {
+        internal;
+        alias /srv/media/;
+        add_header Content-Security-Policy "default-src 'none'; sandbox" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    # Django's static files (collected into the image)
+    location /static/ {
+        alias /srv/static/;
+        expires 7d;
+    }
+
+    # --- the SPA ----------------------------------------------------------------------------------------------------
+    # file names carry a hash of their content: cached for good
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+    # every other path is a page of the SPA: index.html, never cached, with the security headers
+    location / {
+        try_files $uri /index.html;
+        add_header Cache-Control "no-cache" always;
+        include /etc/nginx/conf.d/security-headers.inc;
+    }
+}

@@ -34,6 +34,8 @@ To open the app from another device on your Wi-Fi, set `DEV_LAN_IP` in `.env` to
   production stack, with diagrams: [backend/docs/architecture.md](backend/docs/architecture.md).
 - **Development, staging and production** (`APP_ENV`): what each changes, opening the app on the local network:
   [backend/docs/environments.md](backend/docs/environments.md).
+- **Deploying** staging and production (`deploy/`: Caddy, nginx, gunicorn, `deploy.sh`), setting up the server,
+  rolling back: [backend/docs/deploying.md](backend/docs/deploying.md).
 - **Accounts, roles and common commands** (importing with an owner, test access, resetting stats):
   [backend/README.md](backend/README.md#accounts-and-everyday-commands).
 - **Adding a new exam:** [backend/docs/adding-an-exam.md](backend/docs/adding-an-exam.md), also available as

@@ -1,0 +1,19 @@
+# Caddy at the edge of the server (backend/docs/deploying.md): TLS for every host, certificates obtained and
+# renewed on its own, each host routed to its stack's nginx (deploy/compose.yml, `web`, on the `edge` network).
+# The hosts come from deploy/edge/.env: a new brand's domain goes there (and in that stack's
+# DJANGO_ALLOWED_HOSTS), then `docker compose -f deploy/edge/compose.yml up -d --force-recreate`.
+#
+# Caddy sets X-Forwarded-For to the client's address (a value the client sent is not trusted) and
+# X-Forwarded-Proto to https; the stack's nginx appends Caddy's address, so Django counts two proxies.
+
+{
+	email {$ACME_EMAIL}
+}
+
+{$PRODUCTION_HOSTS} {
+	reverse_proxy production-web:80
+}
+
+{$STAGING_HOSTS} {
+	reverse_proxy staging-web:80
+}

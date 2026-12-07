@@ -5,20 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <title>stdy</title>
-    <script>
-      // Apply the saved theme and the host's last brand before the first paint (no flash of other colors).
-      // Same keys as src/lib/theme.tsx and src/lib/brand.tsx.
-      try {
-        const theme = localStorage.getItem("theme");
-        if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme);
-        const brand = JSON.parse(localStorage.getItem("brand") || "null");
-        if (brand) {
-          for (const [prop, value] of Object.entries(brand.palette || {}))
-            if (prop.startsWith("--brand-")) document.documentElement.style.setProperty(prop, value);
-          if (brand.name) document.title = brand.name;
-        }
-      } catch {}
-    </script>
+    <!-- the saved theme and brand, before the first paint (a file, for the content security policy) -->
+    <script src="/boot.js"></script>
   </head>
   <body>
     <div id="root"></div>

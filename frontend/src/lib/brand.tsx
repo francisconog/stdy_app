@@ -1,13 +1,13 @@
 /**
  * The brand of the host the app was opened on (GET /api/brand): its name, logo and palette. The palette is a set
  * of --brand-* custom properties set on <html>, which styles.css reads with the platform's colors as fallback.
- * The last brand seen is kept in localStorage (per host, like all localStorage), and index.html applies it
+ * The last brand seen is kept in localStorage (per host, like all localStorage), and public/boot.js applies it
  * before the first paint, so a teacher's site doesn't flash the platform's colors.
  */
 import { useEffect } from "react";
 import { useBrand } from "../api/hooks";
 
-export const BRAND_KEY = "brand"; // same key as the inline script in index.html
+export const BRAND_KEY = "brand"; // same key as public/boot.js
 export const PLATFORM_NAME = "stdy";
 
 type CachedBrand = { name: string; palette: Record<string, string> };

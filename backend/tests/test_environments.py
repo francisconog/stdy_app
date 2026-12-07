@@ -16,7 +16,7 @@ from tests.test_access import client_for, visible, world  # noqa: F401 (world is
 BACKEND = Path(__file__).resolve().parent.parent
 KEY = "k" * 50
 PRINTED = ["APP_ENV", "DEBUG", "ALLOWED_HOSTS", "SESSION_COOKIE_SECURE", "SECURE_SSL_REDIRECT",
-           "SECURE_HSTS_SECONDS", "TESTING_GRANTS", "TEACHING_MIN_STUDENTS"]
+           "SECURE_HSTS_SECONDS", "TESTING_GRANTS", "TEACHING_MIN_STUDENTS", "NINJA_NUM_PROXIES"]
 
 
 def load_settings(**variables) -> dict:
@@ -35,7 +35,7 @@ def test_development_is_open_to_this_machine_and_the_lan_ip():
     assert s == {"APP_ENV": "development", "DEBUG": True,
                  "ALLOWED_HOSTS": ["localhost", ".localhost", "127.0.0.1", "192.168.0.10"],  # .localhost: brand hosts
                  "SESSION_COOKIE_SECURE": False, "SECURE_SSL_REDIRECT": False, "SECURE_HSTS_SECONDS": 0,
-                 "TESTING_GRANTS": True, "TEACHING_MIN_STUDENTS": 1}
+                 "TESTING_GRANTS": True, "TEACHING_MIN_STUDENTS": 1, "NINJA_NUM_PROXIES": 0}
 
 
 def test_production_is_the_default_and_strict():
@@ -43,14 +43,15 @@ def test_production_is_the_default_and_strict():
                       DEV_LAN_IP="192.168.0.10")  # ignored outside development
     assert s == {"APP_ENV": "production", "DEBUG": False, "ALLOWED_HOSTS": ["stdy.example.com"],
                  "SESSION_COOKIE_SECURE": True, "SECURE_SSL_REDIRECT": True, "SECURE_HSTS_SECONDS": 2592000,
-                 "TESTING_GRANTS": False, "TEACHING_MIN_STUDENTS": 5}
+                 "TESTING_GRANTS": False, "TEACHING_MIN_STUDENTS": 5,
+                 "NINJA_NUM_PROXIES": 2}  # Caddy, then the stack's nginx (deploy/): the throttle keys on the client
 
 
 def test_staging_is_production_with_test_accounts():
     s = load_settings(APP_ENV="staging", DJANGO_SECRET_KEY=KEY, DJANGO_ALLOWED_HOSTS="staging.example.com",
                       DJANGO_HTTPS="false")  # e.g. tried over plain HTTP on the local network
     assert (s["DEBUG"], s["SESSION_COOKIE_SECURE"], s["SECURE_HSTS_SECONDS"]) == (False, False, 0)
-    assert (s["TESTING_GRANTS"], s["TEACHING_MIN_STUDENTS"]) == (True, 1)
+    assert (s["TESTING_GRANTS"], s["TEACHING_MIN_STUDENTS"], s["NINJA_NUM_PROXIES"]) == (True, 1, 2)
 
 
 HOSTS = {"DJANGO_ALLOWED_HOSTS": "stdy.example.com"}

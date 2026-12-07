@@ -1,0 +1,103 @@
+# Deploying
+
+How staging and production run on the server, and how a version reaches them. The shape and its reasons are in
+[architecture.md](architecture.md#staging-and-production-planned) and the ROADMAP's "Production stack" decision;
+the settings each environment turns on are in [environments.md](environments.md).
+
+Not deployed yet: the server and Amanda's domain come first (ROADMAP, "Hosting and domains").
+
+## The pieces (`deploy/`)
+
+| File | What |
+|---|---|
+| `edge/compose.yml`, `edge/Caddyfile` | Caddy on ports 80 and 443, one for the whole server: TLS for every host, routed by host name to a stack's nginx. Hosts in `edge/.env` ([`edge/env.example`](../../deploy/edge/env.example)) |
+| `compose.yml` | One stack (production or staging): `db` (Postgres), `app` (Django on gunicorn), `web` (nginx). Nothing published on the host; `web` joins the `edge` network as `<stack>-web` |
+| `Dockerfile` (+ `.dockerignore`) | The `app` and `web` images, built from the repository root. Never sees `backend/data/` or `.env` files |
+| `nginx/*.template` | The stack's nginx: the SPA, `/static/`, figures and logos through `/protected-media/` (internal), upload limits, the content security policy |
+| `gunicorn.conf.py` | Workers (`GUNICORN_WORKERS`), the 120 s timeout |
+| `healthcheck.py` | The app container's health check (`/api/health`, addressed to the first allowed host) |
+| `deploy.sh` | Deploys a tag to a stack |
+| `stack.env.example` | A stack's variables, copied to `.env.<stack>` |
+
+## Setting up the server (once)
+
+1. A Lightsail instance (Ubuntu LTS, 2 GB, São Paulo) with a static IP; its firewall open on 22, 80 and 443.
+2. Docker Engine with the Compose plugin; a 2 GB swap file (a deck upload or an image build can briefly need
+   more than the 2 GB the stacks leave free).
+3. A clone of the repository per stack, with a read-only deploy key: `/srv/stdy/production` and
+   `/srv/stdy/staging`. In each, `.env.<stack>` from [`deploy/stack.env.example`](../../deploy/stack.env.example)
+   (`chmod 600`): production enforces the content security policy and keeps HSTS; staging has
+   `APP_ENV=staging`, `DJANGO_HSTS_SECONDS=0`, `CSP_HEADER=Content-Security-Policy-Report-Only` and one worker.
+4. DNS: each host (Amanda's domain, `staging.<her domain>`) pointing at the static IP.
+5. The edge, from the production clone: `deploy/edge/.env` from `env.example`, then
+   `docker compose -f deploy/edge/compose.yml up -d`. Caddy gets each certificate on the first request.
+6. The first deploy of each stack (below), then an admin account:
+   `docker compose -f deploy/compose.yml -p stdy-production --env-file .env.production exec app python manage.py createsuperuser`.
+   Before inviting anyone: `... exec app python manage.py check --deploy`.
+
+## Deploying a version
+
+1. Tag the commit on `main` and push the tag (`git tag v2027.01.10`, `git push origin v2027.01.10`).
+2. On the server, staging first:
+
+   ```bash
+   cd /srv/stdy/staging && deploy/deploy.sh staging v2027.01.10
+   ```
+
+   Then try it on `staging.<Amanda's domain>`: the browser's console shows what the content security policy
+   would block (Report-Only on staging).
+3. The same tag on production, at a quiet hour:
+
+   ```bash
+   cd /srv/stdy/production && deploy/deploy.sh production v2027.01.10
+   ```
+
+`deploy.sh` builds both images from the tag while the old version keeps running, dumps the database to
+`backups/` in the clone, stops the app, migrates, starts the new version and waits for its health check. The
+app is down from the stop to the health check, usually under 30 s; nginx keeps serving the SPA meanwhile, and
+the API answers 502. Migrations therefore never need to work with the code they replace.
+
+The dumps in `backups/` hold personal data: they stay on the server, and old ones can go once the off-server
+backups exist (security #13, not built yet).
+
+## A new brand's domain
+
+1. DNS for the domain, pointing at the server.
+2. The domain in the stack's `DJANGO_ALLOWED_HOSTS` (`.env.<stack>`) and in `deploy/edge/.env`.
+3. `docker compose -f deploy/edge/compose.yml up -d --force-recreate` (Caddy takes the new hosts and gets the
+   certificate), and the stack's app restarted with its new variables (`deploy.sh` with the running tag).
+4. The brand in the admin, with that host.
+
+## Rolling back
+
+- **The new version misbehaves, no migration or only additive ones:** `deploy.sh` with the previous tag.
+- **A migration the old code can't run with:** stop the app, restore the dump `deploy.sh` printed, then deploy
+  the previous tag:
+
+  ```bash
+  compose() { docker compose -f deploy/compose.yml -p stdy-production --env-file .env.production "$@"; }
+  compose stop app
+  compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+  gunzip -c backups/<dump>.sql.gz | compose exec -T db sh -c 'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+  deploy/deploy.sh production <previous tag>
+  ```
+
+  Answers given between the deploy and the restore are lost: prefer fixing forward with a new tag.
+
+## Trying the stacks on this machine
+
+The same files run locally over plain HTTP, without certificates:
+
+- a clean clone with a tag (`deploy.sh` refuses local changes), and `.env.staging` with `APP_ENV=staging`,
+  `DJANGO_HTTPS=false`, `DJANGO_ALLOWED_HOSTS=staging.localhost,amanda.localhost`, `DJANGO_HSTS_SECONDS=0`;
+- `deploy/edge/.env` with `http://` hosts and other ports (the commented lines in `env.example`), so Caddy
+  serves http://amanda.localhost:8088;
+- `deploy/deploy.sh staging <tag>`.
+
+`*.localhost` reaches this machine in every browser, so brands work as in development.
+
+## Not covered yet
+
+Off-server encrypted backups and a database user without superuser rights (security #13), logging and alerts
+(#10). Before March: how long parsing Amanda's largest deck takes on staging, which sets gunicorn's timeout and
+whether the background worker (#12) comes first.

@@ -1,0 +1,10 @@
+# Passing a request to Django (default.conf.template). nginx receives the whole request first (its default), so
+# a slow upload never holds a gunicorn worker.
+proxy_pass http://app:8000;
+proxy_set_header Host $http_host;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+# Caddy's value, passed on: only Caddy reaches this server
+proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+# gunicorn's timeout (deploy/gunicorn.conf.py) plus a little: a deck being parsed isn't cut off here first
+proxy_read_timeout 130s;
+proxy_send_timeout 130s;

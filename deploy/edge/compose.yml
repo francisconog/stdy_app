@@ -1,0 +1,30 @@
+# The server's edge (backend/docs/deploying.md): Caddy on ports 80 and 443, in front of every stack. Started once,
+# before the stacks, from the production clone:
+#   docker compose -f deploy/edge/compose.yml up -d
+# It creates the `edge` network the stacks' nginx join. Its variables are in deploy/edge/.env (git ignores it; see
+# env.example next to this file).
+name: stdy-edge
+
+services:
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports:
+      - "${EDGE_HTTP_PORT:-80}:80"
+      - "${EDGE_HTTPS_PORT:-443}:443"
+      - "${EDGE_HTTPS_PORT:-443}:443/udp"  # HTTP/3
+    env_file: .env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data  # certificates and keys: keep it (Let's Encrypt limits how often they're issued)
+      - caddy_config:/config
+    networks:
+      - edge
+
+networks:
+  edge:
+    name: edge
+
+volumes:
+  caddy_data:
+  caddy_config:

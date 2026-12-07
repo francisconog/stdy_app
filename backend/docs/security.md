@@ -114,9 +114,10 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   `../` tricks reach nothing. Responses are `Cache-Control: private` and carry a sandboxing
   `Content-Security-Policy`: an SVG opened directly can't run scripts. The URL pattern is in `config/urls.py`
   (the old `static()` media serving is gone).
-- **Production**: set `DJANGO_MEDIA_ACCEL_REDIRECT` (e.g. `/protected-media/`) and configure the web server to
-  serve `MEDIA_ROOT` only under that internal prefix (nginx `internal;`), so files are still checked by Django
-  but sent by the server. Never expose `MEDIA_ROOT` directly.
+- **Staging and production**: `deploy/compose.yml` sets `DJANGO_MEDIA_ACCEL_REDIRECT=/protected-media/`, and the
+  stack's nginx serves `MEDIA_ROOT` only under that internal prefix (`internal;`, `deploy/nginx/default.conf.template`),
+  so files are still checked by Django but sent by nginx; a browser asking for `/protected-media/` gets a 404.
+  Never expose `MEDIA_ROOT` directly.
 - **Tests**: `test_media_needs_access_to_its_question`.
 
 ### Admin: roles, IDOR and privilege: Low
@@ -171,8 +172,9 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 - Passwords: Django's validators (similarity, length, common passwords, numeric), PBKDF2 hashing.
 - **Brute force: Medium**: `/api/auth/login` allows 10 attempts per minute per IP (`LoginThrottle`,
   `DJANGO_LOGIN_THROTTLE_RATE`); the 11th gets 429. **The IP is the one the proxy saw** (`NINJA_NUM_PROXIES`,
-  `DJANGO_NUM_PROXIES`: 0 in development, `REMOTE_ADDR`; 1 behind nginx, the address nginx appended to
-  `X-Forwarded-For`). It was bypassable until 2026-11-28: with the setting unset, Ninja keyed on the whole
+  `DJANGO_NUM_PROXIES`: 0 in development, `REMOTE_ADDR`; 2 on staging and production, behind Caddy and the
+  stack's nginx: Caddy writes the client's address to `X-Forwarded-For`, ignoring the client's own value, and nginx
+  appends Caddy's). It was bypassable until 2026-11-28: with the setting unset, Ninja keyed on the whole
   `X-Forwarded-For` header, which a client can change on every attempt. Tests: `test_login_is_throttled`,
   `test_login_throttle_ignores_a_forged_forwarded_for`. Limits: the count is per process (local memory cache)
   and per IP, so a distributed attack isn't stopped, and the admin login (`/admin/login/`) isn't throttled.
@@ -273,9 +275,9 @@ Not done yet, most urgent first.
 | # | Item | Risk | Notes |
 |---|---|---|---|
 | 1 | Back up `backend/data/` (copyrighted GRE PDFs, paid `.apkg` decks, paid LLM outputs) outside git | Medium | Done: git ignores it except `taxonomy.yaml` and `LABELING_PIPELINE.md`; it now exists only on this disk |
-| 2 | Production settings: a content security policy for the SPA (`connect-src 'self' https://viacep.com.br`), set by the web server; HSTS subdomains and preloading once the domain is settled | **High** at deployment | HTTPS only, HSTS (30 days), `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT` and SMTP mail are done (`APP_ENV=production`); `check --deploy` warns only about HSTS subdomains and preloading. The web server must overwrite `X-Forwarded-Proto` |
-| 3 | Production media: X-Accel-Redirect (or X-Sendfile) with `MEDIA_ROOT` internal-only | **High** at deployment | The view is ready (`DJANGO_MEDIA_ACCEL_REDIRECT`) |
-| 4 | Upload size limit at the web server (`client_max_body_size`) | Medium | Django checks the size, but only after receiving the file |
+| 2 | Production settings: a content security policy for the SPA (`connect-src 'self' https://viacep.com.br`), set by the web server; HSTS subdomains and preloading once the domain is settled | **High** at deployment | HTTPS only, HSTS (30 days), `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT` and SMTP mail are done (`APP_ENV=production`); `check --deploy` warns only about HSTS subdomains and preloading. Built: the policy on the SPA's pages (`deploy/nginx/security-headers.inc.template`, the theme and brand script moved to `public/boot.js`), Report-Only on staging during the beta, enforced before selling; Caddy sets `X-Forwarded-Proto` |
+| 3 | Production media: X-Accel-Redirect (or X-Sendfile) with `MEDIA_ROOT` internal-only | **High** at deployment | Built: `deploy/` (nginx `internal;` location, the setting in `compose.yml`); done once the stacks are deployed |
+| 4 | Upload size limit at the web server (`client_max_body_size`) | Medium | Built: 2 MB, about 201 MB on the deck upload paths and the admin (`deploy/nginx/default.conf.template`); done once the stacks are deployed |
 | 5 | Brute force: shared cache (Redis) for throttles, per-account lockout, throttle the admin login (`/admin/login/`) too | Medium | Before going public |
 | 6 | Two-factor authentication for admins and owners | Medium | e.g. django-otp |
 | 7 | Payments: verify webhook signatures (Mercado Pago), idempotent grant creation, subscription expiry → `AccessGrant.expires_at`; give and revoke access in one place | Medium | With the payment system |

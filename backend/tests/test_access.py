@@ -297,6 +297,12 @@ def test_login_throttle_ignores_a_forged_forwarded_for(settings):
     assert [attempt(i, "10.0.0.{i}, 203.0.113.7") for i in range(12)][10:] == [429, 429]
     cache.clear()
     assert attempt(0, "203.0.113.8") == 400  # another client still gets in
+    cache.clear()
+    # staging and production (deploy/): Caddy writes the client's address, the stack's nginx appends Caddy's
+    settings.NINJA_NUM_PROXIES = 2
+    assert [attempt(i, "10.0.0.{i}, 203.0.113.7, 172.18.0.5") for i in range(12)][10:] == [429, 429]
+    cache.clear()
+    assert attempt(0, "203.0.113.8, 172.18.0.5") == 400
 
 
 def test_api_docs_are_for_admins(world):

@@ -155,27 +155,31 @@ flowchart LR
 
 ## Staging and production (planned)
 
-Not built yet. This is the plan from the [ROADMAP](../../ROADMAP.md#1-private-beta) (private beta): **one
-server per environment**, running a production stack in Docker Compose. Staging is the same stack as
-production, with its own database, files, secrets and subdomain; it can share a server with production while
-traffic is small (each stack on its own internal network and volumes, nginx routing by host name).
+Built (`deploy/`), not deployed yet: the server and the domains come first ([deploying.md](deploying.md),
+[ROADMAP](../../ROADMAP.md#1-private-beta)). Each environment is a **stack** in Docker Compose: nginx, gunicorn,
+Postgres and volumes. Staging is the same stack as production, with its own database, files, secrets and
+subdomain; it shares the server with production while traffic is small, each stack on its own internal network
+and volumes. **Caddy** at the server's edge terminates TLS for every host (each brand's domain, staging,
+production), getting and renewing certificates on its own, and routes each host to its stack's nginx.
 
 ```mermaid
 flowchart LR
     USER["Students and teachers<br/>browser"]
+    CADDY["Caddy :443<br/>TLS for every host,<br/>shared with staging"]
     subgraph Server["Server: production stack, Docker Compose"]
-        NGINX["nginx :443<br/>TLS, SPA files, CSP,<br/>upload size limit"]
+        NGINX["nginx<br/>SPA files, CSP,<br/>upload size limit"]
         GUNI["Django on gunicorn<br/>APP_ENV=production"]
         PG[("PostgreSQL<br/>app user without superuser")]
         MEDIA[["media volume<br/>figure files"]]
         DATA[["data volume<br/>deck uploads"]]
-        DIST[["frontend/dist<br/>built SPA"]]
-        STATIC[["static volume<br/>admin assets (collectstatic)"]]
+        DIST[["built SPA<br/>(in the nginx image)"]]
+        STATIC[["admin assets<br/>(collectstatic, in the nginx image)"]]
     end
     BACKUP[("Encrypted backups<br/>off the server")]
     SMTP["SMTP provider"]
     VIACEP["ViaCEP"]
-    USER -- "HTTPS" --> NGINX
+    USER -- "HTTPS" --> CADDY
+    CADDY -- "HTTP, by host name" --> NGINX
     USER -. "address lookup" .-> VIACEP
     NGINX -- "/ (static)" --> DIST
     NGINX -- "/static/ (STATIC_ROOT)" --> STATIC
@@ -194,20 +198,20 @@ flowchart LR
 
 | Piece | Development | Staging and production (planned) |
 |---|---|---|
-| Entry point | Vite on :5173 (proxy) | nginx on :443 with TLS; :80 redirects to HTTPS |
-| Proxy headers | none (`DJANGO_NUM_PROXIES=0`) | nginx overwrites `X-Forwarded-Proto` and sets `X-Forwarded-For` with `proxy_add_x_forwarded_for`: one proxy, matching `DJANGO_NUM_PROXIES=1`, so the login throttle sees the real client address |
-| Frontend | Vite dev server, hot reload | `npm run build` output (`frontend/dist`), static files from nginx |
-| Django's static files (admin, API docs) | `runserver` serves them (debug on) | `collectstatic` into `STATIC_ROOT` at deploy, served by nginx at `/static/` |
-| Django | `runserver`, debug on | gunicorn, a few workers; `APP_ENV=staging` or `production` ([environments.md](environments.md)) |
-| Figures | Django sends the file | Django checks access, nginx sends the file (`DJANGO_MEDIA_ACCEL_REDIRECT`, security #3) |
-| Uploads | Django checks the size | nginx `client_max_body_size` too, so an oversized file is refused before Django reads it (security #4) |
-| Content security policy | none | Set by nginx: `connect-src 'self' https://viacep.com.br` (security #2) |
+| Entry point | Vite on :5173 (proxy) | Caddy on :443 with TLS, :80 redirecting to HTTPS (`deploy/edge/`); it routes each host to its stack's nginx, which listens only on the stack's network |
+| Proxy headers | none (`DJANGO_NUM_PROXIES=0`) | Caddy sets `X-Forwarded-For` to the client's address (ignoring what the client sent) and `X-Forwarded-Proto`; nginx appends Caddy's address (`proxy_add_x_forwarded_for`) and passes the rest on: two proxies, matching `DJANGO_NUM_PROXIES=2`, so the login throttle sees the client's address |
+| Frontend | Vite dev server, hot reload | `npm run build` output, built into the nginx image and served by it (hashed assets cached for good, `index.html` never) |
+| Django's static files (admin, API docs) | `runserver` serves them (debug on) | `collectstatic` when the image is built, served by nginx at `/static/` |
+| Django | `runserver`, debug on | gunicorn (`deploy/gunicorn.conf.py`): sync workers (3 in production, fewer on staging), a 120 s timeout since decks are parsed inside the request; `APP_ENV=staging` or `production` ([environments.md](environments.md)) |
+| Figures | Django sends the file | Django checks access, nginx sends the file from `/protected-media/`, which browsers can't ask for (`DJANGO_MEDIA_ACCEL_REDIRECT`, set by `deploy/compose.yml`; brand logos too; security #3) |
+| Uploads | Django checks the size | nginx `client_max_body_size` too: about 201 MB on the deck upload paths and the admin, 2 MB elsewhere, so an oversized file is refused before Django reads it (security #4). nginx receives the whole upload before passing it on, so a slow client never holds a worker |
+| Content security policy | none | Set by nginx on the SPA's pages (`deploy/nginx/security-headers.inc.template`): only this origin, plus `connect-src https://viacep.com.br`; the theme and brand script is a file (`public/boot.js`), not inline. Report-Only while it's tried on staging (security #2) |
 | Database | Postgres, superuser from `.env` | Postgres on the stack's internal network only; the app connects as a least-privilege user (security #13) |
 | Database connections | Kept open between requests (`CONN_MAX_AGE`, 60 s) | Same |
 | E-mail | Printed to the console | SMTP (`DJANGO_EMAIL_*`) |
 | Files | Repository folder | Docker volumes on the server's disk |
 | Backups | none | Encrypted, off the server: a database dump plus the media and data volumes (security #13) |
-| Migrations | On container start | Run as a deploy step before the new version starts, with `collectstatic` |
+| Migrations | On container start | `deploy/deploy.sh`: dumps the database, stops the app, migrates, starts the new version (up to 30 s down) |
 | Data | Every exam, developer accounts | Staging: test accounts and a copy of production's content. Production: a fresh database with Amanda's decks only ([environments.md](environments.md#accounts-and-data-per-environment)) |
 
 ### How content reaches production
@@ -266,7 +270,7 @@ directory for PDF tools, not something the app serves. It needs a backup, not a 
 
 | Stage | Added to the architecture |
 |---|---|
-| **1. Private beta** | The production stack above: nginx, gunicorn, Postgres, volumes, backups; staging next to it. CI running the tests and dependency audits on every push (security #9). Logging and alerts for failed logins, grants and uploads (#10) |
+| **1. Private beta** | The production stack above: Caddy, nginx, gunicorn, Postgres, volumes, backups; staging next to it. CI running the tests and dependency audits on every push (security #9). Logging and alerts for failed logins, grants and uploads (#10) |
 | **2. Public launch** | **Redis** as Django's shared cache: login throttles and per-account lockout must count across all gunicorn workers (#5). Self-registration, password reset and e-mail verification over SMTP (#8). Two-factor authentication for admins and owners (#6) |
 | **3. Selling** | A payment provider (Mercado Pago or Pagar.me) calling a verified webhook that gives access (#7). A **background worker** (e.g. Celery or RQ, on the same Redis) for parsing uploaded decks outside the request (#12) |
 

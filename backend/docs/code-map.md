@@ -196,11 +196,12 @@ the API share one origin (session cookie + CSRF, as in production).
 | `openapi.json`, `src/api/schema.d.ts` | The API schema exported from Django and the TypeScript types generated from it (`npm run gen:api`). `tests/test_api.py` fails when `openapi.json` is out of date |
 | `src/api/client.ts` | openapi-fetch client typed by `schema.d.ts`; middleware adding X-CSRFToken (fetching the cookie first if needed) and Accept-Language (the app's language); `unwrap()` turning error responses into `ApiError` |
 | `src/api/hooks.ts` | TanStack Query hooks and query keys: `useBrand` (the host's brand), `useEnvironment` (`APP_ENV`, from `/api/health`), `useMe`, `useLogin`, `useLogout`, `useTaxonomy`, `useDecks` (the flashcard decks to study), `useExams`, `useQuestions`, `useQuestion`, `useAnswer` (invalidates lists and the question after answering), `useRate`, `useSetRepeat`, `useExplanation` (only fetched once enabled), `useSaveExplanation`, `useQuestionContent` / `useSaveQuestionContent` (a deck's owner or an admin editing a question), the teacher's area (`useTeachingDecks`, `useUpdateDeck`, `useUploadDeck` (a new deck: multipart), `useDeckVersions`, `useUploadVersion` (one click, or a preview), `useApplyVersion`, `useCancelVersion`, `versionPackageUrl`, `useDeckStudents`, `useAddStudent`, `useDeckStats`), study sessions (`useOverview`, `useStartSession`, `useSession`, `useSessionNext`, `useSkip`, `useEndSession`), the account (`useProfile`, `useSaveProfile`, `useSaveEducation`, `useSaveTargetExams`, `useChangeEmail`, `useChangePassword`, `useSyncTimeZone`: saves the browser's time zone when it differs), the home page (`useHome`, `useProgress`); answering and rating refresh the home numbers |
+| `index.html`, `public/boot.js` | The page shell; `boot.js` applies the saved theme and the host's last brand before the first paint (a file, not an inline script, so the content security policy needs no exception) |
 | `src/main.tsx` | Query client (a 401 anywhere logs out), routes (`/login`; `/` = `HomePage`; `/account`; the two sections `/exams` and `/flashcards`; `/questions/:uid` for one question or card; `/study/:id`; `/teaching`, `/teaching/:deckId`; old `/questions` links go to `/exams`; anything else: not found), providers |
 | `src/components/Layout.tsx` | `RequireAuth` (redirects to /login and back), `EnvBadge` (marks development and staging, also in the tab's title; on the login page too) and the app shell (the brand's logo for dark backgrounds, or its name when it has no logo; Home and a nav link per section the user has content in, theme and EN/PT switches, the user's name linking to the account page, logout; syncs the time zone) |
 | `src/components/QuestionList.tsx` | A page of questions or cards with their status, and the pager; used by both sections |
 | `src/components/SubjectFilter.tsx` (+ `.test.ts`) | Field > course > subject selects with counts, used by both sections; offers only levels with items, skips a level with a single choice, fills in the levels above a subject given alone (links from Home) |
-| `src/lib/brand.tsx` | The host's brand: `BrandSync` (sets its `--brand-*` properties on `<html>` and remembers them per host, so `index.html` applies them before the first paint), `useBrandName` (top bar, tab title, login page), `BrandLogo` (the logo for a light or a dark background; without a version for dark backgrounds, the logo as a light silhouette) |
+| `src/lib/brand.tsx` | The host's brand: `BrandSync` (sets its `--brand-*` properties on `<html>` and remembers them per host, so `public/boot.js` applies them before the first paint), `useBrandName` (top bar, tab title, login page), `BrandLogo` (the logo for a light or a dark background; without a version for dark backgrounds, the logo as a light silhouette) |
 | `src/lib/sections.ts` | The two sections (Exams = questions, Flashcards = decks): which ones a user has (from `/api/exams`) |
 | `src/lib/cep.ts` | CEP lookup with ViaCEP (browser → viacep.com.br, digits only, no cookies or referrer; the answer taken as plain strings), CEP and phone formats |
 | `src/lib/stats.ts` (+ `.test.ts`, also covering `cep.ts`) | Home page helpers: the activity calendar's weeks and shade levels, `pct`, `delta`, `shortDate` |
@@ -225,13 +226,30 @@ the API share one origin (session cookie + CSRF, as in production).
 | `src/styles.css` | Styles: palette (#f1f1f1, tan #c4a77d, burgundy #8c1b28, wine #4c1c24, charcoal #2e2e2e) as CSS variables, light and complementary dark theme; chart colors (`--series-*` for the two series, `--ord-*` for new < learning < learned), checked for color-blind separation and contrast in both themes. A brand recolors the accent, labels and top bar through `--brand-*` properties (fallback: the values here) |
 | `vite.config.ts`, `tsconfig.json`, `package.json` | Build config (`VITE_USE_POLLING`: watch by polling, set in Docker because a Windows drive sends no file events); scripts `dev`, `build`, `test`, `typecheck`, `gen:api` |
 
+## Deploying: `../deploy/`
+
+Staging and production on the server ([deploying.md](deploying.md)): Caddy at the edge, then one stack per
+environment (nginx, gunicorn, Postgres, volumes).
+
+| file | contents |
+|---|---|
+| `edge/compose.yml`, `edge/Caddyfile`, `edge/env.example` | Caddy on 80/443 for the whole server: TLS for every host (certificates on its own), each host routed to its stack's nginx over the `edge` network |
+| `compose.yml` | One stack: `db`, `app` (gunicorn), `web` (nginx); nothing published on the host. Sets `DJANGO_MEDIA_ACCEL_REDIRECT`, the media and data volumes |
+| `Dockerfile`, `Dockerfile.dockerignore` | The `app` image (the requirements, gunicorn, `collectstatic` at build, an unprivileged user) and the `web` image (nginx with the built SPA and the static files). The ignore file is an allowlist: never `backend/data/` or `.env` files |
+| `nginx/default.conf.template`, `proxy.inc.template`, `security-headers.inc.template` | The stack's nginx: SPA (assets cached, `index.html` not), `/static/`, `/protected-media/` (internal, after Django's check), upload limits (2 MB; about 201 MB on deck uploads and the admin), the content security policy, HSTS; proxy headers for two proxies |
+| `gunicorn.conf.py` | Sync workers (`GUNICORN_WORKERS`), 120 s timeout (decks are parsed inside the request), worker recycling |
+| `healthcheck.py` | The app container's health check: `/api/health`, addressed to the first allowed host |
+| `deploy.sh` | `deploy.sh <staging or production> <tag>`: build, database dump, stop, migrate, start, wait until healthy |
+| `stack.env.example` | A stack's variables (`.env.<stack>` on the server) |
+| `../.gitattributes` | Shell scripts keep LF line endings on Windows checkouts |
+
 ## Other files
 
 | file | contents |
 |---|---|
 | `manage.py` | Django's command-line entry point |
 | `locale/pt_BR/LC_MESSAGES/django.po`, `.mo` | The server's messages in Portuguese (errors of the API). Both are in git; after changing a message: `makemessages`, translate, `compilemessages` (see [README](../README.md#translations)). Django's own messages (password rules, the admin) come translated with Django |
-| `Dockerfile` | The backend's development image (Python 3.13, gettext for the translations, the requirements) |
+| `Dockerfile` | The backend's development image (Python 3.13, gettext for the translations, the requirements); staging and production use `../deploy/Dockerfile` |
 | `scripts/pdf_to_md.py` | Ad-hoc conversion of any PDF to markdown with MarkItDown (not part of the pipeline) |
 | `../.github/workflows/ci.yml` | CI on GitHub Actions, every push and pull request: backend tests against Postgres 17 (`APP_ENV=development`, no `.env`), the frontend's typecheck, tests and build, and a separate audit job (`pip-audit`, `npm audit --audit-level=high`) |
 | `tests/test_api.py` | API: login with CSRF, sessions required, licensing in lists/details (admin vs. student with/without access), filters and pagination, taxonomy counts per exam / deck, answer hidden in details, figure links, answering and rating, the repeat queue, study sessions, explanations (owner-only default, private override, re-import keeps them, writing one isn't "seen"), CSRF on answering, rating outside a test transaction (real autocommit), frontend schema up to date |

@@ -18,8 +18,8 @@ only, no testing access.
 | `DJANGO_ALLOWED_HOSTS` | `localhost,.localhost,127.0.0.1` + `DEV_LAN_IP` | required, every brand's host included | required, every brand's host included |
 | HTTPS (`DJANGO_HTTPS`): secure cookies, redirect to HTTPS, trusts `X-Forwarded-Proto` | off | on (can be turned off) | on, can't be turned off |
 | HSTS (`DJANGO_HSTS_SECONDS`) | none | none | 30 days |
-| Proxies in front (`DJANGO_NUM_PROXIES`): the login throttle keys on the client address from `X-Forwarded-For` | 0 | 1 (nginx) | 1 (nginx) |
-| Figures sent by (`DJANGO_MEDIA_ACCEL_REDIRECT`) | Django (empty) | the web server: must be set (e.g. `/protected-media/`), not defaulted or checked | the web server: must be set, not defaulted or checked |
+| Proxies in front (`DJANGO_NUM_PROXIES`): the login throttle keys on the client address from `X-Forwarded-For` | 0 | 2 (Caddy, then the stack's nginx) | 2 (Caddy, then the stack's nginx) |
+| Figures sent by (`DJANGO_MEDIA_ACCEL_REDIRECT`) | Django (empty) | nginx: `/protected-media/`, set by `deploy/compose.yml` | nginx: `/protected-media/`, set by `deploy/compose.yml` |
 | E-mail | printed to the console | SMTP (`DJANGO_EMAIL_*`) | SMTP (`DJANGO_EMAIL_*`) |
 | Testing grants (test accounts see private content) | yes | yes | no: can't be given, and existing ones open nothing |
 | Teacher statistics shown from (`DJANGO_TEACHING_MIN_STUDENTS`) | 1 student | 1 student | 5 students |

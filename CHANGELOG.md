@@ -6,6 +6,24 @@ the reasons, so a later change doesn't undo a decision by accident.
 Every change a student, a teacher or a developer would notice gets an entry: what changed, then why, with its
 commit hash in the heading ("not committed" until then).
 
+## 2026-12-05
+
+### The production stack, ready to deploy (not committed)
+
+Staging and production can now run on one server from `deploy/`: Caddy at the edge gets and renews a TLS
+certificate for every host and routes each to its stack; each stack is nginx (the built SPA, figures and brand
+logos sent after Django's check, upload limits, a content security policy) in front of Django on gunicorn, with
+Postgres and its volumes. `deploy/deploy.sh <stack> <tag>` builds the images, dumps the database, migrates and
+restarts; a trial of both deploys on this machine kept the app down 11 s. Django now counts two proxies outside
+development, so the login throttle still keys on the client's address. The script that applies the theme and the
+brand before the first paint moved from `index.html` to `public/boot.js`. The runbook is
+[deploying.md](backend/docs/deploying.md). **Why:** the private beta starts in January and selling in March; the
+server only waits for Amanda's domain. Caddy because teachers' domains keep arriving and its certificates renew on
+their own; a stack per environment so staging rehearses production; a script run by hand as the least to set up,
+with up to 30 s of downtime accepted so migrations never need to work with the code they replace. The script
+moved so the policy allows scripts only from this origin. The trial also found that nginx drops Django's
+sandbox header on files it sends (X-Accel-Redirect), so nginx sets it again on figures and logos.
+
 ## 2026-12-04
 
 ### On the login page, the logo stands in for the name (`0fc1e95`)

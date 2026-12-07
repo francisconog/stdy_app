@@ -111,10 +111,11 @@ CSRF_COOKIE_HTTPONLY = False  # the SPA must read it
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
 LOGIN_THROTTLE_RATE = env("DJANGO_LOGIN_THROTTLE_RATE", default="10/m")  # login attempts per IP (accounts/api.py)
 # Proxies in front of Django that append the client's address to X-Forwarded-For: throttles (login attempts per
-# IP) read the address the last of them saw, never a value the client wrote. 0 in development (Vite's proxy sends
-# no X-Forwarded-For: the throttle uses REMOTE_ADDR); 1 elsewhere: nginx, with proxy_add_x_forwarded_for. Unset
-# (Ninja's default) would key on the whole header, which a client can change on every request.
-NINJA_NUM_PROXIES = env.int("DJANGO_NUM_PROXIES", default=0 if DEVELOPMENT else 1)
+# IP) read the address the first of them saw, never a value the client wrote. 0 in development (Vite's proxy sends
+# no X-Forwarded-For: the throttle uses REMOTE_ADDR); 2 elsewhere: Caddy at the edge, then the stack's nginx with
+# proxy_add_x_forwarded_for (deploy/). Unset (Ninja's default) would key on the whole header, which a client can
+# change on every request.
+NINJA_NUM_PROXIES = env.int("DJANGO_NUM_PROXIES", default=0 if DEVELOPMENT else 2)
 
 # HTTPS everywhere but development. The web server in front of Django terminates TLS and must set (overwrite,
 # never pass on) X-Forwarded-Proto. Staging may turn it off to be tried over plain HTTP (e.g. on the local
