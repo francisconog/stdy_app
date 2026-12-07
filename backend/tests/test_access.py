@@ -151,7 +151,7 @@ def test_owner_admin_shows_only_their_decks(world):
     users, decks, _ = world
     ana = client_for(users["ana"])
     index = ana.get("/admin/").content.decode()
-    assert "Exam editions" in index and "Users" not in index and "Subjects" not in index
+    assert "Decks" in index and "Users" not in index and "Subjects" not in index
     assert ana.get("/admin/accounts/user/").status_code == 403  # can't touch accounts (yours included)
     assert ana.get(f"/admin/accounts/user/{users['admin'].pk}/change/").status_code == 403
     assert ana.get("/admin/study/attempt/").status_code == 403
@@ -187,6 +187,12 @@ def test_owner_can_give_access_but_not_revoke_it(world):
     r = ana.post("/admin/content/accessgrant/add/", {"student": "nobody", "edition": decks["ana"].pk})
     assert "No active account" in r.content.decode()
 
+    # her grants are searched by username, never by e-mail: she doesn't see students' addresses
+    def found(client, q):
+        return client.get("/admin/content/accessgrant/", {"q": q}).context["cl"].result_count
+    assert (found(ana, "stu"), found(ana, "stu@example.com")) == (1, 0)
+    assert found(client_for(users["admin"]), "stu@example.com") == 1
+
     # revoking, editing or deleting a grant: admins only
     assert ana.post(f"/admin/content/accessgrant/{grant.pk}/change/", {"revoked_at_0": "2026-01-01"}).status_code == 403
     assert ana.post(f"/admin/content/accessgrant/{grant.pk}/delete/", {"post": "yes"}).status_code == 403
@@ -205,6 +211,21 @@ def test_owner_can_give_access_but_not_revoke_it(world):
     grant.refresh_from_db()
     assert grant.revoked_at is not None and grant.revoked_by == users["admin"]
     assert visible(users["stu"]) == set()
+
+
+def test_revoking_in_the_edit_form_says_who_did_it(world):
+    users, decks, _ = world
+    grant = AccessGrant.objects.create(user=users["stu"], edition=decks["ana"])
+    admin = client_for(users["admin"])
+    form = {"user": users["stu"].pk, "edition": decks["ana"].pk, "source": "manual",
+            "expires_at_0": "", "expires_at_1": "", "revoked_at_0": "2026-01-01", "revoked_at_1": "10:00:00"}
+    assert admin.post(f"/admin/content/accessgrant/{grant.pk}/change/", form).status_code == 302
+    grant.refresh_from_db()
+    assert grant.revoked_at is not None and grant.revoked_by == users["admin"]
+    form.update(revoked_at_0="", revoked_at_1="")  # restored: nobody revoked it
+    assert admin.post(f"/admin/content/accessgrant/{grant.pk}/change/", form).status_code == 302
+    grant.refresh_from_db()
+    assert (grant.revoked_at, grant.revoked_by) == (None, None)
 
 
 def test_students_have_no_admin(world):

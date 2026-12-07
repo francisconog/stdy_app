@@ -285,7 +285,7 @@ python manage.py grant_access --user teste --exam <exam> --testing  # optional: 
 ```
 
 - `--owner` is needed on this first import only: later editions inherit the owner. Without it the editions
-  have no owner and only admins see them (fix: set the owner per edition in the admin, Exam editions).
+  have no owner and only admins see them (fix: set the owner per edition in the admin, Decks).
 
 - `extract --llm` sends <N> pages (<which>) to the vision model; `--fix-equations` sends <M> questions.
 - `label` sends <K> questions.

@@ -157,7 +157,7 @@ Open `http://localhost:5173`, log in as `_e2e`, and check:
 - what another role sees.
 
 Then delete the user (its study data goes with it). If it uploaded a deck, delete the deck first, in the
-admin (Exam editions): a deck's owner is `PROTECT`, so the delete below fails while `_e2e` owns one.
+admin (Decks): a deck's owner is `PROTECT`, so the delete below fails while `_e2e` owns one.
 
 ```bash
 docker compose exec backend python manage.py shell -c "from accounts.models import User; User.objects.filter(username='_e2e').delete()"

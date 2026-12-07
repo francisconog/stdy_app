@@ -76,7 +76,7 @@ Who owns what is imported (only owners, admins and granted users see a deck):
   have the same one) and its board (`board_for`), so nothing is left to set in the admin.
 - **A brand-new exam** has no editions to copy an owner from: without `--owner` its editions have none, and only
   admins see them. Pass `--owner <username>` on its first import (e.g. `--owner francisco`); later editions
-  then follow it. To fix an import made without it, set the owner on each edition in the admin (Exam editions).
+  then follow it. To fix an import made without it, set the owner on each edition in the admin (Decks).
 - **Flashcard decks** are someone's product: the importer never guesses their owner. They belong to whoever
   uploads them (teacher's area or admin), or to `--owner`.
 - **Test accounts** see new editions only after `python manage.py grant_access --user <test user> --testing`

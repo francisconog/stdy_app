@@ -82,7 +82,7 @@ python manage.py reset_study_data --user teste                      # wipe an ac
 - **Owners on import.** A new edition of an exam already in the app gets the owner of its other editions (and its
   board), so POSCOMP 2025 or a new GRE form goes to `francisco` with nothing to set. A **brand-new exam** has no
   editions to inherit from: pass `--owner` on its first import; without it its editions have no owner and only
-  admins see them (fix: set the owner per edition in the admin, Exam editions). Flashcard decks never get a guessed owner:
+  admins see them (fix: set the owner per edition in the admin, Decks). Flashcard decks never get a guessed owner:
   they belong to whoever uploads them.
 - **Testing grants** show private content and only admins can give them. They exist in development and staging
   only: production refuses them, and any that arrive there open nothing ([docs/environments.md](docs/environments.md)).

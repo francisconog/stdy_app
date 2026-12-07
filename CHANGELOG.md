@@ -8,6 +8,20 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-07
 
+### Grants and decks in the admin (not committed)
+
+Three fixes the docs audit found:
+
+- an owner searches their grants by username only: searching by e-mail would have confirmed a student's address,
+  which owners don't see;
+- revoking a grant in its edit form now records who did it, as the "Revoke access" action already did, and
+  clearing the date clears it;
+- exam editions and flashcard decks are "Decks" in the admin, the name the docs and the rest of the app use
+  (migration `0013`, labels only).
+
+**Why.** Owners should see a student's username and display name, nothing else. A revocation without its
+author is a gap in the access history. And the docs told people to look for an admin menu that didn't exist.
+
 ### Docs audit (`ac8105d`)
 
 A `/check-docs` audit after the production stack, backups and alerts. Fixes:

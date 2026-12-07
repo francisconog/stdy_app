@@ -144,7 +144,7 @@ class DeckVersionInline(admin.TabularInline):
 
 @admin.register(ExamEdition)
 class ExamEditionAdmin(OwnerScoped, admin.ModelAdmin):
-    """Exam editions and flashcard decks ("Decks" for owners)."""
+    """Exam editions and flashcard decks: "Decks" in the admin."""
     list_display = ["__str__", "exam", "edition", "board", "owner", "brand", "status", "n_questions", "license",
                     "imported_at"]
     list_filter = ["exam", "status", "license", "owner", "brand", "board"]
@@ -343,9 +343,16 @@ class AccessGrantAdmin(OwnerScoped, admin.ModelAdmin):
     def get_actions(self, request, action_location=ActionLocation.CHANGE_LIST):
         return super().get_actions(request, action_location) if is_admin(request) else {}
 
+    def get_search_fields(self, request):
+        # owners search by username only: searching by e-mail would confirm a student's address, which owners
+        # don't see (security.md, personal data)
+        return self.search_fields if is_admin(request) else ["user__username"]
+
     def save_model(self, request, obj, form, change):
         if not change:
             obj.granted_by = request.user
+        elif "revoked_at" in form.changed_data:  # revoked (or restored) in the edit form: who did it, as the action
+            obj.revoked_by = request.user if obj.revoked_at else None
         super().save_model(request, obj, form, change)
         if not change:
             self._event(Kind.GRANT_GIVEN, request, obj, expires_at=obj.expires_at, source=obj.source)

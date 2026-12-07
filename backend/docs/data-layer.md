@@ -489,7 +489,7 @@ a deck without a grant.
 | `granted_by_id` | FK → `accounts_user`, null | Who gave it |
 | `created_at` | timestamp | |
 | `expires_at` | timestamp, null | Null = doesn't expire (subscriptions will set it) |
-| `revoked_at`, `revoked_by_id` | timestamp / FK, null | Set by an admin (`revoked_by_id` only through the "Revoke access" action). Grants are revoked, not deleted, so the history stays; an admin can still delete one in the admin (a `grant_revoked` event with `deleted: true` remains), and deleting a user deletes theirs (CASCADE) |
+| `revoked_at`, `revoked_by_id` | timestamp / FK, null | Set by an admin, with the "Revoke access" action or in the grant's edit form (clearing `revoked_at` there clears `revoked_by_id` too). Grants are revoked, not deleted, so the history stays; an admin can still delete one in the admin (a `grant_revoked` event with `deleted: true` remains), and deleting a user deletes theirs (CASCADE) |
 
 Index (`user`, `edition`). Several grants may exist for one pair (history); one active grant is enough.
 

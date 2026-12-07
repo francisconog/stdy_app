@@ -130,7 +130,8 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
     read-only; the owner isn't shown), upload;
   - Cards (`QuestionAdmin`): view only;
   - Access (`AccessGrantAdmin`): view their decks' grants and **add** grants; no change, delete or the
-    "Revoke access" action (admins only).
+    "Revoke access" action (admins only). They search their grants by username only, never by e-mail, which
+    would confirm a student's address.
 - Everything else (users, taxonomy, labels, study data, ...) uses Django's permissions, which owners don't
   have, so it's hidden and returns 403. **An owner can't see or change any account, yours included.**
 - Another owner's deck, card or grant opened by URL is "not found" (object pages go through the filtered
@@ -149,7 +150,7 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   `test_students_keep_a_deck_whatever_happens_to_its_teacher`, `test_a_new_version_replaces_the_deck`.
 - **Revoking someone's access to the app**: untick "active" on the user (admins only). Deactivated users are
   logged out on their next request (Django refuses inactive users) and see nothing (`visible_to`).
-- **Tests**: `test_owner_admin_shows_only_their_decks`, `test_owner_can_give_access_but_not_revoke_it`,
+- **Tests**: `test_owner_admin_shows_only_their_decks`, `test_owner_can_give_access_but_not_revoke_it` (also the search), `test_revoking_in_the_edit_form_says_who_did_it`,
   `test_students_have_no_admin`, `test_role_decides_admin_access`.
 
 ### Secrets and the frontend: Low
@@ -340,7 +341,7 @@ Open items, and those built but not yet in force; done ones say so.
 | 11 | Session lifetime: shorter `SESSION_COOKIE_AGE` | Low | Django default is 2 weeks |
 | 12 | Parse uploads in a background worker / separate process | Low | Owners are trusted today |
 | 13 | Database user with least privilege for the app (no superuser) and encrypted backups | Low | Built: the app's user reads and writes rows only (`deploy/db/app-role.sql`), the owner's password never reaches the app; nightly backups encrypted to age keys kept off the server, to an S3 bucket the server can only add to (`deploy/backup.sh`, `restore.sh`; [deploying.md](deploying.md#backups)). Done once production runs them. Backups cover the database and the figure and deck-upload volumes (`MEDIA_ROOT`, `INGEST_DATA_DIR`: the app writes uploaded decks there), stored off the server ([architecture.md](architecture.md#staging-and-production-planned)) |
-| 14 | Account existence can be learned: owners' grant form and the teacher's area (username/e-mail), the search of their grants list in the admin (by a student's e-mail), and changing one's e-mail to an address in use | Low | Owners are trusted; the e-mail change needs the password and is throttled. Revisit with sign-up (answer the same way whether or not the address exists, and confirm by e-mail) |
+| 14 | Account existence can be learned: owners' grant form and the teacher's area (username/e-mail), and changing one's e-mail to an address in use | Low | Owners are trusted; the e-mail change needs the password and is throttled. Revisit with sign-up (answer the same way whether or not the address exists, and confirm by e-mail) |
 | 15 | Testing grants open private content to their account | Low | Done for production: they can't be given there and open nothing (`TESTING_GRANTS`). They remain in development and staging, where only test data should live |
 | 16 | Personal data rights (LGPD): download my data, delete my account; a privacy notice saying what is collected and why | Medium | Before the app is public |
 | 17 | CPF and billing address at checkout: validate the CPF check digits, store only what the payment provider and invoices need | Medium | With payments (#7) |

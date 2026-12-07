@@ -168,6 +168,7 @@ class ExamEdition(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["exam", "edition"], name="unique_exam_edition")]
         ordering = ["exam", "edition"]
+        verbose_name = "deck"  # "Decks" in the admin, as everywhere else in the app (the teacher's area, grants)
 
     def __str__(self) -> str:
         return self.title or f"{self.exam.title} {self.edition}"
