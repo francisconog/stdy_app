@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-07
 
-### Docs audit (not committed)
+### Docs audit (`ac8105d`)
 
 A `/check-docs` audit after the production stack, backups and alerts. Fixes:
 
