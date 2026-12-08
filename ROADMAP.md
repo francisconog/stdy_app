@@ -143,7 +143,8 @@ decks in March 2027 (see the decision below):
   signed.** A student buys a period (monthly, quarterly or yearly) with Pix or a card in Mercado Pago's Checkout
   Pro. The teacher is the seller: she connects her own Mercado Pago account (OAuth) and is paid there, and the
   platform keeps its fee in the same payment (`marketplace_fee`). A verified webhook grants access once per
-  payment: an `AccessGrant` with a payment source and `expires_at` at the end of the period. A refund or a
+  payment: an `AccessGrant` to the teacher's catalog at the level bought, with a payment source and `expires_at`
+  at the end of the period. A refund or a
   chargeback revokes that grant (kept as history): "students are never cut off" protects what was paid for, not
   what was paid back. Renewal is a new payment; automatic renewal (a card subscription or Pix Automático) is open.
   Payments are stored independently of the gateway (provider and the provider's payment id), so the fallback is
@@ -153,8 +154,8 @@ decks in March 2027 (see the decision below):
   share (a card at 2.99% + R$0.49, Pix at R$1.99 flat, NFS-e issued by Asaas), about R$350 a year cheaper at 200
   students paying R$300 a year, but the platform holds the teacher's money (tax on the gross or on the fee only?
   regulated intermediation?). Known costs of the choice: in a 1:1 split a refund the teacher's balance can't
-  cover is charged to the platform, and Mercado Pago can hold the teacher's balance. Pricing: a few months of the
-  monthly plan shouldn't cost less than a combo bought when an exam notice comes out. Set aside: Pagar.me (split
+  cover is charged to the platform, and Mercado Pago can hold the teacher's balance. Prices: three levels × three
+  periods per teacher (see the subscriptions decision below). Set aside: Pagar.me (split
   only on a negotiated plan, prices not published); Stripe (Brazilian fees not confirmed); Hotmart or Kiwify
   (about 9–10% + R$2.49 a sale, and the student pays on their checkout, not under the teacher's brand); each
   teacher selling on her own account and paying the platform a monthly fee (simplest legally, but a fee billed
@@ -162,6 +163,28 @@ decks in March 2027 (see the decision below):
   platform to receive everything, a teacher who can't or won't use Mercado Pago, or Mercado Pago refusing the
   marketplace or changing its split rules or fees, before the contract is signed. Decided 2026-12-03; final once
   the platform signs with Mercado Pago.
+- **Subscriptions are to a teacher's catalog, in three levels; a grant is to a catalog or to one deck.** Level 1
+  opens all of the teacher's flashcard decks (the "flashcards catalog"), like a streaming catalog: decks she
+  publishes later reach subscribers with nothing to grant. Level 2 adds her materials (texts she writes, read in
+  the app as a page that remembers where the student stopped, and downloadable as a PDF); level 3 adds her study
+  schedules, one per exam, a student following one at a time (exams rarely overlap). `AccessGrant` names exactly
+  one deck or one teacher's catalog (a database constraint): one deck, flashcards only, given by hand (testing
+  access, a gift); or a catalog at a level, which payments create and teachers and admins give by hand. The
+  subscription is to the teacher (the deck's owner), not to the brand: she is the seller in the payment, and the
+  brand stays a catalog filter, not an access rule. An archived deck stays for subscribers who answered at least
+  one of its cards; new subscribers don't see it. A downgrade takes effect at the end of the period; an upgrade
+  pays the difference for the rest of the period, and the new level's grant ends when the old one would have.
+  Amanda's sales of single decks (`.apkg` files sent to the student) end with the platform; students who bought
+  decks or combos before it get nothing in the app (they keep their files for Anki). Why: the levels decide what
+  payments sell, so they come before payments are built and before production holds real students' grants; one
+  grant table keeps one gate (`visible_to`), one history, one way to revoke and one admin; materials and
+  schedules cover several decks, so a level fits the teacher's catalog, not a deck. Set aside: a level on each
+  deck grant (a schedule covers several decks; a catalog would be one grant per deck); courses grouping decks
+  (not needed once level 1 is the whole catalog); a subscription table beside deck grants (two sources of access
+  that can disagree); catalog grants only (testing access is per deck, on the platform's decks, which have no
+  teacher). Reopens with: a brand with several teachers selling one subscription (the revenue split by use), a
+  teacher who wants to sell single decks again, or prorated upgrades proving hard to invoice (then: a new full
+  period from the day of the upgrade). Decided 2026-12-07.
 - **Studying survives a lost connection; offline mode grows in steps, without a local copy of the database.**
   First (D): answers go through an outbox on the device and are retried until the server has them (each with an
   id, so a retry never counts twice, and the time it was given, so the server applies it as of then); the
@@ -210,6 +233,7 @@ Needed before anyone outside this machine can use the app.
 | Logging and alerts | Built (see Implemented). Left, with the server and a domain: SES (the domain and your address verified, SMTP credentials), the alert addresses, a second healthchecks.io check and the cron line ([deploying.md](backend/docs/deploying.md#alerts)). Whether login records with the address satisfy the Marco Civil's access records (art. 15) is a question for the lawyer, with the terms. Before: a domain |
 | Studying through a lost connection | The first step of offline studying (see the decision above): an outbox for answers on the device (an id and the time per answer, retried until saved), a few cards fetched ahead in a session, and the server accepting answers given earlier, once each. Automatic, no setting. The second step, the study pack, is under Later improvements |
 | Production content | On the fresh database: create Amanda's account; she uploads her latest decks in the teacher's area (the development decks aren't imported) |
+| Subscriptions by catalog and level | Decided (see the decision above). `AccessGrant` names one deck or one teacher's catalog (exactly one) and carries a level from 1 to 3; `visible_to` opens a teacher's decks through a catalog grant, under the archived-deck rule; the teacher's area, the admin and `grant_access` give a catalog at a level, or one deck; teacher statistics count students who answered, not grants. Tests in `test_access`; data-layer, security and code-map updated. Levels 2 and 3 open nothing until materials and schedules exist. Before production: Amanda's beta students get catalog grants from the start |
 
 ### 2. Public launch
 
@@ -222,7 +246,7 @@ Needed before anyone can sign up on their own.
 | Two-factor authentication for admins and owners | e.g. django-otp (#6) |
 | Session lifetime | Shorter than Django's two weeks (other sessions already end when the password is changed in the app) (#11) |
 | Privacy (LGPD) | A privacy notice, download my data, delete my account (#16) |
-| Terms | Terms of use for students, and terms between the platform and each teacher: the content rights the teacher declares, aggregate-only statistics, who is the LGPD controller, and what students keep if a teacher leaves (students are never cut off from a deck). Drafted on the development side; whether a lawyer reviews them is still open |
+| Terms | Terms of use for students, and terms between the platform and each teacher: the content rights the teacher declares, aggregate-only statistics, who is the LGPD controller, and what students keep if a teacher leaves (students are never cut off during a period they paid for). Drafted on the development side; whether a lawyer reviews them is still open |
 | Content rights | Every edition is `private` today: POSCOMP's rights are unknown and GRE is copyrighted. Showing exam questions to the public needs a rights decision per exam (e.g. permission from SBC / Fundatec); until then, only access grants open them |
 | Exam analytics | Per subject, for the logged-in student: its weight in the exam or deck (share of the questions or cards; over the years for exams) next to their accuracy and FSRS retention, heavy and weak first. Extends `/study/progress` to flashcards (exam questions only today); counts only what the student can see (`visible_to`). Home page or its own page: decided when built. Before: decks uploaded in the app get their subjects from their sub-decks (today only the command-line import labels them, through `config.SUBJECTS`); Amanda agrees the mapping of her sub-decks, Processo Penal's included (unmapped today) |
 
@@ -231,7 +255,7 @@ Needed before anyone can sign up on their own.
 | Item | Notes |
 |---|---|
 | The platform's CNPJ | An ME in the Simples Nacional (see the decision above), opened about 1–2 months before the first sale, so the activity codes, the Simples option and the payment provider's approval are ready in time. Before: an accountant (questions below). Opens in January 2027, for the first sale in March. Then: move the AWS account, the domains and the GitHub organization to the CNPJ |
-| Payments | Decided: Mercado Pago, split 1:1, one payment per period (see the decision above); Asaas is the fallback until the contract is signed. The work: the teacher connects her Mercado Pago account (OAuth, the token kept as a secret); Checkout Pro with Pix and card; a payment table independent of the gateway (provider, provider's payment id, amount, fee, status); verified webhooks granting access once per payment (`AccessGrant` with a payment source, `expires_at` at the end of the period); refunds and chargebacks revoke the grant; giving and revoking access in one place (#7). Open: the prices of the three plans, automatic renewal, instalments (interest paid by the student). Before: the platform's CNPJ and its Mercado Pago account approved as a marketplace; the accountant's and the lawyer's answers (who issues which NFS-e, who covers a refund the teacher's balance can't, whether the teacher needs a CNPJ); Amanda's Mercado Pago account |
+| Payments | Decided: Mercado Pago, split 1:1, one payment per period (see the decision above); Asaas is the fallback until the contract is signed. The work: the teacher connects her Mercado Pago account (OAuth, the token kept as a secret); Checkout Pro with Pix and card; a payment table independent of the gateway (provider, provider's payment id, amount, fee, status); verified webhooks granting access once per payment (`AccessGrant` with a payment source, `expires_at` at the end of the period); refunds and chargebacks revoke the grant; giving and revoking access in one place (#7). Upgrades: the difference for the rest of the period. Open: the prices (three levels × three periods per teacher), automatic renewal, instalments (interest paid by the student). Before: the platform's CNPJ and its Mercado Pago account approved as a marketplace; the accountant's and the lawyer's answers (who issues which NFS-e, who covers a refund the teacher's balance can't, whether the teacher needs a CNPJ); Amanda's Mercado Pago account |
 | Checkout data | CPF (check digits validated) and billing address collected at checkout, only what the payment provider and invoices need (#17) |
 | Upload processing | Parse uploaded decks in a background worker (#12); this matters once owners other than family upload |
 
@@ -246,6 +270,8 @@ Needed before anyone can sign up on their own.
   platform a fee. What is the platform's revenue in each, which invoices (NFS-e) does each side issue, and which
   is simpler? How are refunds and chargebacks taxed, given that students are never cut off from a deck?
 - **Teachers:** does a teacher need a CNPJ to receive their share, or can they receive it as an individual (CPF)?
+- **Upgrades:** a student moving to a higher level pays the difference for the rest of the period. How is that
+  prorated payment invoiced, and how is the teacher's share split on it?
 - **Timing:** how far ahead of the first sale should the ME open? The 2027 transition (CBS/IBS in the Simples
   Nacional): how does it affect a company opened in 2027, and by when must it opt into the Simples?
 - **Costs before opening:** can the company take over expenses paid under the CPF (domain, AWS, trademark)? How
@@ -258,6 +284,16 @@ Needed before anyone can sign up on their own.
 Not needed for a release:
 
 - Per-student statistics for teachers, as a paid extra (mentorship), once the terms of service allow it.
+- Materials (subscription level 2, see the decision above): the teacher uploads a `.docx`, read in the app by
+  section, plus the PDF she exported from it, downloadable with the student's name on it. The reading position is
+  saved as a section and how far into it; "Continue reading" on the home page, progress per material. New versions
+  are previewed before they replace the old one. Students below level 2 see the titles with a lock. Before: Amanda
+  confirms every material exists as a `.docx`.
+- Study schedules (subscription level 3): the teacher uploads a spreadsheet from our template, with an id per item;
+  the student sets hours per weekday and can change today's. Each day, the flashcard reviews due come first
+  (estimated from the student's own median review time, `review_duration_ms`), then the teacher's items in her
+  order, an item that doesn't fit split at the end of the day; the finishing date is projected next to the exam
+  countdown. Open: a cap on reviews after a break, and the smallest piece of an item.
 - Studying offline, the second step (see the decision above), for flashcards: a manifest per brand host and a
   service worker; a study-pack endpoint and IndexedDB storage; choosing the next card in the browser, and FSRS
   interval previews with `ts-fsrs` checked against the Python `fsrs` by tests (the same FSRS version); the pack
