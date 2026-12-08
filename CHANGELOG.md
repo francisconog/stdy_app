@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-08
 
-### Studying through a lost connection (not committed)
+### Studying through a lost connection (`21948d8`)
 
 A study session now goes on when the connection drops:
 
