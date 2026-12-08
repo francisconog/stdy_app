@@ -37,7 +37,7 @@ def brand(request):
     }
 
 
-def _image(file) -> HttpResponse:
+def image_response(file) -> HttpResponse:
     """A brand image (checked on upload). Its URL changes with the brand, so it is cached."""
     if not file:
         raise Http404
@@ -58,11 +58,11 @@ def _image(file) -> HttpResponse:
 def logo(request):
     """The host's brand logo."""
     b = hosts.current(request)
-    return _image(b.logo if b else None)
+    return image_response(b.logo if b else None)
 
 
 @router.get("/brand/logo-dark", auth=None, include_in_schema=False)
 def logo_dark(request):
     """The host's brand logo for dark backgrounds."""
     b = hosts.current(request)
-    return _image(b.logo_dark if b and b.logo else None)
+    return image_response(b.logo_dark if b and b.logo else None)

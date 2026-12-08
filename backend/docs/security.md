@@ -239,11 +239,16 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 
 ### Brand logos: Low
 
-Both (the logo and its version for dark backgrounds) are uploaded in the admin (admins only, for now): PNG,
-JPEG or WebP up to 1 MB, checked as an image by Pillow (`ImageField`), so no SVG (it can carry scripts). Stored
+Both (the logo and its version for dark backgrounds) are uploaded in the admin (admins) or on the brand page of
+the teacher's area (the brand's teachers, `my_brands`; another brand is a 404): PNG, JPEG or WebP up to 1 MB,
+checked as an image by Pillow (`ImageField` in the admin; `Image.verify` and the model's validators in the
+teacher's area), so no SVG (it can carry scripts). Teachers change the name, logos and colors only, never the
+host or the teachers (admins, in the admin), and each change is recorded (`brand_changed`, the fields changed). Stored
 under `MEDIA_ROOT/brands/` with Django's storage naming; `media()` doesn't serve them (not a `Figure`): only
-`GET /api/brand/logo` and `GET /api/brand/logo-dark` do, for the request's brand, with
-`Content-Security-Policy: default-src 'none'; sandbox`.
+`GET /api/brand/logo` and `GET /api/brand/logo-dark` do, for the request's brand, and the teacher's area's
+`/api/teaching/brands/{id}/logo` (and `/logo-dark`) for the brand page, with
+`Content-Security-Policy: default-src 'none'; sandbox` (`image_response`). Tests:
+`test_owners_edit_their_brand_in_the_teachers_area`.
 
 ### Network exposure (development): Low
 
@@ -309,7 +314,7 @@ on the API and the admin.
 
 - **Recorded** (`audit/`, table `audit_event`): logins, failed logins and logouts, refused attempts, wrong
   passwords and e-mail or password changes (without the values), role changes, access given or revoked, deck and
-  version uploads and rejected uploads; each with the account, the username and the client's address
+  version uploads and rejected uploads, brand changes; each with the account, the username and the client's address
   (`audit/events.py`, `client_ip`: the address the first proxy saw, as for the throttles).
 - **Read-only**: admins see them in the admin (Security events); nobody adds, changes or deletes them there. The
   app's database user can add and read events but not change or delete them (`deploy/db/app-role.sql`), so code

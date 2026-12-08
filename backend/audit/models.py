@@ -29,6 +29,7 @@ class Kind(models.TextChoices):
     VERSION_APPLIED = "version_applied", "Version applied"
     VERSION_CANCELLED = "version_cancelled", "Version preview dropped"
     UPLOAD_REJECTED = "upload_rejected", "Upload rejected"
+    BRAND_CHANGED = "brand_changed", "Brand changed"
     ALERT = "alert", "Alert sent"
 
 

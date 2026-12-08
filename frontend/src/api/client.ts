@@ -16,6 +16,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** What's wrong by field, when the server says (a form's 422, e.g. the brand page). */
+    public fields: Record<string, string> = {},
   ) {
     super(message);
   }
@@ -57,9 +59,9 @@ export async function unwrap<T>(
 ): Promise<T> {
   const { data, error, response } = await call;
   if (error !== undefined || !response.ok) {
-    const detail = (error as { detail?: unknown } | undefined)?.detail;
+    const { detail, fields } = (error ?? {}) as { detail?: unknown; fields?: Record<string, string> };
     const message = typeof detail === "string" ? detail : `${response.status} ${response.statusText}`;
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, fields ?? {});
   }
   return data as T;
 }

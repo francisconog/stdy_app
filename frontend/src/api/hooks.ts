@@ -23,9 +23,13 @@ export const keys = {
   progress: (exam?: string) => ["progress", exam ?? "all"] as const,
   teachingDecks: ["teaching", "decks"] as const,
   teachingStudents: ["teaching", "students"] as const,
+  teachingBrands: ["teaching", "brands"] as const,
+  palette: (c: BrandColors) => ["teaching", "palette", c.accent, c.accent_dark, c.topbar] as const,
   teachingStats: (deck: number) => ["teaching", deck, "stats"] as const,
   teachingVersions: (deck: number) => ["teaching", deck, "versions"] as const,
 };
+
+export type BrandColors = Schemas["TeachingPaletteIn"];
 
 /** The two kinds of content, and the app's two sections: Exams (questions) and Flashcards (decks). */
 export type ItemType = "question" | "flashcard";
@@ -511,6 +515,58 @@ function uploadForm({ file, title, rights, apply }: DeckUpload): FormData {
   form.append("rights", String(rights));
   if (apply) form.append("apply", "true");
   return form;
+}
+
+/** The brands the teacher may edit (admins: every one). */
+export function useTeachingBrands() {
+  return useQuery({ queryKey: keys.teachingBrands, queryFn: () => unwrap(api.GET("/api/teaching/brands")) });
+}
+
+/** The palette three colors give and what's unreadable in it (the brand page's preview; nothing is saved). */
+export function useCheckPalette(colors: BrandColors) {
+  return useQuery({
+    queryKey: keys.palette(colors),
+    queryFn: () => unwrap(api.POST("/api/teaching/brands/palette", { body: colors })),
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+  });
+}
+
+export type BrandSave = BrandColors & {
+  name: string;
+  logo: File | null;
+  logo_dark: File | null;
+  remove_logo: boolean;
+  remove_logo_dark: boolean;
+};
+
+function brandForm(save: BrandSave): FormData {
+  const form = new FormData();
+  for (const key of ["name", "accent", "accent_dark", "topbar"] as const) form.append(key, save[key]);
+  if (save.logo) form.append("logo", save.logo);
+  if (save.logo_dark) form.append("logo_dark", save.logo_dark);
+  form.append("remove_logo", String(save.remove_logo));
+  form.append("remove_logo_dark", String(save.remove_logo_dark));
+  return form;
+}
+
+/** Save a brand's name, colors and logos; the app wears them at once when it's this host's brand. */
+export function useSaveBrand(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (save: BrandSave) =>
+      unwrap(
+        api.POST("/api/teaching/brands/{brand_id}", {
+          params: { path: { brand_id: id } },
+          body: save as never,
+          bodySerializer: () => brandForm(save),
+        }),
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.teachingBrands });
+      client.invalidateQueries({ queryKey: keys.brand });
+    },
+  });
 }
 
 /** Upload an Anki package as a new deck (a draft). A new version of a deck is previewed first:

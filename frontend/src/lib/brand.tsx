@@ -4,7 +4,7 @@
  * The last brand seen is kept in localStorage (per host, like all localStorage), and public/boot.js applies it
  * before the first paint, so a teacher's site doesn't flash the platform's colors.
  */
-import { useEffect } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { useBrand } from "../api/hooks";
 
 export const BRAND_KEY = "brand"; // same key as public/boot.js
@@ -29,6 +29,17 @@ function cachedName(): string {
   } catch {
     return PLATFORM_NAME;
   }
+}
+
+/** The theme tokens a palette sets, for one theme (styles.css reads them from --brand-* on <html>): the brand page's
+ * preview shows both themes at once, so it sets the tokens themselves on each mock. */
+export function previewStyle(palette: Record<string, string>, theme: "light" | "dark"): CSSProperties {
+  const style: Record<string, string> = {};
+  for (const token of ["accent", "accent-hover", "accent-contrast", "tag-bg", "tag-text"])
+    if (palette[`--brand-${theme}-${token}`]) style[`--${token}`] = palette[`--brand-${theme}-${token}`];
+  for (const token of ["topbar-bg", "topbar-text", "topbar-highlight", "topbar-highlight-text"])
+    if (palette[`--brand-${token}`]) style[`--${token}`] = palette[`--brand-${token}`];
+  return style as CSSProperties;
 }
 
 /** Keeps <html> in step with the host's brand. Rendered once, near the root. */

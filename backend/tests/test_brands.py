@@ -3,6 +3,7 @@ access rule: grants and `visible_to` still decide who sees a deck (docs/security
 import json
 import re
 from io import BytesIO
+from unittest.mock import ANY
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -10,10 +11,11 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from PIL import Image
 
+from audit.models import Event, Kind
 from brands import colors
 from brands.models import Brand
 from content.models import AccessGrant, ExamEdition
-from tests.test_access import deck, world  # noqa: F401  (world is a fixture)
+from tests.test_access import client_for, deck, world  # noqa: F401  (world is a fixture)
 
 pytestmark = pytest.mark.django_db
 AMANDA = {"accent": "#8c1b28", "accent_dark": "#c4a77d", "topbar": "#4c1c24"}
@@ -170,6 +172,52 @@ def test_a_session_keeps_to_its_hosts_brand(world):
     assert seen == {"penal"}
     overview = c.get("/api/study/overview?type=flashcard").json()
     assert overview["questions"] == 2  # ana's two cards, not bia's
+
+
+def test_owners_edit_their_brand_in_the_teachers_area(world):
+    """Its teachers edit the name, logos and colors (its host and teachers stay with the admins); admins edit every
+    brand; anyone else's brand is a 404, and a student has no brands page."""
+    users, _, _ = world
+    mine, theirs = brand("ana.localhost", users["ana"]), brand("bia.localhost", users["bia"])
+    ana = client_for(users["ana"])
+    assert Client().get("/api/teaching/brands").status_code == 401
+    assert client_for(users["stu"]).get("/api/teaching/brands").status_code == 403
+    assert client_for(users["stu"]).post("/api/teaching/brands/palette", json.dumps(AMANDA),
+                                         content_type="application/json").status_code == 403
+    assert [b["host"] for b in ana.get("/api/teaching/brands").json()] == ["ana.localhost"]
+    assert {b["host"] for b in client_for(users["admin"]).get("/api/teaching/brands").json()} ==         {"ana.localhost", "bia.localhost"}
+    form = {"name": "Ana Palácio", **AMANDA}
+    assert ana.post(f"/api/teaching/brands/{theirs.pk}", form).status_code == 404
+    assert client_for(users["stu"]).post(f"/api/teaching/brands/{mine.pk}", form).status_code == 404
+    assert ana.get(f"/api/teaching/brands/{theirs.pk}/logo").status_code == 404
+
+    # the preview: the palette and what's unreadable, nothing saved
+    check = ana.post("/api/teaching/brands/palette", json.dumps({**AMANDA, "accent": "#C4A77D"}),
+                     content_type="application/json").json()
+    assert set(check["problems"]) == {"accent"} and check["palette"]["--brand-light-accent"] == "#c4a77d"
+    assert ana.post("/api/teaching/brands/palette", json.dumps({**AMANDA, "topbar": "wine"}),
+                    content_type="application/json").json() == {"palette": {}, "problems": {"topbar": ANY}}
+
+    saved = ana.post(f"/api/teaching/brands/{mine.pk}", {**form, "accent": "#7A1E2C", "logo": png()})
+    assert saved.status_code == 200, saved.content
+    body = saved.json()
+    assert (body["name"], body["accent"], body["host"]) == ("Ana Palácio", "#7a1e2c", "ana.localhost")
+    assert ana.get(body["logo_url"]).status_code == 200 and body["logo_dark_url"] is None
+    assert on("ana.localhost").get("/api/brand").json()["name"] == "Ana Palácio"  # the host wears it at once
+    event = Event.objects.get(kind=Kind.BRAND_CHANGED)
+    assert event.username == "ana" and set(event.detail["changed"]) == {"name", "accent", "logo"}
+
+    refused = ana.post(f"/api/teaching/brands/{mine.pk}", {**form, "accent": "#c4a77d", "name": "",
+                                                          "logo_dark": SimpleUploadedFile("x.png", b"not an image")})
+    assert refused.status_code == 422 and set(refused.json()["fields"]) == {"accent", "name", "logo_dark"}
+    mine.refresh_from_db()
+    assert mine.name == "Ana Palácio" and not mine.logo_dark  # nothing saved
+    only_dark = ana.post(f"/api/teaching/brands/{mine.pk}", {**form, "remove_logo": "true", "logo_dark": png()})
+    assert set(only_dark.json()["fields"]) == {"logo_dark"}  # the dark version needs the logo itself
+    removed = client_for(users["admin"]).post(f"/api/teaching/brands/{mine.pk}", {**form, "remove_logo": "true"})
+    assert removed.status_code == 200 and removed.json()["logo_url"] is None
+    mine.refresh_from_db()
+    assert list(mine.owners.all()) == [users["ana"]] and Event.objects.filter(kind=Kind.BRAND_CHANGED).count() == 2
 
 
 def test_every_brand_color_is_read_by_the_stylesheet():

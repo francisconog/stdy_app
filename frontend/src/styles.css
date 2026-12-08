@@ -513,6 +513,40 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .teaching-form.row { display: flex; gap: 10px 12px; align-items: end; flex-wrap: wrap; }
 .teaching-form .grow { flex: 1 1 220px; min-width: 0; }
 .teaching-form input[type="file"] { max-width: 100%; }
+/* the brand page (TeachingBrandPage): its form, and a mock of each theme whatever the app's own. Each mock takes the
+   surfaces of its theme (the values of the :root and dark blocks) and the brand's colors inline (previewStyle). */
+.brand-form { display: grid; gap: 16px; }
+.color-pick { display: flex; gap: 8px; align-items: center; }
+.color-pick input[type="color"] { width: 44px; height: 32px; padding: 2px; flex: none; }
+.color-pick input[type="text"] { width: 8em; font-family: monospace; }
+.logo-pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.logo-pick label { display: flex; gap: 4px; align-items: center; }
+.logo-current {
+  height: 36px; max-width: 160px; object-fit: contain; padding: 4px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--card);
+}
+.logo-current.on-dark { background: var(--topbar-bg); }
+.brand-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.brand-previews figure { margin: 0; display: grid; gap: 4px; }
+.brand-preview {
+  border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+  background: var(--bg); color: var(--text);
+}
+.brand-preview.light { --bg: #f1f1f1; --card: #ffffff; --text: #2e2e2e; --border: #ddd3c6; }
+.brand-preview.dark { --bg: #1f1d1c; --card: #2e2e2e; --text: #f1f1f1; --border: #474240; }
+.brand-preview-bar {
+  display: flex; align-items: center; gap: 14px; padding: 8px 12px; font-size: 0.9rem;
+  background: var(--topbar-bg); color: var(--topbar-text);
+}
+.brand-preview-bar .topbar-logo { height: 28px; }
+.brand-preview-bar span { opacity: 0.8; }
+.brand-preview-bar span.active { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 var(--topbar-highlight); }
+.brand-preview-body {
+  display: grid; gap: 10px; justify-items: start; margin: 10px; padding: 12px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.brand-preview-body p { margin: 0; }
+.sample-link { color: var(--accent); text-decoration: underline; }
 .warn-note { color: var(--warn); font-size: 0.9rem; }
 .status-choice { border: 0; padding: 0; margin: 14px 0 0; display: grid; gap: 6px; min-width: 0; }
 .status-choice legend { font-weight: 500; font-size: 0.9rem; padding: 0; margin-bottom: 4px; }

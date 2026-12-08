@@ -2,7 +2,8 @@
  * The teacher's area ("Professor(a)"), for deck owners (admins see every deck): `/teaching` lists their decks and
  * uploads new ones; `/teaching/:deckId` renames, publishes or archives a deck, previews and applies a new
  * version (with the deck's history of versions) and shows the deck's statistics; `/teaching/students` gives
- * students the teacher's catalog (every deck she owns) at a level. Statistics are aggregate only and appear once
+ * students the teacher's catalog (every deck she owns) at a level; `/teaching/brand` edits her brand
+ * (TeachingBrandPage). Statistics are aggregate only and appear once
  * enough students have studied the deck (the server decides: teaching/stats.py). Cards are browsed and edited in
  * the Flashcards section, where the owner gets "Edit card".
  */
@@ -48,9 +49,14 @@ export function TeachingPage() {
       <div>
         <h1>{m.title}</h1>
         <p className="muted">{m.intro}</p>
-        <Link className="button" to="/teaching/students">
-          {m.studentsLink}
-        </Link>
+        <div className="actions">
+          <Link className="button" to="/teaching/students">
+            {m.studentsLink}
+          </Link>
+          <Link className="button" to="/teaching/brand">
+            {m.brandLink}
+          </Link>
+        </div>
       </div>
       {decks.isPending && <p className="muted">{t.common.loading}</p>}
       {decks.isError && <p className="error">{decks.error.message}</p>}

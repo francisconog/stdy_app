@@ -2443,6 +2443,208 @@
           }
         ]
       }
+    },
+    "/api/teaching/brands": {
+      "get": {
+        "operationId": "teaching_api_brands",
+        "summary": "Brands",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeachingBrandOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "teaching"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/brands/palette": {
+      "post": {
+        "operationId": "teaching_api_check_palette",
+        "summary": "Check Palette",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeachingPaletteOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "The palette three colors give and what's unreadable in it, for the brand page's preview: nothing is saved.",
+        "tags": [
+          "teaching"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeachingPaletteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/brands/{brand_id}": {
+      "post": {
+        "operationId": "teaching_api_save_brand",
+        "summary": "Save Brand",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "schema": {
+              "title": "Brand Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeachingBrandOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeachingBrandError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Save the brand's name, colors and logos (a new file replaces one; `remove_*` takes it away). Checked like the\nadmin checks it: readable colors in both themes, images up to 1 MB.",
+        "tags": [
+          "teaching"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "title": "MultiPartBodyParams",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "title": "Name",
+                    "type": "string"
+                  },
+                  "accent": {
+                    "title": "Accent",
+                    "type": "string"
+                  },
+                  "accent_dark": {
+                    "title": "Accent Dark",
+                    "type": "string"
+                  },
+                  "topbar": {
+                    "title": "Topbar",
+                    "type": "string"
+                  },
+                  "remove_logo": {
+                    "default": false,
+                    "title": "Remove Logo",
+                    "type": "boolean"
+                  },
+                  "remove_logo_dark": {
+                    "default": false,
+                    "title": "Remove Logo Dark",
+                    "type": "boolean"
+                  },
+                  "logo": {
+                    "format": "binary",
+                    "title": "Logo",
+                    "type": "string"
+                  },
+                  "logo_dark": {
+                    "format": "binary",
+                    "title": "Logo Dark",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "accent",
+                  "accent_dark",
+                  "topbar"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5842,6 +6044,150 @@
           "correct_rate"
         ],
         "title": "SubjectStat",
+        "type": "object"
+      },
+      "TeachingBrandOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "host": {
+            "description": "Where students open it (set by the admins with the deploy)",
+            "title": "Host",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "logo_dark_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its logo for dark backgrounds; null without one",
+            "title": "Logo Dark Url"
+          },
+          "accent": {
+            "title": "Accent",
+            "type": "string"
+          },
+          "accent_dark": {
+            "title": "Accent Dark",
+            "type": "string"
+          },
+          "topbar": {
+            "title": "Topbar",
+            "type": "string"
+          },
+          "palette": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The CSS custom properties its colors give (as /api/brand)",
+            "title": "Palette",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "host",
+          "name",
+          "logo_url",
+          "logo_dark_url",
+          "accent",
+          "accent_dark",
+          "topbar",
+          "palette"
+        ],
+        "title": "TeachingBrandOut",
+        "type": "object"
+      },
+      "TeachingPaletteOut": {
+        "properties": {
+          "palette": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The CSS custom properties these colors give; empty when one isn't a color",
+            "title": "Palette",
+            "type": "object"
+          },
+          "problems": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What makes them unreadable, by field; empty when they can be saved",
+            "title": "Problems",
+            "type": "object"
+          }
+        },
+        "required": [
+          "palette",
+          "problems"
+        ],
+        "title": "TeachingPaletteOut",
+        "type": "object"
+      },
+      "TeachingPaletteIn": {
+        "properties": {
+          "accent": {
+            "title": "Accent",
+            "type": "string"
+          },
+          "accent_dark": {
+            "title": "Accent Dark",
+            "type": "string"
+          },
+          "topbar": {
+            "title": "Topbar",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accent",
+          "accent_dark",
+          "topbar"
+        ],
+        "title": "TeachingPaletteIn",
+        "type": "object"
+      },
+      "TeachingBrandError": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What's wrong, by field (name, logo, logo_dark, accent, accent_dark, topbar)",
+            "title": "Fields",
+            "type": "object"
+          }
+        },
+        "required": [
+          "detail",
+          "fields"
+        ],
+        "title": "TeachingBrandError",
         "type": "object"
       }
     },

@@ -8,6 +8,21 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-08
 
+### Owners edit their brand (not committed)
+
+A teacher now edits their own brand in the teacher's area ("Your brand" / "Sua marca", `/teaching/brand`): the
+name, the logo and its version for dark backgrounds (replace or remove), and the three colors. Two small mocks of
+the app, one per theme, show the colors as they're picked; the server derives the palette for them
+(`POST /teaching/brands/palette`, nothing saved), so the preview is exactly what saving gives, and a color whose
+text would be hard to read says why and keeps Save disabled. Saving checks everything as the admin does and shows
+every field's error at once. Admins see every brand there too. The host and the brand's teachers stay in the
+admin. Each save is a security event (`brand_changed`, with the fields that changed). Migration `audit 0002`.
+
+Why: a teacher's look was set by an admin, so every logo or color change went through us. The host stays
+with admins because it must match the domain, the allowed hosts and a certificate at deploy, and the teachers
+because adding one moves their decks into the brand. The preview asks the server rather than copying the color
+rules into the frontend: one set of rules, the one that decides whether it saves.
+
 ### Studying through a lost connection (`21948d8`)
 
 A study session now goes on when the connection drops:

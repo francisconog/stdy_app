@@ -16,6 +16,7 @@ import { ExamsPage } from "./pages/ExamsPage";
 import { FlashcardsPage } from "./pages/FlashcardsPage";
 import { QuestionPage } from "./pages/QuestionPage";
 import { StudyPage } from "./pages/StudyPage";
+import { TeachingBrandPage } from "./pages/TeachingBrandPage";
 import { TeachingDeckPage, TeachingPage, TeachingStudentsPage } from "./pages/TeachingPage";
 import "./styles.css";
 
@@ -51,6 +52,7 @@ const router = createBrowserRouter([
           { path: "study/:sessionId", element: <StudyPage /> },
           { path: "teaching", element: <TeachingPage /> },
           { path: "teaching/students", element: <TeachingStudentsPage /> },
+          { path: "teaching/brand", element: <TeachingBrandPage /> },
           { path: "teaching/:deckId", element: <TeachingDeckPage /> },
         ],
       },

@@ -1,6 +1,7 @@
 """The teacher's area ("Professor(a)" in the app): a deck owner manages their flashcard decks: upload a new deck
 or preview and apply a new version (the deck's history keeps each one), rename, publish or archive, give
-students their catalog at a level (every deck they own), and see aggregate statistics.
+students their catalog at a level (every deck they own), see aggregate statistics, and edit their brand (name,
+logos and colors; its host and teachers stay with the admins).
 
 Owners see only their own decks (anything else is a 404); admins see every deck. Revoking access stays with the
 admins (the admin site), as giving and revoking are kept apart until payments do both. Cards are browsed and
@@ -11,6 +12,7 @@ from datetime import date, datetime, time
 from typing import Literal
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -23,6 +25,9 @@ from content.decks import (UploadError, apply_version, cancel_version, package_p
                            upload_anki_deck)
 from audit.events import record
 from audit.models import Kind
+from brands import colors
+from brands.api import image_response
+from brands.models import Brand
 from content.models import AccessGrant, DeckVersion, ExamEdition, ItemType, License
 from study.stats import user_tz
 from teaching.stats import deck_stats, students_of
@@ -357,3 +362,126 @@ class DeckStatsOut(Schema):
 @router.get("/teaching/decks/{deck_id}/stats", response={200: DeckStatsOut, 404: Error})
 def stats(request, deck_id: int):
     return Status(200, deck_stats(_deck(request, deck_id), request.user))
+
+
+# --- the brand -----------------------------------------------------------------------------------------
+def my_brands(user):
+    """The brands a user may edit: those listing them as a teacher; admins every one."""
+    return Brand.objects.all() if user.is_superuser else Brand.objects.filter(owners=user)
+
+
+class TeachingBrandOut(Schema):
+    id: int
+    host: str = SchemaField(description="Where students open it (set by the admins with the deploy)")
+    name: str
+    logo_url: str | None
+    logo_dark_url: str | None = SchemaField(description="Its logo for dark backgrounds; null without one")
+    accent: str
+    accent_dark: str
+    topbar: str
+    palette: dict[str, str] = SchemaField(description="The CSS custom properties its colors give (as /api/brand)")
+
+
+def brand_out(brand: Brand) -> dict:
+    url = f"/api/teaching/brands/{brand.pk}/%s?v={int(brand.updated_at.timestamp())}"
+    return {"id": brand.pk, "host": brand.host, "name": brand.name,
+            "logo_url": url % "logo" if brand.logo else None,
+            "logo_dark_url": url % "logo-dark" if brand.logo and brand.logo_dark else None,
+            "accent": brand.accent, "accent_dark": brand.accent_dark, "topbar": brand.topbar,
+            "palette": brand.palette()}
+
+
+class TeachingBrandError(Schema):
+    detail: str
+    fields: dict[str, str] = SchemaField(description="What's wrong, by field (name, logo, logo_dark, accent, "
+                                                     "accent_dark, topbar)")
+
+
+@router.get("/teaching/brands", response={200: list[TeachingBrandOut], 403: Error})
+def brands(request):
+    if not is_teacher(request.user):
+        return Status(403, {"detail": _("Only teachers have decks to manage.")})
+    return Status(200, [brand_out(b) for b in my_brands(request.user)])
+
+
+@router.get("/teaching/brands/{brand_id}/logo", include_in_schema=False)
+def brand_logo(request, brand_id: int):
+    return image_response(get_object_or_404(my_brands(request.user), pk=brand_id).logo)
+
+
+@router.get("/teaching/brands/{brand_id}/logo-dark", include_in_schema=False)
+def brand_logo_dark(request, brand_id: int):
+    brand = get_object_or_404(my_brands(request.user), pk=brand_id)
+    return image_response(brand.logo_dark if brand.logo else None)
+
+
+class TeachingPaletteIn(Schema):
+    accent: str
+    accent_dark: str
+    topbar: str
+
+
+class TeachingPaletteOut(Schema):
+    palette: dict[str, str] = SchemaField(description="The CSS custom properties these colors give; empty when one "
+                                                      "isn't a color")
+    problems: dict[str, str] = SchemaField(description="What makes them unreadable, by field; empty when they "
+                                                       "can be saved")
+
+
+@router.post("/teaching/brands/palette", response={200: TeachingPaletteOut, 403: Error})
+def check_palette(request, data: TeachingPaletteIn):
+    """The palette three colors give and what's unreadable in it, for the brand page's preview: nothing is saved."""
+    if not is_teacher(request.user):
+        return Status(403, {"detail": _("Only teachers have decks to manage.")})
+    picked = [c.strip().lower() for c in (data.accent, data.accent_dark, data.topbar)]
+    problems = colors.problems(*picked)
+    malformed = any(not colors.HEX.match(c) for c in picked)
+    return Status(200, {"palette": {} if malformed else colors.palette(*picked), "problems": problems})
+
+
+def _image(upload: UploadedFile) -> UploadedFile:
+    """The upload, if it is an image Pillow can read (the admin's form checks the same)."""
+    from PIL import Image
+
+    try:
+        Image.open(upload).verify()
+    except Exception:
+        raise ValidationError(_("This file isn't an image: use PNG, JPEG or WebP.")) from None
+    upload.seek(0)
+    return upload
+
+
+@router.post("/teaching/brands/{brand_id}",
+             response={200: TeachingBrandOut, 404: Error, 422: TeachingBrandError})
+def save_brand(request, brand_id: int, name: Form[str], accent: Form[str], accent_dark: Form[str],
+               topbar: Form[str], logo: File[UploadedFile] = None, logo_dark: File[UploadedFile] = None,
+               remove_logo: Form[bool] = False, remove_logo_dark: Form[bool] = False):
+    """Save the brand's name, colors and logos (a new file replaces one; `remove_*` takes it away). Checked like the
+    admin checks it: readable colors in both themes, images up to 1 MB."""
+    brand = get_object_or_404(my_brands(request.user), pk=brand_id)
+    before = {f: getattr(brand, f) for f in ("name", "accent", "accent_dark", "topbar")}
+    before.update(logo=brand.logo.name, logo_dark=brand.logo_dark.name)
+    brand.name, brand.accent, brand.accent_dark, brand.topbar = name.strip(), accent, accent_dark, topbar
+    problems: dict[str, list[str]] = {}
+    for field, upload, remove in (("logo", logo, remove_logo), ("logo_dark", logo_dark, remove_logo_dark)):
+        if upload is not None:
+            try:
+                setattr(brand, field, _image(upload))
+            except ValidationError as e:
+                problems[field] = e.messages
+        elif remove:
+            setattr(brand, field, "")
+    try:
+        brand.full_clean(exclude=list(problems))
+    except ValidationError as e:
+        problems.update(e.message_dict)
+    if problems:
+        fields = {f: " ".join(m) for f, m in problems.items()}
+        return Status(422, {"detail": next(iter(fields.values())), "fields": fields})
+    brand.save()
+    after = {f: getattr(brand, f) for f in ("name", "accent", "accent_dark", "topbar")}
+    after.update(logo=brand.logo.name, logo_dark=brand.logo_dark.name)
+    changed = [f for f in after if after[f] != before[f]]
+    if changed:
+        record(Kind.BRAND_CHANGED, request, brand=brand.pk, host=brand.host, changed=changed)
+    return Status(200, brand_out(brand))

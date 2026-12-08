@@ -423,7 +423,7 @@ Every edition has a `license`; a question can override it (`question.license`). 
 | column | type | notes |
 |---|---|---|
 | `id` | bigint PK | |
-| `host` | varchar, unique | The host name students open, lower case, without port (`amandapalacio.com.br`; `amanda.localhost` in development); must also be in `DJANGO_ALLOWED_HOSTS` |
+| `host` | varchar, unique | The host name students open, lower case, without port (`amandapalacio.com.br`; `amanda.localhost` in development); must also be in `DJANGO_ALLOWED_HOSTS`. Set by admins only; the brand's teachers edit the name, logos and colors in the teacher's area |
 | `name` | varchar | Shown in the top bar, the tab title and the login page |
 | `logo` | file, empty allowed | `brands/<file>` under `MEDIA_ROOT`: PNG, JPEG or WebP up to 1 MB, served by `GET /api/brand/logo` |
 | `logo_dark` | file, empty allowed | The logo in light colors, for the top bar (always dark) and the dark theme's login page; the same rules, served by `GET /api/brand/logo-dark`; only with `logo`. Without it the frontend draws the logo as a light silhouette |
@@ -444,7 +444,7 @@ admin, for admins only.
 |---|---|---|
 | `id` | bigint PK | |
 | `at` | timestamp, indexed | |
-| `kind` | varchar | `login`, `login_failed`, `logout`, `throttled`, `password_check_failed`, `password_changed`, `email_changed`, `role_changed`, `grant_given`, `grant_revoked`, `deck_uploaded`, `version_uploaded`, `version_applied`, `version_cancelled`, `upload_rejected`, `alert` |
+| `kind` | varchar | `login`, `login_failed`, `logout`, `throttled`, `password_check_failed`, `password_changed`, `email_changed`, `role_changed`, `grant_given`, `grant_revoked`, `deck_uploaded`, `version_uploaded`, `version_applied`, `version_cancelled`, `upload_rejected`, `brand_changed`, `alert` |
 | `user_id` | integer, null | Who did it, when logged in. Not a foreign key: deleting an account would have to update its events, which the app's user can't |
 | `username` | varchar | Their username then; for a failed login, the one that was tried |
 | `ip` | inet, null | The client's address, read like the login throttle reads it (two proxies in `deploy/`) |
@@ -460,7 +460,7 @@ The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` /
 |---|---|
 | anonymous | `GET /api/health`, `GET /api/brand` (+ its logos), `GET /api/auth/csrf`, `POST /api/auth/login`, and the admin's login page; nothing else |
 | `student` (default) | Studies the decks an active access grant opens (a teacher's catalog, or one deck); owns their study data |
-| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students their catalog at a level (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students who studied the deck: 5 in production, 1 elsewhere); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
+| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students their catalog at a level (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students who studied the deck: 5 in production, 1 elsewhere), edit their brand's name, logos and colors (not its host or teachers); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
 | `admin` | Everything (superuser), including users, revoking access, and all content (also editing any question in the app) |
 
 Who sees which question (`Question.objects.visible_to`, the single gate for the API, media files and study

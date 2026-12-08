@@ -751,6 +751,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teaching/brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Brands */
+        get: operations["teaching_api_brands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/brands/palette": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Palette
+         * @description The palette three colors give and what's unreadable in it, for the brand page's preview: nothing is saved.
+         */
+        post: operations["teaching_api_check_palette"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/brands/{brand_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Brand
+         * @description Save the brand's name, colors and logos (a new file replaces one; `remove_*` takes it away). Checked like the
+         *     admin checks it: readable colors in both themes, images up to 1 MB.
+         */
+        post: operations["teaching_api_save_brand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2209,6 +2267,76 @@ export interface components {
             /** Correct Rate */
             correct_rate: number | null;
         };
+        /** TeachingBrandOut */
+        TeachingBrandOut: {
+            /** Id */
+            id: number;
+            /**
+             * Host
+             * @description Where students open it (set by the admins with the deploy)
+             */
+            host: string;
+            /** Name */
+            name: string;
+            /** Logo Url */
+            logo_url: string | null;
+            /**
+             * Logo Dark Url
+             * @description Its logo for dark backgrounds; null without one
+             */
+            logo_dark_url: string | null;
+            /** Accent */
+            accent: string;
+            /** Accent Dark */
+            accent_dark: string;
+            /** Topbar */
+            topbar: string;
+            /**
+             * Palette
+             * @description The CSS custom properties its colors give (as /api/brand)
+             */
+            palette: {
+                [key: string]: string;
+            };
+        };
+        /** TeachingPaletteOut */
+        TeachingPaletteOut: {
+            /**
+             * Palette
+             * @description The CSS custom properties these colors give; empty when one isn't a color
+             */
+            palette: {
+                [key: string]: string;
+            };
+            /**
+             * Problems
+             * @description What makes them unreadable, by field; empty when they can be saved
+             */
+            problems: {
+                [key: string]: string;
+            };
+        };
+        /** TeachingPaletteIn */
+        TeachingPaletteIn: {
+            /** Accent */
+            accent: string;
+            /** Accent Dark */
+            accent_dark: string;
+            /** Topbar */
+            topbar: string;
+        };
+        /** TeachingBrandError */
+        TeachingBrandError: {
+            /** Detail */
+            detail: string;
+            /**
+             * Fields
+             * @description What's wrong, by field (name, logo, logo_dark, accent, accent_dark, topbar)
+             */
+            fields: {
+                [key: string]: string;
+            };
+        };
     };
     responses: never;
     parameters: never;
@@ -3624,6 +3752,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_brands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeachingBrandOut"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_check_palette: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeachingPaletteIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeachingPaletteOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    teaching_api_save_brand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Name */
+                    name: string;
+                    /** Accent */
+                    accent: string;
+                    /** Accent Dark */
+                    accent_dark: string;
+                    /** Topbar */
+                    topbar: string;
+                    /**
+                     * Remove Logo
+                     * @default false
+                     */
+                    remove_logo?: boolean;
+                    /**
+                     * Remove Logo Dark
+                     * @default false
+                     */
+                    remove_logo_dark?: boolean;
+                    /**
+                     * Logo
+                     * Format: binary
+                     */
+                    logo?: string;
+                    /**
+                     * Logo Dark
+                     * Format: binary
+                     */
+                    logo_dark?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeachingBrandOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeachingBrandError"];
                 };
             };
         };
