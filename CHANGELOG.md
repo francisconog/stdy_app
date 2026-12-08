@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-08
 
-### Owners edit their brand (not committed)
+### Owners edit their brand (`87fb572`)
 
 A teacher now edits their own brand in the teacher's area ("Your brand" / "Sua marca", `/teaching/brand`): the
 name, the logo and its version for dark backgrounds (replace or remove), and the three colors. Two small mocks of
