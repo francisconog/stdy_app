@@ -1,5 +1,5 @@
 # Development stack (APP_ENV=development): `docker compose up -d` starts Postgres, Django (:8000) and Vite (:5173).
-# Open http://localhost:5173 (the app; it proxies /api and /media to Django) or http://localhost:8000/admin/.
+# Open http://localhost:5173 (the app; it proxies /api, /media and the admin to Django): the admin at /admin/.
 # Everything listens on this machine only; DEV_LAN_IP opens the app (not Django or Postgres) to the local network.
 # Configuration comes from .env (copy .env.example). Code is mounted from the repo, so edits reload live.
 #
@@ -54,7 +54,8 @@ services:
     volumes:
       - .:/app
     environment:
-      BACKEND_URL: http://backend:8000  # Vite's proxy target for /api and /media
+      BACKEND_URL: http://backend:8000  # Vite's proxy target for /api, /media and the admin
+      DEV_LAN_IP: ${DEV_LAN_IP:-}  # set: the app is open to the network, so Vite stops proxying the admin
       VITE_USE_POLLING: "1"  # file changes on a Windows drive (WSL /mnt/c) don't reach the container otherwise
     ports:
       - "127.0.0.1:5173:5173"

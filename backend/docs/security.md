@@ -190,6 +190,19 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 
 - Session cookie: `HttpOnly`, `SameSite=Lax`, `Secure` whenever HTTPS is on (`DJANGO_HTTPS`: on outside
   development, always on in production). Login rotates the session.
+- **Session lifetime** (#11): 7 days without using the app (`SESSION_COOKIE_AGE`; the expiry pushed back at most
+  once a day, `SESSION_REFRESH_SECONDS`), an admin's 12 hours after logging in, used or not
+  (`ADMIN_SESSION_SECONDS`; `accounts/sessions.py`). Test: `test_a_login_lasts_a_week_of_use_and_an_admin_12_hours`.
+- **Set-password links** (#8, `accounts/passwords.py`): an admin creates an account without a password and its
+  owner sets the first one through a link e-mailed to its address (no password is ever sent by hand); anyone asks
+  for a link on the login page. The token is Django's (`default_token_generator`): signed with the secret key,
+  3 days (`PASSWORD_RESET_TIMEOUT`), dead once the password changes or the account logs in, so it works once;
+  inactive accounts get none. Asking answers 204 whatever the address (unknown, inactive, or an account's), at the
+  login's throttle per IP and one e-mail a minute per account. Sending takes a moment longer when an account
+  exists (the e-mail is sent in the request): with 10 tries a minute per IP, it leaks little. Setting the password
+  goes through Django's validators, ends the account's other sessions and logs in; each link sent and each
+  password set is a security event. The link holds the token in its path: the page loads nothing from other
+  origins and sends `Referrer-Policy: same-origin`. Tests: `tests/test_passwords.py`.
 - CSRF: every unsafe API call needs the `X-CSRFToken` header (Django Ninja `django_auth`); login checks it
   explicitly (`accounts/api.py`), which also prevents login CSRF. The admin uses Django's CSRF forms.
 - Passwords: Django's validators (similarity, length, common passwords, numeric), PBKDF2 hashing.
@@ -257,7 +270,9 @@ request). The manifest is JSON built from the brand's name and colors. Tests:
 - **Found**: the database (password `stdy`), Django and Vite listened on every network interface, so other
   devices on the network could reach them, depending on the firewall.
 - **Fix**: `docker-compose.yml` publishes all three on `127.0.0.1` only, except that `DEV_LAN_IP` (development
-  only) opens the app on purpose to the local network, and with it the API through Vite's proxy.
+  only) opens the app on purpose to the local network, and with it the API through Vite's proxy. The admin is
+  proxied by Vite too (on the app's address, as in production), but not while `DEV_LAN_IP` is set
+  (`frontend/vite.config.ts`): it stays on this machine.
   Run `docker compose up -d` once to
   apply it to a running stack.
 
@@ -315,7 +330,7 @@ on the API and the admin.
 ### Security events and alerts: Low
 
 - **Recorded** (`audit/`, table `audit_event`): logins, failed logins and logouts, refused attempts, wrong
-  passwords and e-mail or password changes (without the values), role changes, access given or revoked, deck and
+  passwords and e-mail or password changes (without the values), set-password links sent, role changes, access given or revoked, deck and
   version uploads and rejected uploads, brand changes; each with the account, the username and the client's address
   (`audit/events.py`, `client_ip`: the address the first proxy saw, as for the throttles).
 - **Read-only**: admins see them in the admin (Security events); nobody adds, changes or deletes them there. The
@@ -361,10 +376,10 @@ Open items, and those built but not yet in force; done ones say so.
 | 5 | Brute force: shared cache (Redis) for throttles, per-account lockout, throttle the admin login (`/admin/login/`) too | Medium | Before going public |
 | 6 | Two-factor authentication for admins and owners | Medium | e.g. django-otp |
 | 7 | Payments: verify webhook signatures (Mercado Pago), idempotent grant creation, subscription expiry → `AccessGrant.expires_at`; give and revoke access in one place | Medium | With the payment system |
-| 8 | Password reset and e-mail verification flows | Medium | Before self-registration |
+| 8 | Password reset and e-mail verification flows | Medium | Password reset done (set-password links, for invitations and forgotten passwords); e-mail verification before self-registration |
 | 9 | Dependency audits in CI: `pip-audit`, `npm audit` | Medium | Done: `.github/workflows/ci.yml` runs both on every push and pull request (`npm audit` fails on high and critical advisories), in a job apart from the tests |
 | 10 | Logging and alerts: failed logins, grants given/revoked, uploads (admin's LogEntry covers admin edits only) | Low-Medium | Built: security events in `audit_event` (logins and failures, refused attempts, password and e-mail changes, role changes, access given and revoked, uploads), read-only in the admin for admins, add-only for the app's database user, kept six months (`audit/`); alert e-mails for failed-login bursts, a refused login, a new admin and server errors (without the request's headers, cookies or body), at most one an hour per address, account or error (a new admin every time); the site, containers and disk watched from the server (`deploy/watch.sh`). Done once SES and the alert addresses are set up on the server ([deploying.md](deploying.md#alerts)) |
-| 11 | Session lifetime: shorter `SESSION_COOKIE_AGE` | Low | Django default is 2 weeks |
+| 11 | Session lifetime: shorter `SESSION_COOKIE_AGE` | Low | Done: 7 days without use, admins 12 hours from the login |
 | 12 | Parse uploads in a background worker / separate process | Low | Owners are trusted today |
 | 13 | Database user with least privilege for the app (no superuser) and encrypted backups | Low | Built: the app's user reads and writes rows only (`deploy/db/app-role.sql`), the owner's password never reaches the app; nightly backups encrypted to age keys kept off the server, to an S3 bucket the server can only add to (`deploy/backup.sh`, `restore.sh`; [deploying.md](deploying.md#backups)). Done once production runs them. Backups cover the database and the figure and deck-upload volumes (`MEDIA_ROOT`, `INGEST_DATA_DIR`: the app writes uploaded decks there), stored off the server ([architecture.md](architecture.md#staging-and-production-planned)) |
 | 14 | Account existence can be learned: owners' grant form and the teacher's area (username/e-mail), and changing one's e-mail to an address in use | Low | Owners are trusted; the e-mail change needs the password and is throttled. Revisit with sign-up (answer the same way whether or not the address exists, and confirm by e-mail) |

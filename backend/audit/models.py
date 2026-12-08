@@ -20,6 +20,7 @@ class Kind(models.TextChoices):
     THROTTLED = "throttled", "Too many attempts"
     PASSWORD_CHECK_FAILED = "password_check_failed", "Wrong password to change the account"
     PASSWORD_CHANGED = "password_changed", "Password changed"
+    PASSWORD_LINK_SENT = "password_link_sent", "Set-password link sent"
     EMAIL_CHANGED = "email_changed", "E-mail changed"
     ROLE_CHANGED = "role_changed", "Role changed"
     GRANT_GIVEN = "grant_given", "Access given"

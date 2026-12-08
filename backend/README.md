@@ -29,7 +29,7 @@ docker compose exec backend python manage.py import_ingest   # first time, or af
 A brand-new exam needs an owner on its first import (`import_ingest --exam <exam> --owner <username>`), or only
 admins see it; see [Accounts and everyday commands](#accounts-and-everyday-commands).
 
-Then open http://localhost:5173 (the app) or http://localhost:8000/admin/. Code is mounted from the repo, so
+Then open http://localhost:5173 (the app) or http://localhost:5173/admin/ (the admin, on the app's address). Code is mounted from the repo, so
 Django and Vite reload on save. Other commands: `docker compose exec backend python -m pytest`,
 `docker compose logs -f backend`, `docker compose down` (data stays in the `pgdata` volume). Rebuild the
 backend image after changing `requirements*.txt`: `docker compose up -d --build backend`.
@@ -67,6 +67,12 @@ A user's role is the one thing to set (admin, content owner, student; see
 | `francisconog` | admin | managing the platform (sees everything, the Anki decks too); not for studying |
 | `francisco` | owner | studying: owns every POSCOMP and GRE edition, so it sees them whatever their license |
 | `teste` | student | trying the app: *testing* grants on every edition (private content too) |
+
+**A new account** (a student, a teacher): in the admin, Users → Add, with its e-mail and "Password-based
+authentication" left Disabled. Saving e-mails it a link to set its own password (in Portuguese, valid 3 days, on
+the address the admin is open on: open the admin on the teacher's address for their students). The action "Send
+the set-password e-mail" sends it again. In development the e-mail is printed in the backend's log
+(`docker compose logs backend`). A forgotten password: "Forgot your password?" on the login page.
 
 Commands (prefix with `docker compose exec backend` when using Docker):
 

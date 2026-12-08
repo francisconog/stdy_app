@@ -243,6 +243,9 @@ main { max-width: 920px; margin: 0 auto; padding: 24px; }
 .login-logo.logo-for-light { display: var(--logo-for-light); }
 .login-logo.logo-for-dark { display: var(--logo-for-dark); }
 .login label { display: grid; gap: 4px; font-size: 0.9rem; }
+.login form > p { margin: 0; }
+.login form > .button { justify-content: center; text-align: center; }
+.login-aside { justify-self: center; font-size: 0.9rem; } /* "Forgot your password?", "Back to login" */
 
 /* list */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; margin-bottom: 12px; }

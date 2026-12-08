@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 19:19+0000\n"
+"POT-Creation-Date: 2026-12-08 22:05+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,9 @@ msgstr ""
 
 msgid "Invalid username or password."
 msgstr "Usuário ou senha inválidos."
+
+msgid "This link has expired or was already used: ask for a new one."
+msgstr "Este link expirou ou já foi usado: peça um novo."
 
 msgid "The end year comes before the start year."
 msgstr "O ano de término vem antes do ano de início."
@@ -58,6 +61,43 @@ msgstr "Este e-mail já é usado por outra conta."
 msgid "Wrong current password."
 msgstr "A senha atual está incorreta."
 
+#, python-format
+msgid "%(brand)s: set your password"
+msgstr "%(brand)s: defina sua senha"
+
+#, python-format
+msgid ""
+"An account was created for you at %(brand)s, with the username %(username)s. "
+"To start, set your password at this link:"
+msgstr ""
+"Uma conta foi criada para você em %(brand)s, com o usuário %(username)s. "
+"Para começar, defina sua senha neste link:"
+
+#, python-format
+msgid ""
+"The link works once, for %(days)s days; after that, ask for a new one with "
+"\"Forgot your password?\" on the login page."
+msgstr ""
+"O link funciona uma vez, por %(days)s dias; depois disso, peça um novo em "
+"\"Esqueceu a senha?\" na página de entrada."
+
+#, python-format
+msgid "%(brand)s: a new password"
+msgstr "%(brand)s: uma nova senha"
+
+#, python-format
+msgid "To set a new password for %(username)s at %(brand)s, open this link:"
+msgstr ""
+"Para definir uma nova senha para %(username)s em %(brand)s, abra este link:"
+
+#, python-format
+msgid ""
+"The link works once, for %(days)s days. If you didn't ask for it, ignore "
+"this e-mail: your account stays as it is."
+msgstr ""
+"O link funciona uma vez, por %(days)s dias. Se você não pediu, ignore este e-"
+"mail: sua conta continua como está."
+
 msgid "Use a color like #8c1b28."
 msgstr "Use uma cor como #8c1b28."
 
@@ -97,7 +137,8 @@ msgstr "O ícone precisa ser quadrado: este tem %(width)s × %(height)s px."
 
 #, python-format
 msgid "The icon is too small: at least %(min)s × %(min)s px (512 looks best)."
-msgstr "O ícone é pequeno demais: pelo menos %(min)s × %(min)s px (512 fica melhor)."
+msgstr ""
+"O ícone é pequeno demais: pelo menos %(min)s × %(min)s px (512 fica melhor)."
 
 msgid "A host name in lower case, without port or path, e.g. amanda.localhost."
 msgstr ""

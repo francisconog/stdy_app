@@ -101,6 +101,36 @@ export function useLogin() {
   });
 }
 
+/** A forgotten password: e-mails a link to the account using this address (the answer never says whether one
+ * does). */
+export function useAskPasswordLink() {
+  return useMutation({
+    mutationFn: (email: string) => unwrap(api.POST("/api/auth/password-link", { body: { email } })),
+  });
+}
+
+/** Whether a set-password link still works, and whose account it is for. */
+export function usePasswordLink(uid: string, token: string) {
+  return useQuery({
+    queryKey: ["password-link", uid, token],
+    queryFn: () => unwrap(api.GET("/api/auth/password-link/{uid}/{token}", { params: { path: { uid, token } } })),
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+/** Set the password a link is for; the account is then logged in. */
+export function useSetPassword() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["SetPasswordIn"]) => unwrap(api.POST("/api/auth/set-password", { body })),
+    onSuccess: (me) => {
+      outbox.setUser(me.id);
+      client.setQueryData(keys.me, me);
+    },
+  });
+}
+
 export function useLogout() {
   const client = useQueryClient();
   return useMutation({

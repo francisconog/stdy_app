@@ -20,7 +20,7 @@ only, no testing access.
 | HSTS (`DJANGO_HSTS_SECONDS`) | none | none | 30 days |
 | Proxies in front (`DJANGO_NUM_PROXIES`): the login throttle keys on the client address from `X-Forwarded-For` | 0 | 2 (Caddy, then the stack's nginx) | 2 (Caddy, then the stack's nginx) |
 | Figures sent by (`DJANGO_MEDIA_ACCEL_REDIRECT`) | Django (empty) | nginx: `/protected-media/`, set by `deploy/compose.yml` | nginx: `/protected-media/`, set by `deploy/compose.yml` |
-| E-mail | printed to the console | SMTP (`DJANGO_EMAIL_*`) | SMTP (`DJANGO_EMAIL_*`) |
+| E-mail (set-password links, alerts) | printed to the console | SMTP (`DJANGO_EMAIL_*`) | SMTP (`DJANGO_EMAIL_*`) |
 | Alerts (`DJANGO_ALERT_EMAILS`; failed-login bursts, server errors, a new admin) | the console, when set | e-mail, when set; else the log | e-mail, when set; else the log |
 | Testing grants (test accounts see private content) | yes | yes | no: can't be given, and existing ones open nothing |
 | Teacher statistics shown from (`DJANGO_TEACHING_MIN_STUDENTS`) | 1 student | 1 student | 5 students |
@@ -51,8 +51,9 @@ docker compose up -d   # recreates the frontend with the new port
 ```
 
 Then open `http://192.168.5.52:5173` on the other device. One variable does both halves: `docker-compose.yml`
-publishes the frontend on that address too (Django, the admin on :8000, and Postgres stay on this machine), and
-Django accepts requests addressed to it. Leave it empty to close the app to the network again.
+publishes the frontend on that address too (Django, the admin on :8000, and Postgres stay on this machine: Vite
+stops proxying `/admin` while it's set), and Django accepts requests addressed to it. A set-password link made in
+the admin then points at :8000: use the app's port (5173) instead. Leave it empty to close the app to the network again.
 
 - The address can change when the router restarts (DHCP): update `DEV_LAN_IP`, or reserve the address in the router.
 - Debug pages are on in development, so anyone on the network who triggers an error sees code and settings

@@ -64,6 +64,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "accounts.sessions.SessionLifetime",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -106,6 +107,13 @@ AUTH_PASSWORD_VALIDATORS = [
 # Session-cookie auth for the SPA and the API, served from the same domain (SPA at /, API at /api).
 # The SPA reads the CSRF cookie and sends it back in the X-CSRFToken header.
 SESSION_COOKIE_HTTPONLY = True
+# How long a login lasts (security #11, accounts/sessions.py): 7 days without using the app, the expiry pushed back
+# at most once a day (not a write per request); an admin's session ends 12 hours after logging in, used or not.
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 7
+SESSION_REFRESH_SECONDS = 60 * 60 * 24
+ADMIN_SESSION_SECONDS = 60 * 60 * 12
+# A set-password link (accounts/passwords.py) works for 3 days (Django's default, set here to be seen)
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_HTTPONLY = False  # the SPA must read it
@@ -151,7 +159,7 @@ MEDIA_ROOT = Path(env("DJANGO_MEDIA_ROOT", default=str(BASE_DIR / "media")))
 MEDIA_ACCEL_REDIRECT = env("DJANGO_MEDIA_ACCEL_REDIRECT", default="")
 
 # E-mail: printed to the console in development; sent through an SMTP server elsewhere (Amazon SES, once a domain
-# is verified there). Alerts use it now (audit/alerts.py); password reset and sign-up will (security to-do #8).
+# is verified there). Alerts use it (audit/alerts.py), and set-password links (accounts/passwords.py); sign-up will.
 MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}} if DEVELOPMENT else {
     "default": {
         "BACKEND": "django.core.mail.backends.smtp.EmailBackend",

@@ -1,10 +1,15 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from "vite";
+import { defineConfig, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 
 // Django runs on :8000. Proxying /api and /media keeps the SPA and the API on one origin in development too,
-// so the session cookie and CSRF work exactly as in production (SPA at /, API at /api).
+// so the session cookie and CSRF work exactly as in production (SPA at /, API at /api). The admin (and its static
+// files) too: set-password links made in it point at the address it's open on, which must be the app's. Not when
+// DEV_LAN_IP opens the app to the network: the admin then stays on this machine (localhost:8000).
 const backend = process.env.BACKEND_URL ?? "http://localhost:8000";
+const admin: Record<string, ProxyOptions> = process.env.DEV_LAN_IP
+  ? {}
+  : { "/admin": { target: backend, changeOrigin: false }, "/static": { target: backend, changeOrigin: false } };
 
 export default defineConfig({
   plugins: [react()],
@@ -18,6 +23,7 @@ export default defineConfig({
     proxy: {
       "/api": { target: backend, changeOrigin: false },
       "/media": { target: backend, changeOrigin: false },
+      ...admin,
     },
   },
   test: { environment: "node" },

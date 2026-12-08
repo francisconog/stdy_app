@@ -136,8 +136,7 @@ flowchart LR
     VOL[("pgdata volume")]
     DEV -- "localhost:5173" --> VITE
     LAN -- "DEV_LAN_IP:5173" --> VITE
-    DEV -- "localhost:8000/admin" --> DJ
-    VITE -- "proxy /api and /media" --> DJ
+    VITE -- "proxy /api, /media, /admin, /static" --> DJ
     DJ --> PG
     PG --- VOL
     VITE --- REPO

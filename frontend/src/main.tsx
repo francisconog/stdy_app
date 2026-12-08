@@ -12,6 +12,7 @@ import { ThemeProvider } from "./lib/theme";
 import { AccountPage } from "./pages/AccountPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
+import { ForgotPasswordPage, SetPasswordPage } from "./pages/PasswordPages";
 import { ExamsPage } from "./pages/ExamsPage";
 import { FlashcardsPage } from "./pages/FlashcardsPage";
 import { QuestionPage } from "./pages/QuestionPage";
@@ -37,6 +38,8 @@ const queryClient = new QueryClient({
 
 const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
+  { path: "/forgot-password", element: <ForgotPasswordPage /> },
+  { path: "/set-password/:uid/:token", element: <SetPasswordPage /> },
   {
     element: <RequireAuth />,
     children: [

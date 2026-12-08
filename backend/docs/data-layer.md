@@ -445,7 +445,7 @@ admin, for admins only.
 |---|---|---|
 | `id` | bigint PK | |
 | `at` | timestamp, indexed | |
-| `kind` | varchar | `login`, `login_failed`, `logout`, `throttled`, `password_check_failed`, `password_changed`, `email_changed`, `role_changed`, `grant_given`, `grant_revoked`, `deck_uploaded`, `version_uploaded`, `version_applied`, `version_cancelled`, `upload_rejected`, `brand_changed`, `alert` |
+| `kind` | varchar | `login`, `login_failed`, `logout`, `throttled`, `password_check_failed`, `password_changed`, `password_link_sent`, `email_changed`, `role_changed`, `grant_given`, `grant_revoked`, `deck_uploaded`, `version_uploaded`, `version_applied`, `version_cancelled`, `upload_rejected`, `brand_changed`, `alert` |
 | `user_id` | integer, null | Who did it, when logged in. Not a foreign key: deleting an account would have to update its events, which the app's user can't |
 | `username` | varchar | Their username then; for a failed login, the one that was tried |
 | `ip` | inet, null | The client's address, read like the login throttle reads it (two proxies in `deploy/`) |
@@ -459,7 +459,7 @@ The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` /
 
 | role | can do |
 |---|---|
-| anonymous | `GET /api/health`, `GET /api/brand` (+ its logos, icon and manifest), `GET /api/auth/csrf`, `POST /api/auth/login`, and the admin's login page; nothing else |
+| anonymous | `GET /api/health`, `GET /api/brand` (+ its logos, icon and manifest), `GET /api/auth/csrf`, `POST /api/auth/login`, the set-password link (`/api/auth/password-link`, `/api/auth/set-password`), and the admin's login page; nothing else |
 | `student` (default) | Studies the decks an active access grant opens (a teacher's catalog, or one deck); owns their study data |
 | `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students their catalog at a level (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students who studied the deck: 5 in production, 1 elsewhere), edit their brand's name, logos, icon and colors (not its host or teachers); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
 | `admin` | Everything (superuser), including users, revoking access, and all content (also editing any question in the app) |

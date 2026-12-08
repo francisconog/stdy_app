@@ -8,6 +8,30 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-08
 
+### Set-password e-mail and session lifetime (not committed)
+
+Accounts get their first password from their owners, through a link:
+
+- an admin creates an account in the admin with its e-mail and no password (now the default; without a password
+  an e-mail is required). Saving e-mails a link to set the password: in Portuguese, with the brand's name, on the
+  address the admin is open on. The action "Send the set-password e-mail" sends it again;
+- "Forgot your password?" on the login page asks for the same link by e-mail, in the page's language. The answer
+  is the same whether or not an account uses the address, and an account gets at most one e-mail a minute;
+- the link (`/set-password/…`) is checked before a password is typed; a used or expired one says so and offers a
+  new one. It works once, for 3 days. Setting the password goes through Django's rules, ends the account's other
+  sessions and logs in. Each link sent is a security event (`password_link_sent`).
+
+A login now lasts 7 days without using the app (Django's default was two weeks from the login), pushed back at
+most once a day so it costs no write per request; an admin's ends 12 hours after logging in. In development Vite
+also proxies the admin, so it opens on the app's address (http://localhost:5173/admin/), as in production, and its
+links point at the app; not while `DEV_LAN_IP` opens the app to the network. Migration `audit 0003`.
+
+Why: the beta's accounts are created by an admin, and a password typed by the admin and passed on by message is
+both known to someone else and likely never changed. The link goes to the address the account is used on, so a
+teacher's students land on the teacher's brand. Sessions were long for a shared or lost phone; a week without use
+keeps daily students logged in while ending forgotten sessions, and admins, who can change anything, log in again
+each day. E-mails go through SES once the domain exists; until then they're printed in the backend's log.
+
 ### An icon and a manifest per brand (`45ce49a`)
 
 Every host now has an icon in the browser tab and on the phone's home screen, and a web app manifest:
