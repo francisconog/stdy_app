@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-08
 
-### Set-password e-mail and session lifetime (not committed)
+### Set-password e-mail and session lifetime (`3123cb6`)
 
 Accounts get their first password from their owners, through a link:
 
