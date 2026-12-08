@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-08
 
-### An icon and a manifest per brand (not committed)
+### An icon and a manifest per brand (`45ce49a`)
 
 Every host now has an icon in the browser tab and on the phone's home screen, and a web app manifest:
 
