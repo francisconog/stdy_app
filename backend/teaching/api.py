@@ -376,6 +376,8 @@ class TeachingBrandOut(Schema):
     name: str
     logo_url: str | None
     logo_dark_url: str | None = SchemaField(description="Its logo for dark backgrounds; null without one")
+    icon_url: str | None = SchemaField(description="The icon uploaded; null without one (the tab and the home "
+                                                   "screen then show its initial on the top bar's color)")
     accent: str
     accent_dark: str
     topbar: str
@@ -387,14 +389,15 @@ def brand_out(brand: Brand) -> dict:
     return {"id": brand.pk, "host": brand.host, "name": brand.name,
             "logo_url": url % "logo" if brand.logo else None,
             "logo_dark_url": url % "logo-dark" if brand.logo and brand.logo_dark else None,
+            "icon_url": url % "icon" if brand.icon else None,
             "accent": brand.accent, "accent_dark": brand.accent_dark, "topbar": brand.topbar,
             "palette": brand.palette()}
 
 
 class TeachingBrandError(Schema):
     detail: str
-    fields: dict[str, str] = SchemaField(description="What's wrong, by field (name, logo, logo_dark, accent, "
-                                                     "accent_dark, topbar)")
+    fields: dict[str, str] = SchemaField(description="What's wrong, by field (name, logo, logo_dark, icon, "
+                                                     "accent, accent_dark, topbar)")
 
 
 @router.get("/teaching/brands", response={200: list[TeachingBrandOut], 403: Error})
@@ -413,6 +416,11 @@ def brand_logo(request, brand_id: int):
 def brand_logo_dark(request, brand_id: int):
     brand = get_object_or_404(my_brands(request.user), pk=brand_id)
     return image_response(brand.logo_dark if brand.logo else None)
+
+
+@router.get("/teaching/brands/{brand_id}/icon", include_in_schema=False)
+def brand_icon(request, brand_id: int):
+    return image_response(get_object_or_404(my_brands(request.user), pk=brand_id).icon)
 
 
 class TeachingPaletteIn(Schema):
@@ -455,15 +463,17 @@ def _image(upload: UploadedFile) -> UploadedFile:
              response={200: TeachingBrandOut, 404: Error, 422: TeachingBrandError})
 def save_brand(request, brand_id: int, name: Form[str], accent: Form[str], accent_dark: Form[str],
                topbar: Form[str], logo: File[UploadedFile] = None, logo_dark: File[UploadedFile] = None,
-               remove_logo: Form[bool] = False, remove_logo_dark: Form[bool] = False):
-    """Save the brand's name, colors and logos (a new file replaces one; `remove_*` takes it away). Checked like the
-    admin checks it: readable colors in both themes, images up to 1 MB."""
+               icon: File[UploadedFile] = None, remove_logo: Form[bool] = False,
+               remove_logo_dark: Form[bool] = False, remove_icon: Form[bool] = False):
+    """Save the brand's name, colors, logos and icon (a new file replaces one; `remove_*` takes it away). Checked
+    like the admin checks it: readable colors in both themes, images up to 1 MB, a square icon."""
     brand = get_object_or_404(my_brands(request.user), pk=brand_id)
     before = {f: getattr(brand, f) for f in ("name", "accent", "accent_dark", "topbar")}
-    before.update(logo=brand.logo.name, logo_dark=brand.logo_dark.name)
+    before.update(logo=brand.logo.name, logo_dark=brand.logo_dark.name, icon=brand.icon.name)
     brand.name, brand.accent, brand.accent_dark, brand.topbar = name.strip(), accent, accent_dark, topbar
     problems: dict[str, list[str]] = {}
-    for field, upload, remove in (("logo", logo, remove_logo), ("logo_dark", logo_dark, remove_logo_dark)):
+    for field, upload, remove in (("logo", logo, remove_logo), ("logo_dark", logo_dark, remove_logo_dark),
+                                  ("icon", icon, remove_icon)):
         if upload is not None:
             try:
                 setattr(brand, field, _image(upload))
@@ -480,7 +490,7 @@ def save_brand(request, brand_id: int, name: Form[str], accent: Form[str], accen
         return Status(422, {"detail": next(iter(fields.values())), "fields": fields})
     brand.save()
     after = {f: getattr(brand, f) for f in ("name", "accent", "accent_dark", "topbar")}
-    after.update(logo=brand.logo.name, logo_dark=brand.logo_dark.name)
+    after.update(logo=brand.logo.name, logo_dark=brand.logo_dark.name, icon=brand.icon.name)
     changed = [f for f in after if after[f] != before[f]]
     if changed:
         record(Kind.BRAND_CHANGED, request, brand=brand.pk, host=brand.host, changed=changed)

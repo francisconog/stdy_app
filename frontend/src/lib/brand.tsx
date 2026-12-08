@@ -1,14 +1,16 @@
 /**
- * The brand of the host the app was opened on (GET /api/brand): its name, logo and palette. The palette is a set
+ * The brand of the host the app was opened on (GET /api/brand): its name, logo, icon and palette. The palette is a set
  * of --brand-* custom properties set on <html>, which styles.css reads with the platform's colors as fallback.
  * The last brand seen is kept in localStorage (per host, like all localStorage), and public/boot.js applies it
- * before the first paint, so a teacher's site doesn't flash the platform's colors.
+ * before the first paint, so a teacher's site doesn't flash the platform's colors. index.html links the host's
+ * icon and manifest; once the brand is known, the links take its versioned icon (a new one shows at once).
  */
 import { useEffect, type CSSProperties } from "react";
 import { useBrand } from "../api/hooks";
 
 export const BRAND_KEY = "brand"; // same key as public/boot.js
 export const PLATFORM_NAME = "stdy";
+const PLATFORM_TOPBAR = "#4c1c24"; // as in index.html and styles.css
 
 type CachedBrand = { name: string; palette: Record<string, string> };
 
@@ -16,6 +18,8 @@ export function applyBrand(brand: CachedBrand) {
   const style = document.documentElement.style;
   for (const prop of Array.from(style)) if (prop.startsWith("--brand-")) style.removeProperty(prop);
   for (const [prop, value] of Object.entries(brand.palette)) if (prop.startsWith("--brand-")) style.setProperty(prop, value);
+  const topbar = brand.palette["--brand-topbar-bg"] ?? PLATFORM_TOPBAR;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", topbar);
   try {
     localStorage.setItem(BRAND_KEY, JSON.stringify({ name: brand.name, palette: brand.palette }));
   } catch {
@@ -46,7 +50,10 @@ export function previewStyle(palette: Record<string, string>, theme: "light" | "
 export function BrandSync() {
   const { data } = useBrand();
   useEffect(() => {
-    if (data) applyBrand(data);
+    if (!data) return;
+    applyBrand(data);
+    for (const rel of ["icon", "apple-touch-icon"])
+      document.querySelector(`link[rel="${rel}"]`)?.setAttribute("href", data.icon_url);
   }, [data]);
   return null;
 }

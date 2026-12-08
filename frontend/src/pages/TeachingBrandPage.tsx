@@ -1,8 +1,9 @@
 /**
- * The teacher's brand (`/teaching/brand`, linked from the teacher's area): the name, the two logos and the three
- * colors students see on the brand's address. Each brand listing the teacher gets a form (admins: every brand). The
+ * The teacher's brand (`/teaching/brand`, linked from the teacher's area): the name, the two logos, the icon and the
+ * three colors students see on the brand's address. Each brand listing the teacher gets a form (admins: every brand). The
  * colors are previewed as they're picked, in both themes at once: the server derives the palette and says which
- * color is unreadable (POST /teaching/brands/palette, nothing saved), so the preview is what saving gives. The
+ * color is unreadable (POST /teaching/brands/palette, nothing saved), so the preview is what saving gives; the icon
+ * is previewed in a browser tab and on a home screen (without one, the initial the server draws). The
  * host and the brand's teachers stay with the admins (the admin site).
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -51,8 +52,10 @@ function BrandForm({ brand }: { brand: Brand }) {
   });
   const [logo, setLogo] = useState<File | null>(null);
   const [logoDark, setLogoDark] = useState<File | null>(null);
+  const [icon, setIcon] = useState<File | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
   const [removeLogoDark, setRemoveLogoDark] = useState(false);
+  const [removeIcon, setRemoveIcon] = useState(false);
   const [formKey, setFormKey] = useState(0); // clears the file inputs after saving
   const check = useCheckPalette(useDebounced(colors, 250));
   const save = useSaveBrand(brand.id);
@@ -64,19 +67,33 @@ function BrandForm({ brand }: { brand: Brand }) {
   const fields = save.error instanceof ApiError ? save.error.fields : {};
   const newLogo = useObjectUrl(logo);
   const newLogoDark = useObjectUrl(logoDark);
-  const shownLogo = removeLogo ? null : (newLogo ?? brand.logo_url);
-  const shownLogoDark = !shownLogo || removeLogoDark ? null : (newLogoDark ?? brand.logo_dark_url);
+  const newIcon = useObjectUrl(icon);
+  // as the server saves them: a file chosen replaces the current one, "Remove" applies without one
+  const shownLogo = newLogo ?? (removeLogo ? null : brand.logo_url);
+  const shownLogoDark = !shownLogo ? null : (newLogoDark ?? (removeLogoDark ? null : brand.logo_dark_url));
+  const shownIcon = newIcon ?? (removeIcon ? null : brand.icon_url);
 
   function submit(e: FormEvent) {
     e.preventDefault();
     save.mutate(
-      { name, ...colors, logo, logo_dark: logoDark, remove_logo: removeLogo, remove_logo_dark: removeLogoDark },
+      {
+        name,
+        ...colors,
+        logo,
+        logo_dark: logoDark,
+        icon,
+        remove_logo: removeLogo,
+        remove_logo_dark: removeLogoDark,
+        remove_icon: removeIcon,
+      },
       {
         onSuccess: () => {
           setLogo(null);
           setLogoDark(null);
+          setIcon(null);
           setRemoveLogo(false);
           setRemoveLogoDark(false);
+          setRemoveIcon(false);
           setFormKey((k) => k + 1);
         },
       },
@@ -116,6 +133,15 @@ function BrandForm({ brand }: { brand: Brand }) {
             error={fields.logo_dark}
             dark
           />
+          <LogoField
+            label={m.icon}
+            hint={m.iconHint}
+            current={brand.icon_url}
+            removed={removeIcon}
+            onFile={setIcon}
+            onRemove={setRemoveIcon}
+            error={fields.icon}
+          />
           {COLORS.map((c) => (
             <div className="field" key={c}>
               <span>{labels[c]}</span>
@@ -153,6 +179,10 @@ function BrandForm({ brand }: { brand: Brand }) {
               />
             </figure>
           ))}
+          <figure>
+            <figcaption className="muted">{m.previewIcon}</figcaption>
+            <IconPreview palette={palette} name={name} icon={shownIcon} />
+          </figure>
         </div>
         <div className="actions">
           <button className="primary" type="submit" disabled={save.isPending || Object.keys(problems).length > 0}>
@@ -233,6 +263,35 @@ function BrandPreview(props: {
       </div>
     </div>
   );
+}
+
+/** The icon in a browser tab and on a phone's home screen: the one chosen or uploaded, else the brand's initial on
+ * its top bar's color, as the server draws it (brands/icons.py). */
+function IconPreview({ palette, name, icon }: { palette: Palette; name: string; icon: string | null }) {
+  const shown = icon ? (
+    <img className="brand-icon" src={icon} alt="" />
+  ) : (
+    <span className="brand-icon brand-initial" aria-hidden>
+      {initial(name)}
+    </span>
+  );
+  return (
+    <div className="icon-previews" style={previewStyle(palette, "light")}>
+      <div className="icon-tab">
+        {shown}
+        <span>{name}</span>
+      </div>
+      <div className="icon-tile">
+        {shown}
+        <span>{name}</span>
+      </div>
+    </div>
+  );
+}
+
+/** The first letter or digit of the name, in upper case (brands/icons.py, `initial`). */
+function initial(name: string): string {
+  return [...name].find((c) => /[\p{L}\p{N}]/u.test(c))?.toUpperCase() ?? "?";
 }
 
 /** `value`, once it has stopped changing for `ms`. */

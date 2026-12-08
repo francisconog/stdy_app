@@ -310,6 +310,9 @@ export const en = {
     logoDarkHint:
       "In light colors, for the top bar and the dark theme. Without it, the logo is drawn there as a light silhouette.",
     removeLogo: "Remove",
+    icon: "Icon",
+    iconHint:
+      "Square, at least 192 px (512 looks best), PNG, JPEG or WebP up to 1 MB: the browser tab and the phone's home screen. Without it, your name's initial on the top bar's color.",
     accent: "Accent, light theme",
     accentHint: "Links, buttons and selection: a dark color, read on white.",
     accentDark: "Accent, dark theme",
@@ -322,6 +325,7 @@ export const en = {
     sampleLink: "A link",
     sampleTag: "A label",
     sampleButton: "A button",
+    previewIcon: "Browser tab and home screen",
     studentsTitle: "Students",
     studentsIntro:
       "Students get your catalog: every deck you own, and the ones you publish later. The level says what else comes with it.",

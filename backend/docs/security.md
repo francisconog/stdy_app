@@ -90,8 +90,8 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   show one: a question of another brand still opens by URL if the user may see it, and a brand's own deck still
   needs a grant (`tests/test_brands.py`, `test_a_brand_is_not_an_access_rule`). The host comes from the request
   (`Host`, checked by `ALLOWED_HOSTS`); forging it only changes which of the user's own decks are listed.
-  `GET /api/brand` and its logo are public (the login page wears the brand): a name, colors and an image, nothing
-  about users or content.
+  `GET /api/brand`, its logos, icon and manifest are public (the login page and the browser tab wear the brand): a
+  name, colors and images, nothing about users or content.
 - **Per-user data** is always looked up together with the user: attempts (`pk=…, user=request.user`),
   sessions (`_own_session`), records and cards (`user=request.user`).
 - **Writes**: editing a question's default explanation needs `Question.can_edit_explanation` (the deck's owner
@@ -237,18 +237,20 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   `test_upload_rejects_bad_files`, `test_uploading_through_the_api`,
   `test_a_new_version_is_previewed_then_applied_and_kept`.
 
-### Brand logos: Low
+### Brand logos and icons: Low
 
-Both (the logo and its version for dark backgrounds) are uploaded in the admin (admins) or on the brand page of
+The logo, its version for dark backgrounds and the icon (square, at least 192 px) are uploaded in the admin (admins) or on the brand page of
 the teacher's area (the brand's teachers, `my_brands`; another brand is a 404): PNG, JPEG or WebP up to 1 MB,
 checked as an image by Pillow (`ImageField` in the admin; `Image.verify` and the model's validators in the
-teacher's area), so no SVG (it can carry scripts). Teachers change the name, logos and colors only, never the
+teacher's area), so no SVG (it can carry scripts). Teachers change the name, logos, icon and colors only, never the
 host or the teachers (admins, in the admin), and each change is recorded (`brand_changed`, the fields changed). Stored
 under `MEDIA_ROOT/brands/` with Django's storage naming; `media()` doesn't serve them (not a `Figure`): only
-`GET /api/brand/logo` and `GET /api/brand/logo-dark` do, for the request's brand, and the teacher's area's
-`/api/teaching/brands/{id}/logo` (and `/logo-dark`) for the brand page, with
-`Content-Security-Policy: default-src 'none'; sandbox` (`image_response`). Tests:
-`test_owners_edit_their_brand_in_the_teachers_area`.
+`GET /api/brand/logo`, `/logo-dark` and `/icon` do, for the request's brand, and the teacher's area's
+`/api/teaching/brands/{id}/logo` (`/logo-dark`, `/icon`) for the brand page, with
+`Content-Security-Policy: default-src 'none'; sandbox` (`image_response`). Without an uploaded icon the server
+draws one from the brand's name and top bar color (`brands/icons.py`, Pillow's own font: no file read from the
+request). The manifest is JSON built from the brand's name and colors. Tests:
+`test_owners_edit_their_brand_in_the_teachers_area`, `test_every_host_has_an_icon_and_a_manifest`.
 
 ### Network exposure (development): Low
 

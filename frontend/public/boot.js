@@ -9,6 +9,8 @@ try {
   if (brand) {
     for (const [prop, value] of Object.entries(brand.palette || {}))
       if (prop.startsWith("--brand-")) document.documentElement.style.setProperty(prop, value);
+    const topbar = (brand.palette || {})["--brand-topbar-bg"];
+    if (topbar) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", topbar);
     if (brand.name) document.title = brand.name;
   }
 } catch {}

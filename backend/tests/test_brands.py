@@ -37,9 +37,9 @@ def on(host: str, user=None) -> Client:
     return c
 
 
-def png() -> SimpleUploadedFile:
+def png(size=(4, 2)) -> SimpleUploadedFile:
     out = BytesIO()
-    Image.new("RGBA", (4, 2), (140, 27, 40, 255)).save(out, "PNG")
+    Image.new("RGBA", size, (140, 27, 40, 255)).save(out, "PNG")
     return SimpleUploadedFile("logo.png", out.getvalue(), content_type="image/png")
 
 
@@ -67,7 +67,8 @@ def test_brand_endpoint_is_public_and_follows_the_host(world, settings, tmp_path
     users, _, _ = world
     b = brand("ana.localhost", users["ana"])
     platform = on("localhost").get("/api/brand").json()
-    assert platform == {"name": "stdy", "logo_url": None, "logo_dark_url": None, "palette": {}}
+    assert platform == {"name": "stdy", "logo_url": None, "logo_dark_url": None, "palette": {},
+                        "icon_url": "/api/brand/icon"}
     mine = on("ana.localhost:5173").get("/api/brand").json()  # the port doesn't matter
     assert mine["name"] == "Ana" and mine["logo_url"] is None and mine["palette"] == b.palette()
     assert on("ana.localhost").get("/api/brand/logo").status_code == 404  # no logo yet
@@ -218,6 +219,56 @@ def test_owners_edit_their_brand_in_the_teachers_area(world):
     assert removed.status_code == 200 and removed.json()["logo_url"] is None
     mine.refresh_from_db()
     assert list(mine.owners.all()) == [users["ana"]] and Event.objects.filter(kind=Kind.BRAND_CHANGED).count() == 2
+
+
+def test_every_host_has_an_icon_and_a_manifest(world):
+    """The tab and the home screen wear the host's brand: the icon uploaded, or its initial drawn on its top bar's
+    color (the platform's on its own host); the manifest installs the brand's app."""
+    users, _, _ = world
+
+    def drawn(host):
+        response = on(host).get("/api/brand/icon")
+        assert response.status_code == 200 and response["Content-Type"] == "image/png"
+        assert "sandbox" in response["Content-Security-Policy"]
+        return Image.open(BytesIO(response.content)).convert("RGB")
+
+    assert drawn("localhost").size == (512, 512) and drawn("localhost").getpixel((0, 0)) == (0x4c, 0x1c, 0x24)
+    b = brand("ana.localhost", users["ana"], accent="#1d4ed8", accent_dark="#93c5fd", topbar="#1e3a8a")
+    ana = drawn("ana.localhost")
+    assert ana.getpixel((0, 0)) == (0x1e, 0x3a, 0x8a)  # its top bar's color, behind the letter
+    assert len(ana.getcolors(maxcolors=1 << 16)) > 2  # the letter is drawn (smoothed edges)
+    platform = on("localhost").get("/api/brand/manifest")
+    assert platform["Content-Type"] == "application/manifest+json"
+    assert platform.json()["name"] == "stdy" and platform.json()["theme_color"] == "#4c1c24"
+    manifest = on("ana.localhost").get("/api/brand/manifest").json()
+    assert (manifest["name"], manifest["display"], manifest["start_url"], manifest["theme_color"]) ==         ("Ana", "standalone", "/", "#1e3a8a")
+    assert [(i["sizes"], i["purpose"]) for i in manifest["icons"]] == [("512x512", "any"), ("512x512", "maskable")]
+    assert manifest["icons"][0]["src"] == on("ana.localhost").get("/api/brand").json()["icon_url"]
+
+    for size, error in (((300, 200), "square"), ((64, 64), "192")):
+        b.icon = png(size)
+        with pytest.raises(ValidationError) as refused:
+            b.full_clean()
+        assert set(refused.value.message_dict) == {"icon"} and error in refused.value.message_dict["icon"][0]
+    b.icon = png((256, 256))
+    b.full_clean()
+    b.save()
+    uploaded = on("ana.localhost").get(on("ana.localhost").get("/api/brand").json()["icon_url"])
+    assert uploaded.status_code == 200 and Image.open(BytesIO(b"".join(uploaded.streaming_content))).size == (256, 256)
+    icons = on("ana.localhost").get("/api/brand/manifest").json()["icons"]
+    assert [(i["sizes"], i["type"], i["purpose"]) for i in icons] == [("256x256", "image/png", "any")]
+
+    # in the teacher's area: uploaded, shown to its teachers only, removed
+    teacher = client_for(users["ana"])
+    form = {"name": "Ana", "accent": "#1d4ed8", "accent_dark": "#93c5fd", "topbar": "#1e3a8a"}
+    assert teacher.get("/api/teaching/brands").json()[0]["icon_url"].startswith(f"/api/teaching/brands/{b.pk}/icon?v=")
+    assert client_for(users["bia"]).get(f"/api/teaching/brands/{b.pk}/icon").status_code == 404
+    wide = teacher.post(f"/api/teaching/brands/{b.pk}", {**form, "icon": png((300, 200))})
+    assert wide.status_code == 422 and set(wide.json()["fields"]) == {"icon"}
+    removed = teacher.post(f"/api/teaching/brands/{b.pk}", {**form, "remove_icon": "true"})
+    assert removed.status_code == 200 and removed.json()["icon_url"] is None
+    assert Event.objects.get(kind=Kind.BRAND_CHANGED).detail["changed"] == ["icon"]
+    assert drawn("ana.localhost").getpixel((0, 0)) == (0x1e, 0x3a, 0x8a)  # back to its initial
 
 
 def test_every_brand_color_is_read_by_the_stylesheet():

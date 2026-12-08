@@ -304,6 +304,9 @@ export const pt: Messages = {
     logoDarkHint:
       "Em cores claras, para a barra do topo e o tema escuro. Sem ele, o logotipo aparece ali como uma silhueta clara.",
     removeLogo: "Remover",
+    icon: "Ícone",
+    iconHint:
+      "Quadrado, com pelo menos 192 px (512 fica melhor), PNG, JPEG ou WebP até 1 MB: a aba do navegador e a tela inicial do celular. Sem ele, a inicial do seu nome na cor da barra do topo.",
     accent: "Destaque, tema claro",
     accentHint: "Links, botões e seleção: uma cor escura, lida sobre o branco.",
     accentDark: "Destaque, tema escuro",
@@ -316,6 +319,7 @@ export const pt: Messages = {
     sampleLink: "Um link",
     sampleTag: "Um rótulo",
     sampleButton: "Um botão",
+    previewIcon: "Aba do navegador e tela inicial",
     studentsTitle: "Alunos",
     studentsIntro:
       "Os alunos recebem o seu catálogo: todos os baralhos que são seus, e os que você publicar depois. O nível diz o que mais vem junto.",

@@ -1,10 +1,11 @@
 """Brands: one platform, a look per teacher. A brand is picked by the host name the app was opened on
-(brands/hosts.py); it sets the name, logo and palette, and which decks the catalog lists (ExamEdition.brand).
+(brands/hosts.py); it sets the name, logo, icon and palette, and which decks the catalog lists (ExamEdition.brand).
 
 A brand is not a security boundary: who may see a deck is still decided by AccessGrant and `visible_to`.
 """
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.images import get_image_dimensions
 from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -12,11 +13,25 @@ from django.utils.translation import gettext_lazy as _
 from brands import colors
 
 LOGO_MAX_BYTES = 1024 * 1024
+ICON_MIN_PX = 192  # the smallest icon a phone's home screen asks for
 
 
 def validate_logo_size(file):
     if file.size > LOGO_MAX_BYTES:
-        raise ValidationError(_("The logo is larger than 1 MB."))
+        raise ValidationError(_("This image is larger than 1 MB."))
+
+
+def validate_icon_shape(file):
+    """Square and big enough for a phone's home screen (a browser tab scales it down)."""
+    width, height = get_image_dimensions(file)
+    if not width:
+        return  # not an image: ImageField (or the teacher's area) says so
+    if width != height:
+        raise ValidationError(_("The icon must be square: this one is %(width)s × %(height)s px.")
+                              % {"width": width, "height": height})
+    if width < ICON_MIN_PX:
+        raise ValidationError(_("The icon is too small: at least %(min)s × %(min)s px (512 looks best).")
+                              % {"min": ICON_MIN_PX})
 
 
 def validate_host(value: str):
@@ -39,6 +54,12 @@ class Brand(models.Model):
                                   help_text="The logo in light colors, for the top bar (always dark) and the dark "
                                             "theme's login page. Without it, the logo is drawn there as a light "
                                             "silhouette.")
+    icon = models.ImageField(upload_to="brands/", blank=True,
+                             validators=[FileExtensionValidator(["png", "jpg", "jpeg", "webp"]), validate_logo_size,
+                                         validate_icon_shape],
+                             help_text="Square, at least 192 px (512 looks best), PNG, JPEG or WebP up to 1 MB: the "
+                                       "browser tab and the phone's home screen. Without it, the brand's initial on "
+                                       "its top bar's color.")
     accent = models.CharField(max_length=7, help_text="Links, buttons and selection in the light theme, e.g. #8c1b28.")
     accent_dark = models.CharField(max_length=7, help_text="The same in the dark theme: a light color, e.g. #c4a77d.")
     topbar = models.CharField(max_length=7, help_text="The bar at the top of every page, e.g. #4c1c24.")

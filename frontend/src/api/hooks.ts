@@ -536,8 +536,10 @@ export type BrandSave = BrandColors & {
   name: string;
   logo: File | null;
   logo_dark: File | null;
+  icon: File | null;
   remove_logo: boolean;
   remove_logo_dark: boolean;
+  remove_icon: boolean;
 };
 
 function brandForm(save: BrandSave): FormData {
@@ -545,12 +547,14 @@ function brandForm(save: BrandSave): FormData {
   for (const key of ["name", "accent", "accent_dark", "topbar"] as const) form.append(key, save[key]);
   if (save.logo) form.append("logo", save.logo);
   if (save.logo_dark) form.append("logo_dark", save.logo_dark);
+  if (save.icon) form.append("icon", save.icon);
   form.append("remove_logo", String(save.remove_logo));
   form.append("remove_logo_dark", String(save.remove_logo_dark));
+  form.append("remove_icon", String(save.remove_icon));
   return form;
 }
 
-/** Save a brand's name, colors and logos; the app wears them at once when it's this host's brand. */
+/** Save a brand's name, colors, logos and icon; the app wears them at once when it's this host's brand. */
 export function useSaveBrand(id: number) {
   const client = useQueryClient();
   return useMutation({

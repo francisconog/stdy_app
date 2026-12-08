@@ -1,10 +1,10 @@
 # Portuguese (Brazil) messages of the stdy API. Update: makemessages, edit, compilemessages (backend/README.md).
-# 
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 18:48+0000\n"
+"POT-Creation-Date: 2026-12-08 19:19+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -88,8 +88,16 @@ msgstr ""
 "As etiquetas do tema escuro ficam difíceis de ler com esta cor de barra "
 "superior."
 
-msgid "The logo is larger than 1 MB."
-msgstr "O logotipo tem mais de 1 MB."
+msgid "This image is larger than 1 MB."
+msgstr "Esta imagem tem mais de 1 MB."
+
+#, python-format
+msgid "The icon must be square: this one is %(width)s × %(height)s px."
+msgstr "O ícone precisa ser quadrado: este tem %(width)s × %(height)s px."
+
+#, python-format
+msgid "The icon is too small: at least %(min)s × %(min)s px (512 looks best)."
+msgstr "O ícone é pequeno demais: pelo menos %(min)s × %(min)s px (512 fica melhor)."
 
 msgid "A host name in lower case, without port or path, e.g. amanda.localhost."
 msgstr ""

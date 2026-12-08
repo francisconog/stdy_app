@@ -427,6 +427,7 @@ Every edition has a `license`; a question can override it (`question.license`). 
 | `name` | varchar | Shown in the top bar, the tab title and the login page |
 | `logo` | file, empty allowed | `brands/<file>` under `MEDIA_ROOT`: PNG, JPEG or WebP up to 1 MB, served by `GET /api/brand/logo` |
 | `logo_dark` | file, empty allowed | The logo in light colors, for the top bar (always dark) and the dark theme's login page; the same rules, served by `GET /api/brand/logo-dark`; only with `logo`. Without it the frontend draws the logo as a light silhouette |
+| `icon` | file, empty allowed | Square, at least 192 px; the same formats and size; the browser tab, the home screen and the manifest (`GET /api/brand/icon`). Without it, the brand's initial drawn on its top bar's color (`brands/icons.py`) |
 | `accent`, `accent_dark`, `topbar` | `#rrggbb` | Links and buttons in the light theme; the same in the dark theme; the top bar. Refused when text on them would be hard to read (`brands/colors.py`); the rest of the palette is derived |
 | `created_at`, `updated_at` | timestamp | `updated_at` versions the logo's URL |
 
@@ -458,9 +459,9 @@ The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` /
 
 | role | can do |
 |---|---|
-| anonymous | `GET /api/health`, `GET /api/brand` (+ its logos), `GET /api/auth/csrf`, `POST /api/auth/login`, and the admin's login page; nothing else |
+| anonymous | `GET /api/health`, `GET /api/brand` (+ its logos, icon and manifest), `GET /api/auth/csrf`, `POST /api/auth/login`, and the admin's login page; nothing else |
 | `student` (default) | Studies the decks an active access grant opens (a teacher's catalog, or one deck); owns their study data |
-| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students their catalog at a level (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students who studied the deck: 5 in production, 1 elsewhere), edit their brand's name, logos and colors (not its host or teachers); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
+| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students their catalog at a level (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students who studied the deck: 5 in production, 1 elsewhere), edit their brand's name, logos, icon and colors (not its host or teachers); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
 | `admin` | Everything (superuser), including users, revoking access, and all content (also editing any question in the app) |
 
 Who sees which question (`Question.objects.visible_to`, the single gate for the API, media files and study

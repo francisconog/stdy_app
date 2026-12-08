@@ -799,8 +799,8 @@ export interface paths {
         put?: never;
         /**
          * Save Brand
-         * @description Save the brand's name, colors and logos (a new file replaces one; `remove_*` takes it away). Checked like the
-         *     admin checks it: readable colors in both themes, images up to 1 MB.
+         * @description Save the brand's name, colors, logos and icon (a new file replaces one; `remove_*` takes it away). Checked
+         *     like the admin checks it: readable colors in both themes, images up to 1 MB, a square icon.
          */
         post: operations["teaching_api_save_brand"];
         delete?: never;
@@ -1111,6 +1111,11 @@ export interface components {
             palette: {
                 [key: string]: string;
             };
+            /**
+             * Icon Url
+             * @description The browser tab's and the home screen's icon: the one uploaded, or the brand's initial on its top bar's color
+             */
+            icon_url: string;
         };
         /**
          * ItemType
@@ -2285,6 +2290,11 @@ export interface components {
              * @description Its logo for dark backgrounds; null without one
              */
             logo_dark_url: string | null;
+            /**
+             * Icon Url
+             * @description The icon uploaded; null without one (the tab and the home screen then show its initial on the top bar's color)
+             */
+            icon_url: string | null;
             /** Accent */
             accent: string;
             /** Accent Dark */
@@ -2331,7 +2341,7 @@ export interface components {
             detail: string;
             /**
              * Fields
-             * @description What's wrong, by field (name, logo, logo_dark, accent, accent_dark, topbar)
+             * @description What's wrong, by field (name, logo, logo_dark, icon, accent, accent_dark, topbar)
              */
             fields: {
                 [key: string]: string;
@@ -3849,6 +3859,11 @@ export interface operations {
                      */
                     remove_logo_dark?: boolean;
                     /**
+                     * Remove Icon
+                     * @default false
+                     */
+                    remove_icon?: boolean;
+                    /**
                      * Logo
                      * Format: binary
                      */
@@ -3858,6 +3873,11 @@ export interface operations {
                      * Format: binary
                      */
                     logo_dark?: string;
+                    /**
+                     * Icon
+                     * Format: binary
+                     */
+                    icon?: string;
                 };
             };
         };

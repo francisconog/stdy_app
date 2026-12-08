@@ -547,6 +547,25 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 }
 .brand-preview-body p { margin: 0; }
 .sample-link { color: var(--accent); text-decoration: underline; }
+/* the icon's preview: a browser tab and a home-screen tile (the drawn initial mirrors brands/icons.py) */
+.icon-previews { display: flex; gap: 16px; align-items: end; flex-wrap: wrap; }
+.icon-tab {
+  display: flex; gap: 8px; align-items: center; max-width: 220px; padding: 6px 12px;
+  background: var(--card); border: 1px solid var(--border); border-bottom: none; border-radius: 8px 8px 0 0;
+  font-size: 0.85rem;
+}
+.icon-tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-tile { display: grid; gap: 4px; justify-items: center; width: 76px; font-size: 0.75rem; text-align: center; }
+.icon-tile span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-icon { display: block; object-fit: cover; }
+.icon-tab .brand-icon { width: 16px; height: 16px; border-radius: 3px; flex: none; }
+.icon-tile .brand-icon { width: 60px; height: 60px; border-radius: 14px; box-shadow: 0 1px 3px rgb(0 0 0 / 25%); }
+.brand-initial {
+  display: grid; place-items: center; font-weight: 700; line-height: 1;
+  background: var(--topbar-bg); color: var(--topbar-text);
+}
+.icon-tab .brand-initial { font-size: 10px; }
+.icon-tile .brand-initial { font-size: 33px; }
 .warn-note { color: var(--warn); font-size: 0.9rem; }
 .status-choice { border: 0; padding: 0; margin: 14px 0 0; display: grid; gap: 6px; min-width: 0; }
 .status-choice legend { font-weight: 500; font-size: 0.9rem; padding: 0; margin-bottom: 4px; }

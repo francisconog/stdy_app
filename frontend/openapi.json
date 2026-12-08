@@ -2580,7 +2580,7 @@
             }
           }
         },
-        "description": "Save the brand's name, colors and logos (a new file replaces one; `remove_*` takes it away). Checked like the\nadmin checks it: readable colors in both themes, images up to 1 MB.",
+        "description": "Save the brand's name, colors, logos and icon (a new file replaces one; `remove_*` takes it away). Checked\nlike the admin checks it: readable colors in both themes, images up to 1 MB, a square icon.",
         "tags": [
           "teaching"
         ],
@@ -2617,6 +2617,11 @@
                     "title": "Remove Logo Dark",
                     "type": "boolean"
                   },
+                  "remove_icon": {
+                    "default": false,
+                    "title": "Remove Icon",
+                    "type": "boolean"
+                  },
                   "logo": {
                     "format": "binary",
                     "title": "Logo",
@@ -2625,6 +2630,11 @@
                   "logo_dark": {
                     "format": "binary",
                     "title": "Logo Dark",
+                    "type": "string"
+                  },
+                  "icon": {
+                    "format": "binary",
+                    "title": "Icon",
                     "type": "string"
                   }
                 },
@@ -3229,13 +3239,19 @@
             "description": "CSS custom properties to set on <html>; empty: the platform's own look (styles.css)",
             "title": "Palette",
             "type": "object"
+          },
+          "icon_url": {
+            "description": "The browser tab's and the home screen's icon: the one uploaded, or the brand's initial on its top bar's color",
+            "title": "Icon Url",
+            "type": "string"
           }
         },
         "required": [
           "name",
           "logo_url",
           "logo_dark_url",
-          "palette"
+          "palette",
+          "icon_url"
         ],
         "title": "BrandOut",
         "type": "object"
@@ -6084,6 +6100,18 @@
             "description": "Its logo for dark backgrounds; null without one",
             "title": "Logo Dark Url"
           },
+          "icon_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The icon uploaded; null without one (the tab and the home screen then show its initial on the top bar's color)",
+            "title": "Icon Url"
+          },
           "accent": {
             "title": "Accent",
             "type": "string"
@@ -6111,6 +6139,7 @@
           "name",
           "logo_url",
           "logo_dark_url",
+          "icon_url",
           "accent",
           "accent_dark",
           "topbar",
@@ -6178,7 +6207,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "What's wrong, by field (name, logo, logo_dark, accent, accent_dark, topbar)",
+            "description": "What's wrong, by field (name, logo, logo_dark, icon, accent, accent_dark, topbar)",
             "title": "Fields",
             "type": "object"
           }

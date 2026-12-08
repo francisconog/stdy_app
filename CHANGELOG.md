@@ -8,6 +8,26 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-08
 
+### An icon and a manifest per brand (not committed)
+
+Every host now has an icon in the browser tab and on the phone's home screen, and a web app manifest:
+
+- a teacher uploads the icon on the brand page (or an admin, in the admin): square, at least 192 px, PNG, JPEG or
+  WebP up to 1 MB. The page previews it in a browser tab and on a home screen;
+- without one, the server draws the brand's initial on its top bar's color (`brands/icons.py`), and the
+  platform's own host gets its initial the same way;
+- "Add to Home Screen" installs the brand's app with its name, icon and colors, opening without the browser's
+  bar (`GET /api/brand/manifest`); the phone's browser bar takes the top bar's color (`theme-color`).
+
+`index.html` links `/api/brand/icon` and `/api/brand/manifest`, which answer by host; once the brand is known,
+the icon links take its versioned URL, so a new icon shows at once. Migration `brands 0003`.
+
+Why: no host had a favicon at all, and a student who saves a teacher's site on the phone should find the
+teacher's icon there, not a blank one. Drawing the initial keeps it automatic: every brand has an icon from the
+day it's created, without asking the teacher for an image. The manifest came now rather than with the offline
+study pack because it's cheap and per host; the service worker still waits for that step, so offline is still
+the answers' outbox.
+
 ### Owners edit their brand (`87fb572`)
 
 A teacher now edits their own brand in the teacher's area ("Your brand" / "Sua marca", `/teaching/brand`): the
