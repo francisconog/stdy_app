@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-07
 
-### Subscriptions by catalog and level (not committed)
+### Subscriptions by catalog and level (`6d18124`)
 
 A grant now gives either a teacher's catalog at a level or one deck, never both (a check constraint):
 
