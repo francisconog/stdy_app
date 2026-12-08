@@ -1,6 +1,6 @@
 """The teacher's area ("Professor(a)" in the app): a deck owner manages their flashcard decks: upload a new deck
 or preview and apply a new version (the deck's history keeps each one), rename, publish or archive, give
-students access, and see aggregate statistics.
+students their catalog at a level (every deck they own), and see aggregate statistics.
 
 Owners see only their own decks (anything else is a 404); admins see every deck. Revoking access stays with the
 admins (the admin site), as giving and revoking are kept apart until payments do both. Cards are browsed and
@@ -23,7 +23,7 @@ from content.decks import (UploadError, apply_version, cancel_version, package_p
                            upload_anki_deck)
 from audit.events import record
 from audit.models import Kind
-from content.models import AccessGrant, DeckStatus, DeckVersion, ExamEdition, ItemType, License
+from content.models import AccessGrant, DeckVersion, ExamEdition, ItemType, License
 from study.stats import user_tz
 from teaching.stats import deck_stats, students_of
 
@@ -60,7 +60,8 @@ class TeachingDeckOut(Schema):
     students_can_see: bool = SchemaField(description="Its license lets students with access see it (else only "
                                                      "the owner and admins do)")
     cards: int
-    students: int = SchemaField(description="Students with active access, the owner excluded")
+    students: int = SchemaField(description="Students with active access who have answered its cards, the owner "
+                                            "excluded")
     owner: str | None = SchemaField(description="The owner's name: admins see everyone's decks")
     imported_at: datetime
 
@@ -242,56 +243,80 @@ def package(request, deck_id: int, version_id: int):
     return FileResponse(path.open("rb"), as_attachment=True, filename=name, content_type="application/octet-stream")
 
 
-# --- students ------------------------------------------------------------------------------------------
-class StudentOut(Schema):
+# --- students: the teacher's catalog ---------------------------------------------------------------------
+class TeachingStudentOut(Schema):
     name: str
     username: str
+    level: Literal[1, 2, 3] = SchemaField(description="1 flashcards, 2 adds materials, 3 adds schedules: the "
+                                                      "highest of the student's active grants")
     since: datetime
-    expires_at: datetime | None
-    testing: bool = SchemaField(description="A test account's access (given by an admin)")
+    expires_at: datetime | None = SchemaField(description="When that level ends; null: no end")
+    teacher: str | None = SchemaField(description="Whose catalog: admins see every teacher's students")
 
 
-class StudentIn(Schema):
+class TeachingStudentIn(Schema):
     student: str = SchemaField(min_length=1, max_length=254, description="The student's exact username or e-mail")
+    level: Literal[1, 2, 3] = SchemaField(1, description="1 flashcards, 2 adds materials, 3 adds schedules")
     expires_at: date | None = SchemaField(None, description="Last day of access; empty: no end")
 
 
-def student_out(grant: AccessGrant) -> dict:
-    return {"name": grant.user.display_name, "username": grant.user.username, "since": grant.created_at,
-            "expires_at": grant.expires_at, "testing": grant.source == AccessGrant.Source.TESTING}
+def student_out(grant: AccessGrant, admin: bool) -> dict:
+    return {"name": grant.user.display_name, "username": grant.user.username, "level": grant.level,
+            "since": grant.created_at, "expires_at": grant.expires_at,
+            "teacher": grant.teacher.display_name if admin else None}
 
 
-@router.get("/teaching/decks/{deck_id}/students", response={200: list[StudentOut], 404: Error})
-def students(request, deck_id: int):
-    """Who has access (not what they studied: statistics are aggregate only)."""
-    deck = _deck(request, deck_id)
-    grants = (AccessGrant.objects.active().filter(edition=deck).exclude(user_id=deck.owner_id)
-              .select_related("user").order_by("-created_at"))
-    return Status(200, [student_out(g) for g in grants])
+def _highest(grants) -> list[AccessGrant]:
+    """One per student and catalog: their highest level (the latest end among grants at it). An upgrade is a new
+    grant at the higher level, so the lower one may still be active."""
+    def rank(g: AccessGrant):  # the level, then no end, then the latest end
+        return g.level, g.expires_at is None, g.expires_at or g.created_at
+
+    best: dict[tuple[int, int], AccessGrant] = {}
+    for g in grants:
+        key = (g.user_id, g.teacher_id)
+        if key not in best or rank(g) > rank(best[key]):
+            best[key] = g
+    return sorted(best.values(), key=lambda g: g.created_at, reverse=True)
 
 
-@router.post("/teaching/decks/{deck_id}/students", response={201: StudentOut, 404: Error, 422: Error})
-def add_student(request, deck_id: int, data: StudentIn):
-    deck = _deck(request, deck_id)
-    if deck.status == DeckStatus.ARCHIVED:
-        return Status(422, {"detail": _("An archived deck takes no new students.")})
+@router.get("/teaching/students", response={200: list[TeachingStudentOut], 403: Error})
+def students(request):
+    """Who has the teacher's catalog, and at which level (not what they studied: statistics are aggregate only).
+    Admins see every teacher's students."""
+    if not is_teacher(request.user):
+        return Status(403, {"detail": _("Only teachers have decks to manage.")})
+    grants = AccessGrant.objects.active().filter(teacher__isnull=False).select_related("user", "teacher")
+    if not request.user.is_superuser:
+        grants = grants.filter(teacher=request.user)
+    return Status(200, [student_out(g, request.user.is_superuser) for g in _highest(grants)])
+
+
+@router.post("/teaching/students", response={201: TeachingStudentOut, 403: Error, 422: Error})
+def add_student(request, data: TeachingStudentIn):
+    """Give a student the teacher's catalog at a level: every deck she owns (decks published later included).
+    A higher level than the student has is an upgrade, given as a new grant."""
+    if not request.user.is_owner:
+        return Status(403, {"detail": _("Only a deck owner has a catalog: admins give access in the admin.")})
     value = data.student.strip()
     user = get_user_model().objects.filter(Q(username=value) | Q(email__iexact=value), is_active=True).first()
     if user is None:
         return Status(422, {"detail": _("No active account with that username or e-mail.")})
-    if user.pk == deck.owner_id:
-        return Status(422, {"detail": _("That's the deck's owner.")})
-    if AccessGrant.objects.active().filter(user=user, edition=deck).exists():
-        return Status(422, {"detail": _("%(name)s already has access to this deck.") % {"name": user.username}})
+    if user.pk == request.user.pk:
+        return Status(422, {"detail": _("That's your own account.")})
+    if AccessGrant.objects.active().filter(user=user, teacher=request.user, level__gte=data.level).exists():
+        return Status(422, {"detail": _("%(name)s already has your catalog at this level or above.")
+                            % {"name": user.username}})
     expires_at = None
     if data.expires_at:
         expires_at = datetime.combine(data.expires_at, time.max, tzinfo=user_tz(request.user))
         if expires_at <= timezone.now():
             return Status(422, {"detail": _("The end date must be in the future.")})
-    grant = AccessGrant.objects.create(user=user, edition=deck, granted_by=request.user, expires_at=expires_at)
-    record(Kind.GRANT_GIVEN, request, grant=grant.pk, deck=deck.pk, name=str(deck), student=user.username,
-           expires_at=expires_at, via="teacher's area")
-    return Status(201, student_out(grant))
+    grant = AccessGrant.objects.create(user=user, teacher=request.user, level=data.level, granted_by=request.user,
+                                       expires_at=expires_at)
+    record(Kind.GRANT_GIVEN, request, grant=grant.pk, catalog=request.user.pk, name=grant.target, level=data.level,
+           student=user.username, expires_at=expires_at, via="teacher's area")
+    return Status(201, student_out(grant, False))
 
 
 # --- statistics ----------------------------------------------------------------------------------------

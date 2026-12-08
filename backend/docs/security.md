@@ -20,8 +20,8 @@ from it in `User.save`):
 
 - **admin**: superuser; everything, including users and revoking access;
 - **owner** (content owner): admin access limited to their own decks: upload, rename, publish/archive,
-  view their cards, give students access (never revoke it);
-- **student** (the default): studies the decks they've been given access to; no admin access.
+  view their cards, give students their catalog at a level or one deck (never revoke it);
+- **student** (the default): studies the decks they've been given access to (a teacher's catalog, or one deck); no admin access.
 
 ## Risk scale
 
@@ -69,11 +69,15 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   - logged out or deactivated: nothing;
   - admin: everything;
   - owner: their own decks (any license, any status);
-  - anyone else: decks they have an active `AccessGrant` for (not revoked, not expired), unless the deck is a
-    draft that was never published, and only questions whose license may be shown to others. **A normal grant never unlocks `private`
-    content**, so a mistaken grant on a GRE edition shows nothing.
+  - anyone else: decks an active `AccessGrant` (not revoked, not expired) opens, to the deck itself or to its
+    owner's catalog (every deck the teacher owns, at any level; through a catalog an archived deck stays only
+    for those who answered one of its cards), unless the deck is a draft that was never published, and only questions whose license may be shown to others. **A normal grant never unlocks `private`
+    content**, so a mistaken grant on a GRE edition shows nothing. A grant names exactly one deck or one
+    catalog (a check constraint, `grant_deck_or_catalog`); a deck's grant is flashcards only (level 1), and the
+    owners' forms only offer their own catalog and decks.
   - the one exception, a **testing** grant (`AccessGrant.Source.TESTING`): it shows the deck whatever its
-    license, for test accounts (`teste`). Only admins can give one: it isn't in the owners' form, and
+    license, for test accounts (`teste`), and only per deck (a check constraint, `testing_grant_per_deck`).
+    Only admins can give one: it isn't in the owners' form, and
     `AccessGrant.save` refuses one given by a non-admin; the command line (`grant_access --testing`) is admin
     access too. **Testing grants don't exist in production** (`settings.TESTING_GRANTS`, from `APP_ENV`): they
     can't be given there, and any that arrive with copied data open nothing ([environments.md](environments.md)).
@@ -96,14 +100,20 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   (`test_only_the_decks_owner_and_admins_edit_questions`).
 - **The teacher's area** (`teaching/api.py`): every deck endpoint looks the deck up among the user's own
   (`my_decks`: admins see all), so another owner's deck is a 404, never a 403 that confirms it exists. Owners
-  give access, never revoke it. The per-deck endpoints don't check the role again: an owner demoted to student
+  give their catalog at a level (`/api/teaching/students`: owners only, to their own catalog; the list is
+  their own students, admins see everyone's), never revoke it. The per-deck endpoints don't check the role
+  again: an owner demoted to student
   keeps managing the decks they still own. Accepted: teachers are few and known personally, and a demotion
   must never take a deck away from its students. Statistics are aggregates over the deck's students and are empty below
-  `TEACHING_MIN_STUDENTS` (5 in production): with fewer, totals would describe identifiable people. No endpoint
+  `TEACHING_MIN_STUDENTS` (5 in production): with fewer, totals would describe identifiable people. A deck's
+  students are those with access who answered its cards (`students_of`): every subscriber of a catalog has
+  access to every deck in it, so counting access would let the minimum be met by people the totals say
+  nothing about. No endpoint
   gives an owner one student's answers (`tests/test_teaching.py`). A deck's versions are looked up among
   that deck's (`_version`), so another owner's version, its preview or its package is a 404 too
   (`test_a_new_version_is_previewed_then_applied_and_kept`).
-- **Tests**: `tests/test_access.py` (`test_visibility`, `test_testing_grants_show_private_content_and_only_admins_give_them`, `test_api_hides_other_decks`,
+- **Tests**: `tests/test_access.py` (`test_visibility`, `test_a_catalog_grant_opens_every_deck_of_its_teacher`,
+  `test_a_grant_is_to_one_deck_or_one_catalog`, `test_testing_grants_show_private_content_and_only_admins_give_them`, `test_api_hides_other_decks`,
   `test_default_explanation_is_edited_by_the_decks_owner`), `tests/test_api.py` (licensing, other users'
   sessions, explanations).
 
@@ -129,7 +139,8 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   - Decks (`ExamEditionAdmin`): view, rename, publish/archive, set the board (exam, edition and license are
     read-only; the owner isn't shown), upload;
   - Cards (`QuestionAdmin`): view only;
-  - Access (`AccessGrantAdmin`): view their decks' grants and **add** grants; no change, delete or the
+  - Access (`AccessGrantAdmin`): view the grants to their catalog and their decks and **add** grants (no deck
+    chosen: their catalog at a level; a deck: flashcards only); no change, delete or the
     "Revoke access" action (admins only). They search their grants by username only, never by e-mail, which
     would confirm a student's address.
 - Everything else (users, taxonomy, labels, study data, ...) uses Django's permissions, which owners don't
@@ -140,7 +151,8 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 - List filters that would list every deck (by edition) are replaced for owners, so deck names of other owners
   don't leak through the sidebar.
 - Owners pick students by **exact** username or e-mail (`OwnerGrantForm`, and `add_student` in
-  `teaching/api.py`); they can't browse the user list.
+  `teaching/api.py`); they can't browse the user list. `tests/test_teaching.py`
+  (`test_giving_access_to_the_catalog`) covers the catalog: another teacher's list, admins, students.
 - **Students are never cut off** by what happens to a deck or its teacher: a deck moved back to draft after
   being published stays open to its students, marked as being revised (`ExamEdition.published_at`); archived,
   it takes nobody new; a demoted or deactivated teacher's decks stay open; a deck with access grants can't be

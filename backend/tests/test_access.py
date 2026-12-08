@@ -106,6 +106,65 @@ def test_visibility(world):
     assert visible(users["ana"]) == set()  # deactivated: nothing
 
 
+def test_a_catalog_grant_opens_every_deck_of_its_teacher(world):
+    """A subscription to a teacher's catalog, like a streaming catalog: every deck she owns, decks published later
+    included; never another teacher's, a draft never published or private content; an archived deck only for
+    those who studied it."""
+    users, decks, _ = world
+    stu, ana = users["stu"], users["ana"]
+    grant = AccessGrant.objects.create(user=stu, teacher=ana, level=AccessGrant.Level.SCHEDULES)
+    assert visible(stu) == {"penal"}
+    cards = Exam.objects.get(slug="anki_cards")
+    later = deck(cards, "processo", ana)  # published after the subscription
+    draft = deck(cards, "rascunho", ana, status=DeckStatus.DRAFT)
+    deck(cards, "segredo", ana, license=License.PRIVATE)
+    assert visible(stu) == {"penal", "processo"}
+    draft.status = DeckStatus.PUBLISHED
+    draft.save()
+    assert visible(stu) == {"penal", "processo", "rascunho"}
+
+    # archived: kept by a subscriber who answered one of its cards, not shown to the others
+    from study.models import Attempt
+    ExamEdition.objects.filter(pk__in=[decks["ana"].pk, later.pk]).update(status=DeckStatus.ARCHIVED)
+    Attempt.objects.create(user=stu, question=decks["ana"].questions.first(), response="A", is_correct=True)
+    assert visible(stu) == {"penal", "rascunho"}
+    newcomer = User.objects.create_user("newcomer", password="pw")
+    AccessGrant.objects.create(user=newcomer, teacher=ana)
+    assert visible(newcomer) == {"rascunho"}
+    AccessGrant.objects.create(user=newcomer, edition=later)  # a deck's own grant keeps the old rule
+    assert visible(newcomer) == {"rascunho", "processo"}
+
+    AccessGrant.objects.filter(pk=grant.pk).update(expires_at=timezone.now() - timedelta(minutes=1))
+    assert visible(stu) == set()  # expired
+    AccessGrant.objects.filter(pk=grant.pk).update(expires_at=None, revoked_at=timezone.now())
+    assert visible(stu) == set()  # revoked
+
+
+def test_a_grant_is_to_one_deck_or_one_catalog(world):
+    from django.db import IntegrityError, transaction
+    users, decks, _ = world
+    stu, ana = users["stu"], users["ana"]
+    for bad in ({}, {"edition": decks["ana"], "teacher": ana},
+                {"edition": decks["ana"], "level": AccessGrant.Level.MATERIALS},  # a deck is flashcards only
+                {"teacher": ana, "source": AccessGrant.Source.TESTING}):  # testing access is per deck
+        with pytest.raises(IntegrityError), transaction.atomic():
+            AccessGrant.objects.create(user=stu, **bad)
+
+
+def test_grant_access_gives_a_catalog(world):
+    from django.core.management import CommandError, call_command
+    users, _, _ = world
+    call_command("grant_access", user="stu", catalog="ana", level=2)
+    grant = AccessGrant.objects.get(user=users["stu"])
+    assert (grant.teacher, grant.level, grant.edition) == (users["ana"], 2, None)
+    call_command("grant_access", user="stu", catalog="ana")  # already above: nothing new
+    assert AccessGrant.objects.count() == 1
+    with pytest.raises(CommandError):
+        call_command("grant_access", user="stu", catalog="stu")  # not a content owner
+    with pytest.raises(CommandError):
+        call_command("grant_access", user="stu", exam=["anki_cards"], level=2)  # a deck is flashcards only
+
+
 def test_api_hides_other_decks(world):
     users, decks, _ = world
     ana, stu = client_for(users["ana"]), client_for(users["stu"])
@@ -187,6 +246,19 @@ def test_owner_can_give_access_but_not_revoke_it(world):
     r = ana.post("/admin/content/accessgrant/add/", {"student": "nobody", "edition": decks["ana"].pk})
     assert "No active account" in r.content.decode()
 
+    # no deck: her catalog, at a level; a deck with a level above flashcards is refused
+    r = ana.post("/admin/content/accessgrant/add/", {"student": "stu", "edition": decks["ana"].pk, "level": 2})
+    assert "flashcards only" in r.content.decode()
+    r = ana.post("/admin/content/accessgrant/add/", {"student": "stu", "level": 2})
+    assert r.status_code == 302
+    catalog = AccessGrant.objects.get(teacher__isnull=False)
+    assert (catalog.user, catalog.teacher, catalog.level, catalog.granted_by) == (users["stu"], users["ana"], 2,
+                                                                                users["ana"])
+    r = ana.post("/admin/content/accessgrant/add/", {"student": "stu", "level": 1})
+    assert "already has your catalog" in r.content.decode()
+    assert client_for(users["bia"]).get("/admin/content/accessgrant/").context["cl"].result_count == 0
+    catalog.delete()
+
     # her grants are searched by username, never by e-mail: she doesn't see students' addresses
     def found(client, q):
         return client.get("/admin/content/accessgrant/", {"q": q}).context["cl"].result_count
@@ -217,7 +289,7 @@ def test_revoking_in_the_edit_form_says_who_did_it(world):
     users, decks, _ = world
     grant = AccessGrant.objects.create(user=users["stu"], edition=decks["ana"])
     admin = client_for(users["admin"])
-    form = {"user": users["stu"].pk, "edition": decks["ana"].pk, "source": "manual",
+    form = {"user": users["stu"].pk, "edition": decks["ana"].pk, "teacher": "", "level": 1, "source": "manual",
             "expires_at_0": "", "expires_at_1": "", "revoked_at_0": "2026-01-01", "revoked_at_1": "10:00:00"}
     assert admin.post(f"/admin/content/accessgrant/{grant.pk}/change/", form).status_code == 302
     grant.refresh_from_db()

@@ -704,7 +704,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/teaching/decks/{deck_id}/students": {
+    "/api/teaching/students": {
         parameters: {
             query?: never;
             header?: never;
@@ -713,11 +713,16 @@ export interface paths {
         };
         /**
          * Students
-         * @description Who has access (not what they studied: statistics are aggregate only).
+         * @description Who has the teacher's catalog, and at which level (not what they studied: statistics are aggregate only).
+         *     Admins see every teacher's students.
          */
         get: operations["teaching_api_students"];
         put?: never;
-        /** Add Student */
+        /**
+         * Add Student
+         * @description Give a student the teacher's catalog at a level: every deck she owns (decks published later included).
+         *     A higher level than the student has is an upgrade, given as a new grant.
+         */
         post: operations["teaching_api_add_student"];
         delete?: never;
         options?: never;
@@ -1897,7 +1902,7 @@ export interface components {
             cards: number;
             /**
              * Students
-             * @description Students with active access, the owner excluded
+             * @description Students with active access who have answered its cards, the owner excluded
              */
             students: number;
             /**
@@ -2040,32 +2045,48 @@ export interface components {
              */
             removed: number;
         };
-        /** StudentOut */
-        StudentOut: {
+        /** TeachingStudentOut */
+        TeachingStudentOut: {
             /** Name */
             name: string;
             /** Username */
             username: string;
             /**
+             * Level
+             * @description 1 flashcards, 2 adds materials, 3 adds schedules: the highest of the student's active grants
+             * @enum {integer}
+             */
+            level: 1 | 2 | 3;
+            /**
              * Since
              * Format: date-time
              */
             since: string;
-            /** Expires At */
+            /**
+             * Expires At
+             * @description When that level ends; null: no end
+             */
             expires_at: string | null;
             /**
-             * Testing
-             * @description A test account's access (given by an admin)
+             * Teacher
+             * @description Whose catalog: admins see every teacher's students
              */
-            testing: boolean;
+            teacher: string | null;
         };
-        /** StudentIn */
-        StudentIn: {
+        /** TeachingStudentIn */
+        TeachingStudentIn: {
             /**
              * Student
              * @description The student's exact username or e-mail
              */
             student: string;
+            /**
+             * Level
+             * @description 1 flashcards, 2 adds materials, 3 adds schedules
+             * @default 1
+             * @enum {integer}
+             */
+            level: 1 | 2 | 3;
             /**
              * Expires At
              * @description Last day of access; empty: no end
@@ -3465,9 +3486,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                deck_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -3478,11 +3497,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StudentOut"][];
+                    "application/json": components["schemas"]["TeachingStudentOut"][];
                 };
             };
-            /** @description Not Found */
-            404: {
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3496,14 +3515,12 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                deck_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StudentIn"];
+                "application/json": components["schemas"]["TeachingStudentIn"];
             };
         };
         responses: {
@@ -3513,11 +3530,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StudentOut"];
+                    "application/json": components["schemas"]["TeachingStudentOut"];
                 };
             };
-            /** @description Not Found */
-            404: {
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

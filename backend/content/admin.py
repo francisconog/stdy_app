@@ -264,17 +264,23 @@ class LabelAdmin(admin.ModelAdmin):
 
 
 class OwnerGrantForm(forms.ModelForm):
-    """For owners: the student by exact username or e-mail (owners can't browse the user list), and only their
-    own decks that aren't archived."""
+    """For owners: the student by exact username or e-mail (owners can't browse the user list), and either their
+    whole catalog at a level (no deck chosen) or one of their own decks that isn't archived."""
     student = forms.CharField(help_text="The student's exact username or e-mail.")
 
     class Meta:
         model = AccessGrant
-        fields = ["student", "edition", "expires_at"]
+        fields = ["student", "edition", "level", "expires_at"]
+        help_texts = {"edition": "Empty: your whole catalog, at the level below. One deck: flashcards only."}
 
     def __init__(self, *args, owner, **kwargs):
         super().__init__(*args, **kwargs)
+        self.owner = owner
         self.fields["edition"].queryset = ExamEdition.objects.filter(owner=owner).exclude(status=DeckStatus.ARCHIVED)
+        self.fields["level"].required = False  # empty: flashcards
+
+    def clean_level(self):
+        return self.cleaned_data.get("level") or AccessGrant.Level.FLASHCARDS
 
     def clean_student(self):
         value = self.cleaned_data["student"].strip()
@@ -285,9 +291,17 @@ class OwnerGrantForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        user, edition = data.get("student"), data.get("edition")
-        if user and edition and AccessGrant.objects.active().filter(user=user, edition=edition).exists():
+        user, edition, level = data.get("student"), data.get("edition"), data.get("level")
+        if edition is None:  # her catalog
+            self.instance.teacher = self.owner
+        elif level and level != AccessGrant.Level.FLASHCARDS:
+            raise forms.ValidationError("One deck's access is flashcards only: leave the deck empty to give your "
+                                        "catalog at a level.")
+        active = AccessGrant.objects.active().filter(user=user)
+        if user and edition and active.filter(edition=edition).exists():
             raise forms.ValidationError(f"{user} already has access to {edition}.")
+        if user and edition is None and level and active.filter(teacher=self.owner, level__gte=level).exists():
+            raise forms.ValidationError(f"{user} already has your catalog at this level or above.")
         return data
 
     def save(self, commit=True):
@@ -297,16 +311,29 @@ class OwnerGrantForm(forms.ModelForm):
 
 @admin.register(AccessGrant)
 class AccessGrantAdmin(OwnerScoped, admin.ModelAdmin):
-    """Who has access to which deck. Owners may give access to their decks; only admins revoke it (or change or
-    delete grants)."""
-    owner_lookup = "edition__owner"
-    list_display = ["user", "edition", "source", "granted_by", "created_at", "expires_at", "revoked_at", "active"]
-    list_filter = ["source", "edition", ("revoked_at", admin.EmptyFieldListFilter)]
-    owner_list_filter = ["source"]
+    """Who has access to which catalog or deck. Owners may give access to their catalog or one of their decks;
+    only admins revoke it (or change or delete grants)."""
+    list_display = ["user", "teacher", "edition", "level", "source", "granted_by", "created_at", "expires_at",
+                    "revoked_at", "active"]
+    list_filter = ["level", "source", ("teacher", admin.RelatedOnlyFieldListFilter), "edition",
+                   ("revoked_at", admin.EmptyFieldListFilter)]
+    owner_list_filter = ["level", "source"]
     search_fields = ["user__username", "user__email"]
     raw_id_fields = ["user"]
     readonly_fields = ["granted_by", "created_at", "revoked_by"]
     actions = ["revoke"]
+
+    def get_queryset(self, request):
+        """Owners: the grants to their catalog and to their decks."""
+        qs = admin.ModelAdmin.get_queryset(self, request)
+        if is_admin(request):
+            return qs
+        return qs.filter(Q(teacher=request.user) | Q(edition__owner=request.user)) if is_owner(request) else qs.none()
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "teacher":  # only content owners have a catalog
+            kwargs["queryset"] = get_user_model().objects.filter(role="owner")
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     @admin.display(boolean=True)
     def active(self, obj):
@@ -333,7 +360,7 @@ class AccessGrantAdmin(OwnerScoped, admin.ModelAdmin):
     def get_fields(self, request, obj=None):
         if is_admin(request) or obj is not None:
             return super().get_fields(request, obj)
-        return ["student", "edition", "expires_at"]
+        return ["student", "edition", "level", "expires_at"]
 
     def get_readonly_fields(self, request, obj=None):
         if is_admin(request) or obj is None:
@@ -355,7 +382,8 @@ class AccessGrantAdmin(OwnerScoped, admin.ModelAdmin):
             obj.revoked_by = request.user if obj.revoked_at else None
         super().save_model(request, obj, form, change)
         if not change:
-            self._event(Kind.GRANT_GIVEN, request, obj, expires_at=obj.expires_at, source=obj.source)
+            self._event(Kind.GRANT_GIVEN, request, obj, expires_at=obj.expires_at, source=obj.source,
+                        level=obj.level)
         elif "revoked_at" in form.changed_data and obj.revoked_at:
             self._event(Kind.GRANT_REVOKED, request, obj)
 
@@ -364,20 +392,20 @@ class AccessGrantAdmin(OwnerScoped, admin.ModelAdmin):
         super().delete_model(request, obj)
 
     def delete_queryset(self, request, queryset):
-        for grant in queryset.select_related("user", "edition"):
+        for grant in queryset.select_related("user", "edition", "teacher"):
             self._event(Kind.GRANT_REVOKED, request, grant, deleted=True)
         super().delete_queryset(request, queryset)
 
     @staticmethod
     def _event(kind, request, grant, **detail):
-        record(kind, request, grant=grant.pk, deck=grant.edition_id, name=str(grant.edition),
+        record(kind, request, grant=grant.pk, deck=grant.edition_id, catalog=grant.teacher_id, name=grant.target,
                student=grant.user.username, via="admin", **detail)
 
     @admin.action(description="Revoke access")
     def revoke(self, request, queryset):
         if not is_admin(request):
             raise PermissionDenied
-        active = list(queryset.filter(revoked_at__isnull=True).select_related("user", "edition"))
+        active = list(queryset.filter(revoked_at__isnull=True).select_related("user", "edition", "teacher"))
         n = AccessGrant.objects.filter(pk__in=[g.pk for g in active]).update(revoked_at=timezone.now(),
                                                                            revoked_by=request.user)
         for grant in active:

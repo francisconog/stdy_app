@@ -1,10 +1,10 @@
 # Portuguese (Brazil) messages of the stdy API. Update: makemessages, edit, compilemessages (backend/README.md).
-#
+# 
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 12:23+0000\n"
+"POT-Creation-Date: 2026-12-08 01:34+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -57,6 +57,47 @@ msgstr "Este e-mail já é usado por outra conta."
 
 msgid "Wrong current password."
 msgstr "A senha atual está incorreta."
+
+msgid "Use a color like #8c1b28."
+msgstr "Use uma cor como #8c1b28."
+
+msgid ""
+"Too light: links and buttons in this color are hard to read on the light "
+"theme."
+msgstr ""
+"Clara demais: links e botões nesta cor ficam difíceis de ler no tema claro."
+
+msgid ""
+"Too dark: links and buttons in this color are hard to read on the dark theme."
+msgstr ""
+"Escura demais: links e botões nesta cor ficam difíceis de ler no tema escuro."
+
+msgid ""
+"The menu's text is hard to read on this color: pick a darker or a lighter "
+"one."
+msgstr ""
+"O texto do menu fica difícil de ler nesta cor: escolha uma mais escura ou "
+"mais clara."
+
+msgid "Labels in the light theme are hard to read with this pair of accents."
+msgstr ""
+"As etiquetas do tema claro ficam difíceis de ler com este par de destaques."
+
+msgid "Labels in the dark theme are hard to read with this top bar color."
+msgstr ""
+"As etiquetas do tema escuro ficam difíceis de ler com esta cor de barra "
+"superior."
+
+msgid "The logo is larger than 1 MB."
+msgstr "O logotipo tem mais de 1 MB."
+
+msgid "A host name in lower case, without port or path, e.g. amanda.localhost."
+msgstr ""
+"Um nome de host em minúsculas, sem porta nem caminho, por exemplo "
+"amanda.localhost."
+
+msgid "Add the logo first: this is its version for dark backgrounds."
+msgstr "Envie primeiro o logotipo: este é a versão dele para fundos escuros."
 
 msgid "Full name"
 msgstr "Nome completo"
@@ -246,7 +287,8 @@ msgid "This version was already applied."
 msgstr "Esta versão já foi aplicada."
 
 msgid "Another version was applied since this preview: upload this one again."
-msgstr "Outra versão foi aplicada depois desta conferência: envie esta de novo."
+msgstr ""
+"Outra versão foi aplicada depois desta conferência: envie esta de novo."
 
 msgid "The uploaded file is gone: upload the version again."
 msgstr "O arquivo enviado não está mais disponível: envie a versão de novo."
@@ -276,45 +318,24 @@ msgstr "Confirme que você tem os direitos para publicar este baralho."
 msgid "This version's file wasn't kept."
 msgstr "O arquivo desta versão não foi guardado."
 
-msgid "An archived deck takes no new students."
-msgstr "Um baralho arquivado não recebe novos alunos."
+msgid "Only a deck owner has a catalog: admins give access in the admin."
+msgstr "Só quem é dono de baralhos tem um catálogo: administradores dão acesso pelo admin."
 
 msgid "No active account with that username or e-mail."
 msgstr "Nenhuma conta ativa com esse usuário ou e-mail."
 
-msgid "That's the deck's owner."
-msgstr "Essa é a conta dona do baralho."
+msgid "That's your own account."
+msgstr "Essa é a sua própria conta."
 
 #, python-format
-msgid "%(name)s already has access to this deck."
-msgstr "%(name)s já tem acesso a este baralho."
+msgid "%(name)s already has your catalog at this level or above."
+msgstr "%(name)s já tem o seu catálogo neste nível ou acima."
 
 msgid "The end date must be in the future."
 msgstr "A data final deve ser no futuro."
 
-msgid "Use a color like #8c1b28."
-msgstr "Use uma cor como #8c1b28."
+#~ msgid "An archived deck takes no new students."
+#~ msgstr "Um baralho arquivado não recebe novos alunos."
 
-msgid "Too light: links and buttons in this color are hard to read on the light theme."
-msgstr "Clara demais: links e botões nesta cor ficam difíceis de ler no tema claro."
-
-msgid "Too dark: links and buttons in this color are hard to read on the dark theme."
-msgstr "Escura demais: links e botões nesta cor ficam difíceis de ler no tema escuro."
-
-msgid "The menu's text is hard to read on this color: pick a darker or a lighter one."
-msgstr "O texto do menu fica difícil de ler nesta cor: escolha uma mais escura ou mais clara."
-
-msgid "Labels in the light theme are hard to read with this pair of accents."
-msgstr "As etiquetas do tema claro ficam difíceis de ler com este par de destaques."
-
-msgid "Labels in the dark theme are hard to read with this top bar color."
-msgstr "As etiquetas do tema escuro ficam difíceis de ler com esta cor de barra superior."
-
-msgid "The logo is larger than 1 MB."
-msgstr "O logotipo tem mais de 1 MB."
-
-msgid "Add the logo first: this is its version for dark backgrounds."
-msgstr "Envie primeiro o logotipo: este é a versão dele para fundos escuros."
-
-msgid "A host name in lower case, without port or path, e.g. amanda.localhost."
-msgstr "Um nome de host em minúsculas, sem porta nem caminho, por exemplo amanda.localhost."
+#~ msgid "That's the deck's owner."
+#~ msgstr "Essa é a conta dona do baralho."

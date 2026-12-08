@@ -16,7 +16,7 @@ import { ExamsPage } from "./pages/ExamsPage";
 import { FlashcardsPage } from "./pages/FlashcardsPage";
 import { QuestionPage } from "./pages/QuestionPage";
 import { StudyPage } from "./pages/StudyPage";
-import { TeachingDeckPage, TeachingPage } from "./pages/TeachingPage";
+import { TeachingDeckPage, TeachingPage, TeachingStudentsPage } from "./pages/TeachingPage";
 import "./styles.css";
 
 const queryClient = new QueryClient({
@@ -50,6 +50,7 @@ const router = createBrowserRouter([
           { path: "questions/:uid", element: <QuestionPage /> },
           { path: "study/:sessionId", element: <StudyPage /> },
           { path: "teaching", element: <TeachingPage /> },
+          { path: "teaching/students", element: <TeachingStudentsPage /> },
           { path: "teaching/:deckId", element: <TeachingDeckPage /> },
         ],
       },

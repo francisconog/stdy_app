@@ -2286,21 +2286,11 @@
         ]
       }
     },
-    "/api/teaching/decks/{deck_id}/students": {
+    "/api/teaching/students": {
       "get": {
         "operationId": "teaching_api_students",
         "summary": "Students",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "deck_id",
-            "schema": {
-              "title": "Deck Id",
-              "type": "integer"
-            },
-            "required": true
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "OK",
@@ -2308,7 +2298,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/StudentOut"
+                    "$ref": "#/components/schemas/TeachingStudentOut"
                   },
                   "title": "Response",
                   "type": "array"
@@ -2316,8 +2306,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -2327,7 +2317,7 @@
             }
           }
         },
-        "description": "Who has access (not what they studied: statistics are aggregate only).",
+        "description": "Who has the teacher's catalog, and at which level (not what they studied: statistics are aggregate only).\nAdmins see every teacher's students.",
         "tags": [
           "teaching"
         ],
@@ -2340,30 +2330,20 @@
       "post": {
         "operationId": "teaching_api_add_student",
         "summary": "Add Student",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "deck_id",
-            "schema": {
-              "title": "Deck Id",
-              "type": "integer"
-            },
-            "required": true
-          }
-        ],
+        "parameters": [],
         "responses": {
           "201": {
             "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StudentOut"
+                  "$ref": "#/components/schemas/TeachingStudentOut"
                 }
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -2383,6 +2363,7 @@
             }
           }
         },
+        "description": "Give a student the teacher's catalog at a level: every deck she owns (decks published later included).\nA higher level than the student has is an upgrade, given as a new grant.",
         "tags": [
           "teaching"
         ],
@@ -2390,7 +2371,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StudentIn"
+                "$ref": "#/components/schemas/TeachingStudentIn"
               }
             }
           },
@@ -5137,7 +5118,7 @@
             "type": "integer"
           },
           "students": {
-            "description": "Students with active access, the owner excluded",
+            "description": "Students with active access who have answered its cards, the owner excluded",
             "title": "Students",
             "type": "integer"
           },
@@ -5435,7 +5416,7 @@
         "title": "VersionCounts",
         "type": "object"
       },
-      "StudentOut": {
+      "TeachingStudentOut": {
         "properties": {
           "name": {
             "title": "Name",
@@ -5444,6 +5425,16 @@
           "username": {
             "title": "Username",
             "type": "string"
+          },
+          "level": {
+            "description": "1 flashcards, 2 adds materials, 3 adds schedules: the highest of the student's active grants",
+            "enum": [
+              1,
+              2,
+              3
+            ],
+            "title": "Level",
+            "type": "integer"
           },
           "since": {
             "format": "date-time",
@@ -5460,25 +5451,34 @@
                 "type": "null"
               }
             ],
+            "description": "When that level ends; null: no end",
             "title": "Expires At"
           },
-          "testing": {
-            "description": "A test account's access (given by an admin)",
-            "title": "Testing",
-            "type": "boolean"
+          "teacher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose catalog: admins see every teacher's students",
+            "title": "Teacher"
           }
         },
         "required": [
           "name",
           "username",
+          "level",
           "since",
           "expires_at",
-          "testing"
+          "teacher"
         ],
-        "title": "StudentOut",
+        "title": "TeachingStudentOut",
         "type": "object"
       },
-      "StudentIn": {
+      "TeachingStudentIn": {
         "properties": {
           "student": {
             "description": "The student's exact username or e-mail",
@@ -5486,6 +5486,17 @@
             "minLength": 1,
             "title": "Student",
             "type": "string"
+          },
+          "level": {
+            "default": 1,
+            "description": "1 flashcards, 2 adds materials, 3 adds schedules",
+            "enum": [
+              1,
+              2,
+              3
+            ],
+            "title": "Level",
+            "type": "integer"
           },
           "expires_at": {
             "anyOf": [
@@ -5504,7 +5515,7 @@
         "required": [
           "student"
         ],
-        "title": "StudentIn",
+        "title": "TeachingStudentIn",
         "type": "object"
       },
       "DayCount": {

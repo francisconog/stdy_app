@@ -8,6 +8,38 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-07
 
+### Subscriptions by catalog and level (not committed)
+
+A grant now gives either a teacher's catalog at a level or one deck, never both (a check constraint):
+
+- **the catalog**, like a streaming one: every deck the teacher owns, including decks she publishes later.
+  Level 1 is the flashcards; level 2 adds her materials and level 3 her study schedules, which don't exist yet,
+  so for now every level opens the same decks;
+- **one deck**, flashcards only: testing access and gifts. Testing access stays per deck.
+
+Through a catalog, an archived deck stays only for subscribers who answered one of its cards: nobody who studied
+it loses it, and new subscribers don't get a deck its teacher retired. A deck's own grant keeps the old rule.
+
+In the teacher's area, a new Students page replaces the Students section of each deck:
+
+- the teacher gives her catalog by username or e-mail, at a level, with an optional last day;
+- a higher level is an upgrade, given as a new grant, and the list shows each student at their highest level;
+- admins see every teacher's students, and give access in the admin.
+
+Elsewhere:
+
+- in the admin, an owner gives her catalog by leaving the deck empty, and a deck stays flashcards only;
+- `grant_access --catalog <teacher> --level N` does the same from the command line;
+- a deck's statistics count its students as those with access who answered it.
+
+Migration `0014`.
+
+**Why.** Students will subscribe to a teacher's whole catalog in three levels (decided today). The thing sold has
+to have its final shape before payments are built, and before the private beta puts real students' grants on
+production: changing it afterwards would mean converting every grant. A subscriber has access to every deck in
+the catalog, so counting access would let a deck reach the statistics minimum with students who never opened it,
+and the totals would describe the few who did.
+
 ### Grants and decks in the admin (`2e2a42c`)
 
 Three fixes the docs audit found:

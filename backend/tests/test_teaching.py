@@ -43,10 +43,8 @@ def test_decks_are_the_owners_own(world):
     assert stu.get("/api/teaching/decks").status_code == 403
 
     other = decks["bia"].pk
-    for url in (f"/api/teaching/decks/{other}/students", f"/api/teaching/decks/{other}/stats"):
-        assert ana.get(url).status_code == 404
+    assert ana.get(f"/api/teaching/decks/{other}/stats").status_code == 404
     assert patch(ana, f"/api/teaching/decks/{other}", {"title": "Mine now"}).status_code == 404
-    assert post(ana, f"/api/teaching/decks/{other}/students", {"student": "stu"}).status_code == 404
     assert ExamEdition.objects.get(pk=other).title == "Civil"
 
     r = patch(ana, f"/api/teaching/decks/{decks['ana'].pk}", {"title": " Direito Penal ", "status": "draft"}).json()
@@ -55,27 +53,48 @@ def test_decks_are_the_owners_own(world):
     assert patch(bia, f"/api/teaching/decks/{decks['ana'].pk}", {"status": "archived"}).status_code == 404
 
 
-def test_giving_access(world):
+def test_giving_access_to_the_catalog(world):
+    """The teacher gives her catalog (every deck she owns) at a level; a higher level is an upgrade, given as a new
+    grant, and the list shows each student once, at their highest level."""
     users, decks, _ = world
-    ana = client_for(users["ana"])
-    url = f"/api/teaching/decks/{decks['ana'].pk}/students"
+    ana, bia = client_for(users["ana"]), client_for(users["bia"])
+    url = "/api/teaching/students"
     assert post(ana, url, {"student": "nobody"}).json() == {"detail": "No active account with that username or e-mail."}
-    assert post(ana, url, {"student": "ana"}).status_code == 422  # herself
+    assert post(ana, url, {"student": "ana"}).json() == {"detail": "That's your own account."}
+    assert post(ana, url, {"student": "stu", "level": 4}).status_code == 422
     past = (date.today() - timedelta(days=2)).isoformat()
     assert post(ana, url, {"student": "stu", "expires_at": past}).json() == {
         "detail": "The end date must be in the future."}
 
-    r = post(ana, url, {"student": "STU@example.com", "expires_at": (date.today() + timedelta(days=30)).isoformat()})
-    assert r.status_code == 201 and r.json()["username"] == "stu" and r.json()["expires_at"]
-    grant = AccessGrant.objects.get(user=users["stu"], edition=decks["ana"])
-    assert grant.granted_by == users["ana"] and grant.source == AccessGrant.Source.MANUAL
-    assert post(ana, url, {"student": "stu"}).json() == {"detail": "stu already has access to this deck."}
-    assert [s["username"] for s in ana.get(url).json()] == ["stu"]
-    assert ana.get("/api/teaching/decks").json()[0]["students"] == 1
+    end = (date.today() + timedelta(days=30)).isoformat()
+    r = post(ana, url, {"student": "STU@example.com", "expires_at": end})
+    assert r.status_code == 201
+    assert {k: r.json()[k] for k in ("username", "level", "teacher")} == {"username": "stu", "level": 1, "teacher": None}
+    grant = AccessGrant.objects.get(user=users["stu"])
+    assert (grant.teacher, grant.edition, grant.level, grant.granted_by, grant.source) == (
+        users["ana"], None, 1, users["ana"], AccessGrant.Source.MANUAL)
+    assert visible(users["stu"]) == {"penal"}  # her deck, not bia's
+    assert post(ana, url, {"student": "stu"}).json() == {"detail": "stu already has your catalog at this level or above."}
 
-    ExamEdition.objects.filter(pk=decks["ana"].pk).update(status=DeckStatus.ARCHIVED)
-    User.objects.create_user("new", password="pw")
-    assert post(ana, url, {"student": "new"}).json() == {"detail": "An archived deck takes no new students."}
+    # an upgrade: a new grant at the higher level; the list shows the highest
+    assert post(ana, url, {"student": "stu", "level": 3, "expires_at": end}).status_code == 201
+    assert post(ana, url, {"student": "stu", "level": 2}).status_code == 422  # already above
+    [listed] = ana.get(url).json()
+    assert (listed["username"], listed["level"]) == ("stu", 3)
+    assert AccessGrant.objects.filter(user=users["stu"]).count() == 2
+
+    # another teacher's students are hers alone; admins see everyone's, with whose catalog, and give in the admin
+    assert bia.get(url).json() == []
+    admin = client_for(users["admin"])
+    assert [(s["username"], s["teacher"]) for s in admin.get(url).json()] == [("stu", "ana")]
+    assert post(admin, url, {"student": "stu"}).status_code == 403
+    stu = client_for(users["stu"])
+    assert stu.get(url).status_code == 403 and post(stu, url, {"student": "bia"}).status_code == 403
+
+    # access alone doesn't make a deck's student: answering its cards does
+    assert ana.get("/api/teaching/decks").json()[0]["students"] == 0
+    answer(users["stu"], decks["ana"].questions.first(), True)
+    assert ana.get("/api/teaching/decks").json()[0]["students"] == 1
 
 
 def test_uploading_through_the_api(world, tmp_path):
@@ -124,7 +143,10 @@ def test_statistics_are_aggregate_and_need_enough_students(world, settings):
     assert hidden["active_7d"] is None and hidden["hardest"] == [] and hidden["per_day"] == []
 
     other = User.objects.create_user("other", password="pw")
-    AccessGrant.objects.create(user=other, edition=decks["ana"])
+    AccessGrant.objects.create(user=other, teacher=users["ana"])  # her catalog
+    idle = User.objects.create_user("idle", password="pw")
+    AccessGrant.objects.create(user=idle, teacher=users["ana"])  # has access, never studied it: not a student
+    assert ana.get(url).json()["students"] == 1
     answer(other, one, False, days_ago=1)
     answer(other, one, True, days_ago=10)
     answer(other, two, True, days_ago=40)

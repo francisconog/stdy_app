@@ -21,7 +21,7 @@ export const keys = {
   home: ["home"] as const,
   progress: (exam?: string) => ["progress", exam ?? "all"] as const,
   teachingDecks: ["teaching", "decks"] as const,
-  teachingStudents: (deck: number) => ["teaching", deck, "students"] as const,
+  teachingStudents: ["teaching", "students"] as const,
   teachingStats: (deck: number) => ["teaching", deck, "stats"] as const,
   teachingVersions: (deck: number) => ["teaching", deck, "versions"] as const,
 };
@@ -501,24 +501,20 @@ export function useCancelVersion(deck: number) {
 export const versionPackageUrl = (deck: number, version: number) =>
   `/api/teaching/decks/${deck}/versions/${version}/package`;
 
-/** Who has access to a deck (not what they studied: statistics are aggregate only). */
-export function useDeckStudents(deck: number) {
+/** Who has the teacher's catalog, and at which level (not what they studied: statistics are aggregate only). */
+export function useTeachingStudents() {
   return useQuery({
-    queryKey: keys.teachingStudents(deck),
-    queryFn: () => unwrap(api.GET("/api/teaching/decks/{deck_id}/students", { params: { path: { deck_id: deck } } })),
+    queryKey: keys.teachingStudents,
+    queryFn: () => unwrap(api.GET("/api/teaching/students")),
   });
 }
 
-export function useAddStudent(deck: number) {
+/** Give a student the teacher's catalog at a level (a higher level than they have is an upgrade). */
+export function useAddStudent() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: Schemas["StudentIn"]) =>
-      unwrap(api.POST("/api/teaching/decks/{deck_id}/students", { params: { path: { deck_id: deck } }, body })),
-    onSuccess: () => {
-      client.invalidateQueries({ queryKey: keys.teachingStudents(deck) });
-      client.invalidateQueries({ queryKey: keys.teachingDecks });
-      client.invalidateQueries({ queryKey: keys.teachingStats(deck) });
-    },
+    mutationFn: (body: Schemas["TeachingStudentIn"]) => unwrap(api.POST("/api/teaching/students", { body })),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.teachingStudents }),
   });
 }
 

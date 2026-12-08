@@ -49,7 +49,7 @@ erDiagram
 | `content_examboard` | 3 | Exam boards ("bancas"): SBC, Fundatec, ETS, FGV, Cebraspe, ... |
 | `content_exam` | 3 | Exam families (POSCOMP, GRE Mathematics) and flashcard decks (Anki), with their item type |
 | `content_examedition` | 28 | One sitting of an exam (a POSCOMP year, a GRE form) or one flashcard deck: license, owner, brand, status |
-| `content_accessgrant` | per user | A student's access to a deck (given by an admin or the deck's owner) |
+| `content_accessgrant` | per user | A student's access to a teacher's catalog at a level, or to one deck (given by an admin or the teacher) |
 | `content_deckversion` | per deck | Each upload of a deck's `.apkg`: a preview waiting to be applied, or an applied version (the deck's history) |
 | `content_question` | 1870 | Questions: statement, alternatives, answer, license override |
 | `content_figure` | 247 | Figure image files used by questions |
@@ -154,7 +154,7 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `title` | varchar | Display name of a deck ("Criminologia"): the Anki deck's name on import (`edition_title`, without the author's handle, title-cased if all capitals) unless one was set in the admin or at upload; empty for exam editions |
 | `owner_id` | FK → `accounts_user`, null | The content owner (PROTECT); empty = the platform (admins). A newly imported edition gets `import_ingest --owner`, else, for exam questions, the owner of the exam's other editions (if they all have the same one); uploaded decks belong to their uploader |
 | `brand_id` | FK → `brands_brand`, null | SET NULL; the brand whose host lists this deck. Filled when the deck is created from its owner's brand (when they have exactly one), and when a teacher joins a brand (`brands/signals.py`); empty: listed on the platform's own host only. Not an access rule |
-| `status` | varchar | `draft` (owner only until first published; after that, a deck being revised: students with access keep it, marked "being revised", `in_revision`), `published`, `archived` (students with access keep it; no new access) |
+| `status` | varchar | `draft` (owner only until first published; after that, a deck being revised: students with access keep it, marked "being revised", `in_revision`), `published`, `archived` (students with the deck's own grant keep it, and catalog subscribers who answered one of its cards; nobody new gets it) |
 | `published_at` | timestamp, null | First time the deck left draft (set by `save()`, never cleared): from then on, students with access are never cut off (`open_to_students`) |
 | `board_id` | FK → `content_examboard`, null | Only when it differs from the exam's (the board changed that year: `ExamSource.board_for`, e.g. POSCOMP 2016+ Fundatec); owners may set it on their decks. The effective board is this, else the exam's |
 | `year` | smallint, null | Null for editions without a year (GRE forms) |
@@ -451,8 +451,8 @@ The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` /
 | role | can do |
 |---|---|
 | anonymous | `GET /api/health`, `GET /api/brand` (+ its logos), `GET /api/auth/csrf`, `POST /api/auth/login`, and the admin's login page; nothing else |
-| `student` (default) | Studies decks with an active access grant; owns their study data |
-| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students access (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students: 5 in production, 1 elsewhere); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
+| `student` (default) | Studies the decks an active access grant opens (a teacher's catalog, or one deck); owns their study data |
+| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students their catalog at a level (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students who studied the deck: 5 in production, 1 elsewhere); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
 | `admin` | Everything (superuser), including users, revoking access, and all content (also editing any question in the app) |
 
 Who sees which question (`Question.objects.visible_to`, the single gate for the API, media files and study
@@ -460,15 +460,17 @@ sessions; fails closed):
 
 - admins: everything;
 - a deck's owner: their whole deck, whatever its license or status;
-- anyone else: decks they have an active `content_accessgrant` for (not revoked, not expired) unless the deck
+- anyone else: decks an active `content_accessgrant` (not revoked, not expired) opens, to the deck itself or to
+  its owner's catalog (every deck the teacher owns, decks published later included, at any level), unless the deck
   is a draft that was never published (`open_to_students`), and only questions whose license is shareable: a grant never unlocks `private` content, except
   a `testing` grant (admins only, for test accounts; outside production only, `settings.TESTING_GRANTS`), which
-  shows the whole deck.
+  shows the whole deck. Through a catalog, an archived deck stays only for those who answered one of its cards
+  (`study_attempt`): nobody who studied it loses it, and new subscribers don't get a retired deck.
 
 Cards a new version removed (`removed`) are hidden from everyone, admins included.
 
 **Students are never cut off.** Whatever happens to a deck once published (back to draft, archived, a new
-version, its owner's role changed), a student with an active grant keeps it; what they see may change, how
+version, its owner's role changed), a student with an active grant keeps it (through a catalog: once they've answered one of its cards); what they see may change, how
 much they can reach may not. A deck with grants can't be deleted (`content_accessgrant.edition` is PROTECT) until an admin deletes them.
 
 Students no longer see shareable content by default (e.g. POSCOMP): only what they've been given access to.
@@ -484,14 +486,16 @@ a deck without a grant.
 |---|---|---|
 | `id` | bigint PK | |
 | `user_id` | FK → `accounts_user` | CASCADE; the student |
-| `edition_id` | FK → `content_examedition` | PROTECT; the deck |
+| `edition_id` | FK → `content_examedition`, null | PROTECT; one deck (flashcards only), or null for a catalog |
+| `teacher_id` | FK → `accounts_user`, null | PROTECT; a subscription to this teacher's catalog (every deck they own), or null for one deck. Only content owners have a catalog (checked in the admin's form) |
+| `level` | smallint | 1 flashcards, 2 adds materials, 3 adds study schedules (both to come; today every level opens the decks only). 1 for a deck's grant. An upgrade is a new grant at the higher level: the highest active one counts |
 | `source` | varchar | `manual` (given by hand), `testing` (admins only, outside production: also shows private content, for test accounts); payments will add theirs |
 | `granted_by_id` | FK → `accounts_user`, null | Who gave it |
 | `created_at` | timestamp | |
 | `expires_at` | timestamp, null | Null = doesn't expire (subscriptions will set it) |
 | `revoked_at`, `revoked_by_id` | timestamp / FK, null | Set by an admin, with the "Revoke access" action or in the grant's edit form (clearing `revoked_at` there clears `revoked_by_id` too). Grants are revoked, not deleted, so the history stays; an admin can still delete one in the admin (a `grant_revoked` event with `deleted: true` remains), and deleting a user deletes theirs (CASCADE) |
 
-Index (`user`, `edition`). Several grants may exist for one pair (history); one active grant is enough.
+Indexes (`user`, `edition`) and (`user`, `teacher`). Check constraints: exactly one of `edition` and `teacher`, with `level` 1 for a deck (`grant_deck_or_catalog`); a `testing` grant is to a deck (`testing_grant_per_deck`). Several grants may exist for one pair (history); one active grant is enough.
 
 ### `content_deckversion`
 

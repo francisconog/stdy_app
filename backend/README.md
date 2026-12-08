@@ -76,6 +76,7 @@ python manage.py import_ingest --exam <exam> [--edition <e>] [--dry-run]
 python manage.py import_ingest --exam <exam> --owner francisco      # first import of a brand-new exam
 python manage.py grant_access --user teste --testing                # after importing: test account sees new editions
 python manage.py grant_access --user <student> --exam <exam> --edition <e>   # a normal grant (shareable content)
+python manage.py grant_access --user <student> --catalog <teacher> --level 2  # a teacher's whole catalog, at a level
 python manage.py reset_study_data --user teste                      # wipe an account's answers and schedules
 ```
 

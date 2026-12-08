@@ -4,6 +4,7 @@ Loaded from the ingest pipeline's outputs by `manage.py import_ingest` (see inge
 format). Per-user data (attempts, FSRS state, mastery) lives in other apps and points at Question/Subject.
 """
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Exists, F, OuterRef, Q
 from django.db.models.functions import Coalesce
@@ -212,18 +213,27 @@ class QuestionQuerySet(models.QuerySet):
         """The only way to choose which questions a user may see (API, media files, sessions). Fails closed:
         - admins: everything;
         - a deck's owner: their whole deck, whatever its license or status;
-        - anyone else: decks they have an active AccessGrant for, unless the deck is a draft never published
+        - anyone else: decks they have an active AccessGrant for, either to the deck itself or to its owner's
+          catalog (every deck the teacher owns, at any level), unless the deck is a draft never published
           (`open_to_students`), and only questions whose license may be shown to others (a grant never unlocks
           PRIVATE content), except a *testing* grant: given by an admin to a test account, it shows the whole deck
           whatever its license. Testing grants count outside production only (settings.TESTING_GRANTS).
+          Through a catalog, an archived deck stays only for those who answered one of its cards: nobody who
+          studied it is cut off, and new subscribers don't get a deck its teacher retired.
         Cards a deck's latest version dropped (`removed`) are seen by nobody; their history is kept."""
+        from study.models import Attempt  # study depends on content: imported here
+
         if not (user and user.is_authenticated and user.is_active):
             return self.none()
         if user.is_superuser:
             return self.filter(removed=False)
         granted = AccessGrant.objects.active().filter(user=user, edition=OuterRef("edition"))
+        subscribed = AccessGrant.objects.active().filter(user=user, teacher=OuterRef("edition__owner"))
+        studied = Attempt.objects.filter(user=user, question__edition=OuterRef("edition"))
+        catalog = Q(Exists(subscribed)) & (~Q(edition__status=DeckStatus.ARCHIVED) | Q(Exists(studied)))
         rule = (Q(edition__owner=user)
-                | Q(Exists(granted), open_to_students("edition__"), resolved_license__in=License.shareable()))
+                | ((Q(Exists(granted)) | catalog)
+                   & Q(open_to_students("edition__"), resolved_license__in=License.shareable())))
         if settings.TESTING_GRANTS:
             testing = granted.filter(source=AccessGrant.Source.TESTING)
             rule |= Q(Exists(testing), open_to_students("edition__"))
@@ -306,16 +316,33 @@ class AccessGrantQuerySet(models.QuerySet):
 
 
 class AccessGrant(models.Model):
-    """A student's access to a deck. Given by an admin or by the deck's owner (owners can't revoke: only admins
-    can); later, by payments (subscriptions: `expires_at`). Never deleted, so the history stays."""
+    """A student's access, to one of two things (exactly one, a database constraint):
+    - a teacher's catalog at a level (a subscription): every deck the teacher owns, decks published later
+      included; level 2 adds the teacher's materials and level 3 their study schedules (both to come). Payments
+      create these, and teachers and admins give them by hand;
+    - one deck, flashcards only (level 1): testing access, a gift.
+    Given by an admin or by the teacher (owners can't revoke: only admins can); later, by payments (`expires_at`
+    at the end of the period). An upgrade is a new grant at the higher level: the highest active one counts.
+    Never deleted, so the history stays."""
 
     class Source(models.TextChoices):
         MANUAL = "manual", "Given by hand"
         TESTING = "testing", "Testing (admins only: also shows private content)"
 
+    class Level(models.IntegerChoices):
+        FLASHCARDS = 1, "Flashcards"
+        MATERIALS = 2, "Flashcards and materials"
+        SCHEDULES = 3, "Flashcards, materials and schedules"
+
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="access_grants")
-    edition = models.ForeignKey(ExamEdition, on_delete=models.PROTECT, related_name="grants",
-                                verbose_name="deck")
+    edition = models.ForeignKey(ExamEdition, on_delete=models.PROTECT, null=True, blank=True, related_name="grants",
+                                verbose_name="deck", help_text="One deck (flashcards only); empty for a catalog.")
+    teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                related_name="catalog_grants",
+                                help_text="A subscription to this teacher's catalog (every deck they own); empty for "
+                                          "one deck.")
+    level = models.PositiveSmallIntegerField(choices=Level.choices, default=Level.FLASHCARDS,
+                                             help_text="What a catalog grant opens; a deck's grant is flashcards only.")
     source = models.CharField(max_length=20, choices=Source.choices, default=Source.MANUAL)
     granted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name="+")
@@ -328,10 +355,32 @@ class AccessGrant(models.Model):
     objects = AccessGrantQuerySet.as_manager()
 
     class Meta:
-        indexes = [models.Index(fields=["user", "edition"])]
+        indexes = [models.Index(fields=["user", "edition"]), models.Index(fields=["user", "teacher"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(edition__isnull=False, teacher__isnull=True, level=1)
+                | Q(edition__isnull=True, teacher__isnull=False),
+                name="grant_deck_or_catalog",
+                violation_error_message="Give either one deck (flashcards only) or a teacher's catalog at a level."),
+            models.CheckConstraint(
+                condition=~Q(source="testing") | Q(edition__isnull=False), name="testing_grant_per_deck",
+                violation_error_message="Testing access is given per deck."),
+        ]
 
     def __str__(self) -> str:
-        return f"{self.user} → {self.edition}"
+        if self.edition_id:
+            return f"{self.user} → {self.edition}"
+        return f"{self.user} → {self.teacher}'s catalog ({self.get_level_display().lower()})"
+
+    @property
+    def target(self) -> str:
+        """What it opens, for messages and security events."""
+        return str(self.edition) if self.edition_id else f"{self.teacher}'s catalog"
+
+    def clean(self):
+        super().clean()
+        if self.teacher_id and not self.teacher.is_owner:
+            raise ValidationError({"teacher": "Only a content owner has a catalog."})
 
     @property
     def is_active(self) -> bool:

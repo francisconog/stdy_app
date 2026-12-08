@@ -123,14 +123,14 @@ def test_access_and_uploads_are_recorded(world, tmp_path):
     users, decks, _ = world
     mail.outbox.clear()  # the fixture's admin account set one off
     ana, admin = client_for(users["ana"]), client_for(users["admin"])
-    r = ana.post(f"/api/teaching/decks/{decks['ana'].pk}/students", json.dumps({"student": "stu"}),
+    r = ana.post("/api/teaching/students", json.dumps({"student": "stu", "level": 2}),
                  content_type="application/json")
     assert r.status_code == 201
-    grant = AccessGrant.objects.get(user=users["stu"], edition=decks["ana"])
+    grant = AccessGrant.objects.get(user=users["stu"], teacher=users["ana"])
     admin.post("/admin/content/accessgrant/", {"action": "revoke", "_selected_action": [grant.pk]})
     given, revoked = events(Kind.GRANT_GIVEN), events(Kind.GRANT_REVOKED)
-    assert [(e.username, e.detail["student"], e.detail["deck"], e.detail["via"]) for e in given] == [
-        ("ana", "stu", decks["ana"].pk, "teacher's area")]
+    assert [(e.username, e.detail["student"], e.detail["catalog"], e.detail["level"], e.detail["via"])
+            for e in given] == [("ana", "stu", users["ana"].pk, 2, "teacher's area")]
     assert [(e.username, e.detail["grant"], e.detail["via"]) for e in revoked] == [("admin", grant.pk, "admin")]
 
     r = ana.post("/api/teaching/decks", {"file": apkg(tmp_path), "title": "Criminologia", "rights": "true"})

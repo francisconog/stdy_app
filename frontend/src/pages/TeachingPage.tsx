@@ -1,9 +1,10 @@
 /**
  * The teacher's area ("Professor(a)"), for deck owners (admins see every deck): `/teaching` lists their decks and
  * uploads new ones; `/teaching/:deckId` renames, publishes or archives a deck, previews and applies a new
- * version (with the deck's history of versions), gives students access and shows the deck's statistics. Statistics are aggregate only and appear once the deck has
- * enough students (the server decides: teaching/stats.py). Cards are browsed and edited in the Flashcards
- * section, where the owner gets "Edit card".
+ * version (with the deck's history of versions) and shows the deck's statistics; `/teaching/students` gives
+ * students the teacher's catalog (every deck she owns) at a level. Statistics are aggregate only and appear once
+ * enough students have studied the deck (the server decides: teaching/stats.py). Cards are browsed and edited in
+ * the Flashcards section, where the owner gets "Edit card".
  */
 import { Fragment, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
@@ -13,9 +14,10 @@ import {
   useApplyVersion,
   useCancelVersion,
   useDeckStats,
-  useDeckStudents,
   useDeckVersions,
+  useMe,
   useTeachingDecks,
+  useTeachingStudents,
   useUpdateDeck,
   useUploadDeck,
   useUploadVersion,
@@ -28,6 +30,9 @@ import { Section, Tile } from "./HomePage";
 
 type Deck = Schemas["TeachingDeckOut"];
 type Version = Schemas["DeckVersionOut"];
+type Level = Schemas["TeachingStudentIn"]["level"] & number;
+
+const LEVELS = [1, 2, 3] as const;
 
 const CHANGED = ["updated", "answer_changed", "new", "removed"] as const;
 const KINDS = ["unchanged", ...CHANGED] as const;
@@ -43,6 +48,9 @@ export function TeachingPage() {
       <div>
         <h1>{m.title}</h1>
         <p className="muted">{m.intro}</p>
+        <Link className="button" to="/teaching/students">
+          {m.studentsLink}
+        </Link>
       </div>
       {decks.isPending && <p className="muted">{t.common.loading}</p>}
       {decks.isError && <p className="error">{decks.error.message}</p>}
@@ -191,7 +199,6 @@ function DeckView({ deck }: { deck: Deck }) {
       <h1>{deck.title}</h1>
       <DeckSettings key={deck.id} deck={deck} />
       <Versions deck={deck} />
-      <Students deck={deck} />
       <Stats deck={deck} />
     </div>
   );
@@ -449,75 +456,108 @@ function Preview(props: {
   );
 }
 
-function Students({ deck }: { deck: Deck }) {
-  const students = useDeckStudents(deck.id);
-  const add = useAddStudent(deck.id);
+// --- students: the teacher's catalog -------------------------------------------------------------------------
+/** `/teaching/students`: who has the teacher's catalog (every deck she owns, decks published later included) and
+ * at which level; the teacher gives it here. Admins see every teacher's students and give access in the admin. */
+export function TeachingStudentsPage() {
+  const students = useTeachingStudents();
+  const me = useMe();
+  const add = useAddStudent();
   const [who, setWho] = useState("");
+  const [level, setLevel] = useState<Level>(1);
   const [until, setUntil] = useState("");
   const t = useT();
   const m = t.teaching;
   const locale = useLocale();
   const date = (iso: string) => new Date(iso).toLocaleDateString(locale);
-  const archived = deck.status === "archived";
+  const isOwner = me.data?.role === "owner";
+  const showTeacher = !!students.data?.some((s) => s.teacher);
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    add.mutate({ student: who.trim(), expires_at: until || null }, { onSuccess: () => (setWho(""), setUntil("")) });
+    add.mutate(
+      { student: who.trim(), level, expires_at: until || null },
+      { onSuccess: () => (setWho(""), setLevel(1), setUntil("")) },
+    );
   }
 
   return (
-    <Section title={m.students(students.data?.length ?? deck.students)}>
-      {!archived && (
-        <form className="teaching-form row" onSubmit={submit}>
-          <label className="field grow">
-            <span>{m.student}</span>
-            <input type="text" value={who} required maxLength={254} onChange={(e) => setWho(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>{m.until}</span>
-            <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
-          </label>
-          <button className="primary" type="submit" disabled={!who.trim() || add.isPending}>
-            {m.give}
-          </button>
-        </form>
+    <div className="home teaching">
+      <nav>
+        <Link className="button" to="/teaching">
+          {m.myDecks}
+        </Link>
+      </nav>
+      <div>
+        <h1>{m.studentsTitle}</h1>
+        <p className="muted">{m.studentsIntro}</p>
+      </div>
+      {isOwner && (
+        <Section title={m.give}>
+          <form className="teaching-form row" onSubmit={submit}>
+            <label className="field grow">
+              <span>{m.student}</span>
+              <input type="text" value={who} required maxLength={254} onChange={(e) => setWho(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{m.level}</span>
+              <select value={level} onChange={(e) => setLevel(Number(e.target.value) as Level)}>
+                {LEVELS.map((l) => (
+                  <option key={l} value={l}>
+                    {m.levels[l]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{m.until}</span>
+              <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+            </label>
+            <button className="primary" type="submit" disabled={!who.trim() || add.isPending}>
+              {m.give}
+            </button>
+          </form>
+          <p className="muted">{m.levelHints[level]}</p>
+          {add.isError && <p className="error">{add.error.message}</p>}
+          {add.data && !add.isPending && <p role="status">{m.given(add.data.name, m.levels[add.data.level])}</p>}
+        </Section>
       )}
-      {add.isError && <p className="error">{add.error.message}</p>}
-      {add.data && !add.isPending && <p role="status">{m.given(add.data.name)}</p>}
-      {students.isPending && <p className="muted">{t.common.loading}</p>}
-      {students.data?.length === 0 && <p className="muted">{m.noStudents}</p>}
-      {!!students.data?.length && (
-        <div className="table-scroll">
-          <table className="summary-table">
-            <thead>
-              <tr>
-                <th>{m.studentColumn}</th>
-                <th>{m.since}</th>
-                <th>{m.untilShort}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {students.data.map((s) => (
-                <tr key={s.username}>
-                  <td>
-                    {s.name} <span className="muted">@{s.username}</span>
-                    {s.testing && (
-                      <>
-                        {" "}
-                        <span className="tag secondary">{m.testing}</span>
-                      </>
-                    )}
-                  </td>
-                  <td>{date(s.since)}</td>
-                  <td>{s.expires_at ? date(s.expires_at) : m.forever}</td>
+      <Section title={m.students(students.data?.length ?? 0)}>
+        {!isOwner && me.data && <p className="muted">{m.adminGives}</p>}
+        {students.isPending && <p className="muted">{t.common.loading}</p>}
+        {students.isError && <p className="error">{students.error.message}</p>}
+        {students.data?.length === 0 && <p className="muted">{m.noStudents}</p>}
+        {!!students.data?.length && (
+          <div className="table-scroll">
+            <table className="summary-table">
+              <thead>
+                <tr>
+                  <th>{m.studentColumn}</th>
+                  {showTeacher && <th>{m.teacherColumn}</th>}
+                  <th>{m.level}</th>
+                  <th>{m.since}</th>
+                  <th>{m.untilShort}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <p className="muted">{m.revokeNote}</p>
-    </Section>
+              </thead>
+              <tbody>
+                {students.data.map((s) => (
+                  <tr key={`${s.username} ${s.teacher ?? ""}`}>
+                    <td>
+                      {s.name} <span className="muted">@{s.username}</span>
+                    </td>
+                    {showTeacher && <td>{s.teacher}</td>}
+                    <td>{m.levels[s.level]}</td>
+                    <td>{date(s.since)}</td>
+                    <td>{s.expires_at ? date(s.expires_at) : m.forever}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="muted">{m.revokeNote}</p>
+      </Section>
+    </div>
   );
 }
 

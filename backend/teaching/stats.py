@@ -1,4 +1,5 @@
-"""A deck's statistics for its owner: aggregates over the students with access, never one student's data.
+"""A deck's statistics for its owner: aggregates over its students (with access, and answers on it), never one
+student's data.
 
 Shown only once the deck has `TEACHING_MIN_STUDENTS` students (5 in production, 1 in development): with fewer,
 the totals would describe identifiable people. The deck's owner and admins are not students, so their own
@@ -36,11 +37,16 @@ class DeckStats:
 
 
 def students_of(deck: ExamEdition):
-    """User ids with active access to the deck, its owner excluded."""
-    grants = AccessGrant.objects.active().filter(edition=deck)
+    """User ids of the deck's students: active access (to the deck, or to its owner's catalog) and at least one
+    answer on its cards, its owner excluded. Every subscriber of a catalog has access to every deck in it, so
+    access alone would count students who never opened this one, and let the minimum be met by people the totals
+    say nothing about."""
+    access = Q(edition=deck) | Q(teacher_id=deck.owner_id) if deck.owner_id else Q(edition=deck)
+    with_access = AccessGrant.objects.active().filter(access).values("user_id")
+    studied = Attempt.objects.filter(question__edition=deck, user_id__in=with_access)
     if deck.owner_id:
-        grants = grants.exclude(user_id=deck.owner_id)
-    return grants.values_list("user_id", flat=True).distinct()
+        studied = studied.exclude(user_id=deck.owner_id)
+    return studied.values_list("user_id", flat=True).distinct()
 
 
 def _rate(correct: int, graded: int) -> float | None:
