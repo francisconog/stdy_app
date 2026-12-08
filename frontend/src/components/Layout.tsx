@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { useBrand, useEnvironment, useLogout, useMe, useSyncTimeZone } from "../api/hooks";
+import { useBrand, useEnvironment, useLogout, useMe, useOutboxSync, useSyncTimeZone } from "../api/hooks";
 import { BrandLogo, useBrandName } from "../lib/brand";
 import { LangToggle, useT } from "../lib/lang";
 import { SECTIONS, useAvailableSections } from "../lib/sections";
@@ -43,6 +43,7 @@ export function Layout() {
   const navigate = useNavigate();
   const t = useT();
   useSyncTimeZone(!!me);
+  useOutboxSync(me?.id ?? null); // answers given without the connection
   return (
     <div className="app">
       <header className="topbar">

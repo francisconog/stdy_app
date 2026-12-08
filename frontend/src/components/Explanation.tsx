@@ -43,7 +43,7 @@ export function Explanation({ q, defaultOpen = false }: { q: Schemas["QuestionDe
         </button>
       </header>
       {explanation.isPending && <p className="muted">{loading}</p>}
-      {explanation.isError && <p className="error">{explanation.error.message}</p>}
+      {explanation.isError && !explanation.data && <p className="error">{explanation.error.message}</p>}
       {e && editing && (
         <Editor
           uid={q.uid}

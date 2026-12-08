@@ -6,6 +6,40 @@ the reasons, so a later change doesn't undo a decision by accident.
 Every change a student, a teacher or a developer would notice gets an entry: what changed, then why, with its
 commit hash in the heading ("not committed" until then).
 
+## 2026-12-08
+
+### Studying through a lost connection (not committed)
+
+A study session now goes on when the connection drops:
+
+- every few cards, the session fetches the next three items too, with their answer keys, and keeps their
+  questions (and a flashcard's explanation) on the device;
+- when an answer can't be sent, it's graded on the device: right or wrong, the correct answer, and the ratings
+  without the next-review previews, which only the server computes. The next item comes from those fetched ahead,
+  without waiting on the network again, and the study bar says how many answers wait;
+- the waiting answers, with their ratings, are sent before the next item is fetched, when the browser is back
+  online, and every half minute. A rating that couldn't be sent waits the same way. They wait per user, so
+  another user on the same device never sends them, and a logged-out user's answers go after their next login.
+
+On the server, each answer can carry the id the device gave it (`client_id`, unique per user), how long ago it
+was given (`answered_ms_ago`, up to 7 days), and a rating. An id sent again returns the answer recorded the first
+time, and rates it if it wasn't yet. The answer is recorded as of when it was given, so the 24-hour rule and the
+review use that time. An older answer arriving after a newer one doesn't overwrite the question's last result,
+and its review happens no earlier than the card's last one. `GET /study/sessions/{id}/next` takes `?ahead=N`
+(up to 5) and returns the answer key of each item. Migration `study 0006`.
+
+**Why.** Students on phones lose the connection for minutes far more often than for days (the decision of
+2026-12-04). The server stays the only source of truth: the device holds only answers on their way, so nothing
+has to be merged.
+
+- **The device measures the time.** It sends how long ago, not when, so a phone with a wrong clock still records
+  the right time.
+- **The answer keys come ahead of time.** Without them, an answer given offline couldn't be graded, and the
+  flashcard would get no feedback and no rating. A student who reads the key early in the browser's tools only
+  cheats themselves; they already see each key after answering.
+- **Items ahead every few cards, not on every one.** Picking each item ahead costs as many queries as picking
+  the next one, so asking for three on every card would make the busiest request about three times heavier.
+
 ## 2026-12-07
 
 ### Subscriptions by catalog and level (`6d18124`)

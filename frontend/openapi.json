@@ -1610,6 +1610,18 @@
               "type": "integer"
             },
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "ahead",
+            "schema": {
+              "default": 0,
+              "maximum": 5,
+              "minimum": 0,
+              "title": "Ahead",
+              "type": "integer"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -1624,6 +1636,7 @@
             }
           }
         },
+        "description": "The item to serve now, and with `ahead`, that many after it (each pick costs the same queries again, so the\ndevice asks only when it holds few).",
         "tags": [
           "study"
         ],
@@ -4337,6 +4350,41 @@
             ],
             "description": "The study session this answer belongs to",
             "title": "Session Id"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A random id the device gives the answer: sending it again (a retry) returns the answer recorded the first time, never a second one",
+            "title": "Client Id"
+          },
+          "answered_ms_ago": {
+            "default": 0,
+            "description": "How long ago it was answered, for an answer sent late from the device's outbox (measured on the device, so its clock needn't be right); recorded as of then",
+            "maximum": 604800000,
+            "minimum": 0,
+            "title": "Answered Ms Ago",
+            "type": "integer"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "maximum": 4,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A rating chosen without the connection, applied with the answer when it counts for the schedule",
+            "title": "Rating"
           }
         },
         "required": [
@@ -4569,6 +4617,55 @@
         "title": "SessionIn",
         "type": "object"
       },
+      "AheadOut": {
+        "properties": {
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "type": "boolean"
+                },
+                "type": "array"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The answer key, to grade the answer on the device if the connection drops",
+            "title": "Answer"
+          }
+        },
+        "required": [
+          "uid",
+          "reason",
+          "answer"
+        ],
+        "title": "AheadOut",
+        "type": "object"
+      },
       "NextOut": {
         "properties": {
           "uid": {
@@ -4594,11 +4691,50 @@
             ],
             "description": "learning (flashcard step) | repeat | due | new | review",
             "title": "Reason"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "type": "boolean"
+                },
+                "type": "array"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The answer key, to grade the answer on the device if the connection drops",
+            "title": "Answer"
+          },
+          "ahead": {
+            "description": "The items after this one (as many as asked for), for going on without the connection",
+            "items": {
+              "$ref": "#/components/schemas/AheadOut"
+            },
+            "title": "Ahead",
+            "type": "array"
           }
         },
         "required": [
           "uid",
-          "reason"
+          "reason",
+          "ahead"
         ],
         "title": "NextOut",
         "type": "object"

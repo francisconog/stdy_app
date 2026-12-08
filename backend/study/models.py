@@ -94,10 +94,16 @@ class Attempt(models.Model):
                                  "the same question wasn't answered in the previous 24 h (a remembered answer "
                                  "isn't learning).")
     created_at = models.DateTimeField(auto_now_add=True)
+    client_id = models.UUIDField(
+        null=True, blank=True, editable=False,
+        help_text="The id the device gave the answer: a retry with the same id returns this answer instead of "
+                  "recording a second one (services.record_once).")
 
     class Meta:
         indexes = [models.Index(fields=["user", "question"]), models.Index(fields=["user", "-created_at"]),
                    models.Index(fields=["user", "subject"])]
+        constraints = [models.UniqueConstraint(fields=["user", "client_id"], condition=models.Q(client_id__isnull=False),
+                                               name="attempt_once_per_client_id")]
 
 
 class QuestionRecord(models.Model):

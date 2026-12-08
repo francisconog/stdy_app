@@ -98,6 +98,13 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   or an admin), else 403. Editing a question itself (`GET` / `PUT .../content`, which carry the answer key)
   needs `Question.can_edit_content` (the deck's owner or an admin, like the explanation), else 403
   (`test_only_the_decks_owner_and_admins_edit_questions`).
+- **Answer keys ahead of time**: a study session's `next` returns the answer key of the item it serves and of
+  the items ahead (`?ahead=`, up to 5), so an answer can be graded on the device when the connection drops. They
+  are keys of items the user may already answer and see (the session's own, through `visible_to`); reading one
+  early only spoils the user's own study. Question details and lists never carry the key.
+- **Answers sent late** carry the device's id (`client_id`, unique per user: a retry returns the first answer,
+  never another user's) and how long ago they were given, at most 7 days (`ANSWER_MAX_AGE`); the device's outbox
+  is kept per user in localStorage and holds only answers on their way, no content.
 - **The teacher's area** (`teaching/api.py`): every deck endpoint looks the deck up among the user's own
   (`my_decks`: admins see all), so another owner's deck is a 404, never a 403 that confirms it exists. Owners
   give their catalog at a level (`/api/teaching/students`: owners only, to their own catalog; the list is

@@ -185,8 +185,9 @@ def main(argv):
                     add(doc, i, "name", tok)
                     continue
                 last = name.split(".")[-1]
-                if last in names or is_table(last, classes) or \
-                        re.search(rf"(?<![\w-]){re.escape(last.removesuffix('_id'))}(?![\w])", code):
+                # a column `x_id` is the field `x` in the code; other names may end in _id themselves
+                if last in names or is_table(last, classes) or any(
+                        re.search(rf"(?<![\w-]){re.escape(n)}(?![\w])", code) for n in {last, last.removesuffix("_id")}):
                     continue
                 add(doc, i, "name", tok)
 

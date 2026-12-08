@@ -1,6 +1,7 @@
 /** TanStack Query hooks: one per endpoint the UI uses. Query keys are listed here so invalidation stays in sync. */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { outbox, TIMEOUT_MS } from "../lib/outbox";
 import { api, ApiError, unwrap, type Schemas } from "./client";
 
 export const keys = {
@@ -67,12 +68,15 @@ export function useEnvironment() {
   return data?.environment;
 }
 
+/** The logged-in user, or null; also tells the outbox whose answers it holds (before any page asks it to send). */
 export function useMe() {
   return useQuery({
     queryKey: keys.me,
     queryFn: async (): Promise<Schemas["Me"] | null> => {
       try {
-        return await unwrap(api.GET("/api/auth/me"));
+        const me = await unwrap(api.GET("/api/auth/me"));
+        outbox.setUser(me.id);
+        return me;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return null;
         throw e;
@@ -86,7 +90,10 @@ export function useLogin() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: Schemas["LoginIn"]) => unwrap(api.POST("/api/auth/login", { body })),
-    onSuccess: (me) => client.setQueryData(keys.me, me),
+    onSuccess: (me) => {
+      outbox.setUser(me.id);
+      client.setQueryData(keys.me, me);
+    },
   });
 }
 
@@ -95,6 +102,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => unwrap(api.POST("/api/auth/logout")),
     onSettled: () => {
+      outbox.setUser(null); // their answers still waiting stay on the device, for their next login
       client.clear(); // nothing from the previous user stays cached
       client.setQueryData(keys.me, null);
     },
@@ -140,13 +148,21 @@ export function useQuestion(uid: string) {
   });
 }
 
-/** Answer a question: records the attempt; a wrong answer reviews the subject at once (Again), a right one
- * returns the rating options to choose from (useRate). */
+/** Answer a question: records the attempt and returns the rating options to choose from (useRate). Sent even
+ * when the browser thinks it's offline (networkMode "always"), and given up after a while: a failure for want of
+ * a connection goes to the outbox (lib/outbox.ts) instead of waiting. */
 export function useAnswer(uid: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: Schemas["AttemptIn"]) =>
-      unwrap(api.POST("/api/questions/{uid}/attempts", { params: { path: { uid } }, body })),
+      unwrap(
+        api.POST("/api/questions/{uid}/attempts", {
+          params: { path: { uid } },
+          body,
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        }),
+      ),
+    networkMode: "always",
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ["questions"] }); // seen/correct markers in lists
       client.invalidateQueries({ queryKey: keys.question(uid) }); // the record shown on the page
@@ -163,7 +179,14 @@ export function useRate(uid: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ attemptId, rating }: { attemptId: number; rating: number }) =>
-      unwrap(api.POST("/api/attempts/{attempt_id}/rating", { params: { path: { attempt_id: attemptId } }, body: { rating } })),
+      unwrap(
+        api.POST("/api/attempts/{attempt_id}/rating", {
+          params: { path: { attempt_id: attemptId } },
+          body: { rating },
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        }),
+      ),
+    networkMode: "always",
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ["overview"] });
       client.invalidateQueries({ queryKey: ["questions"] }); // status=repeat lists
@@ -261,14 +284,86 @@ export function useSession(id: number) {
   });
 }
 
-/** The question the session serves now. Only refreshed on purpose (after answering or skipping). */
-export function useSessionNext(id: number) {
+/** The answers waiting in the outbox weren't all sent: the session can't pick the next item without them. */
+export class OfflineError extends Error {}
+
+const OFFLINE_FOR_MS = 60_000; // after a failed send, cards go on from those ahead without waiting, this long
+
+/** The question the session serves now, and with `ahead()` > 0 that many after it, with the answer keys, for going on
+ * through a lost connection (StudyPage). Only refreshed on purpose (after answering or skipping); answers waiting in
+ * the outbox are sent first, so the server picks knowing them. Not retried: a failure means the cards ahead. */
+export function useSessionNext(id: number, ahead: () => number) {
   return useQuery({
     queryKey: keys.sessionNext(id),
-    queryFn: () => unwrap(api.GET("/api/study/sessions/{session_id}/next", { params: { path: { session_id: id } } })),
+    queryFn: async () => {
+      // the connection was just found missing: the outbox tries meanwhile, the next card doesn't wait for it
+      if (outbox.size > 0 && outbox.failedWithin(OFFLINE_FOR_MS)) {
+        void outbox.flush();
+        throw new OfflineError("offline");
+      }
+      if (!(await outbox.flush())) throw new OfflineError("offline");
+      return unwrap(
+        api.GET("/api/study/sessions/{session_id}/next", {
+          params: { path: { session_id: id }, query: { ahead: ahead() } },
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        }),
+      );
+    },
     staleTime: Infinity,
+    retry: false,
+    networkMode: "always",
   });
 }
+
+/** Keep these questions (and a flashcard's explanation) in the cache for a while, to show them without the
+ * connection. */
+export function usePrefetchQuestions() {
+  const client = useQueryClient();
+  return (uids: string[]) => {
+    for (const uid of uids) {
+      client
+        .fetchQuery({
+          queryKey: keys.question(uid),
+          queryFn: () => unwrap(api.GET("/api/questions/{uid}", { params: { path: { uid } } })),
+          gcTime: 60 * 60_000,
+        })
+        .then((q) => {
+          if (q.flashcard && (q.has_explanation || q.has_my_explanation))
+            client.prefetchQuery({
+              queryKey: keys.explanation(uid),
+              queryFn: () => unwrap(api.GET("/api/questions/{uid}/explanation", { params: { path: { uid } } })),
+              gcTime: 60 * 60_000,
+            });
+        })
+        .catch(() => {}); // no connection already: the card can't be shown offline, the session skips it
+    }
+  };
+}
+
+/** Sends the answers waiting in the outbox (lib/outbox.ts) for the logged-in user (useMe tells it whose): at once,
+ * when the browser is back online, and every half minute while any wait; then refreshes what they changed. */
+export function useOutboxSync(userId: number | null) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (userId === null) return;
+    outbox.onSent = () => {
+      // a session's counters, not the item it serves: that changes only on purpose (useSessionNext)
+      client.invalidateQueries({ predicate: (q) => q.queryKey[0] === "session" && q.queryKey.length === 2 });
+      for (const key of [keys.home, keys.decks, ["progress"], ["overview"], ["questions"]])
+        client.invalidateQueries({ queryKey: key });
+    };
+    const flush = () => void outbox.flush();
+    flush();
+    window.addEventListener("online", flush);
+    const timer = window.setInterval(() => outbox.size > 0 && flush(), 30_000);
+    return () => {
+      window.removeEventListener("online", flush);
+      window.clearInterval(timer);
+      outbox.onSent = () => {};
+    };
+  }, [userId, client]);
+}
+
 
 export function useSkip(id: number) {
   const client = useQueryClient();

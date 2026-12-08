@@ -495,7 +495,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Session Next */
+        /**
+         * Session Next
+         * @description The item to serve now, and with `ahead`, that many after it (each pick costs the same queries again, so the
+         *     device asks only when it holds few).
+         */
         get: operations["study_api_session_next"];
         put?: never;
         post?: never;
@@ -1533,6 +1537,22 @@ export interface components {
              * @description The study session this answer belongs to
              */
             session_id?: number | null;
+            /**
+             * Client Id
+             * @description A random id the device gives the answer: sending it again (a retry) returns the answer recorded the first time, never a second one
+             */
+            client_id?: string | null;
+            /**
+             * Answered Ms Ago
+             * @description How long ago it was answered, for an answer sent late from the device's outbox (measured on the device, so its clock needn't be right); recorded as of then
+             * @default 0
+             */
+            answered_ms_ago: number;
+            /**
+             * Rating
+             * @description A rating chosen without the connection, applied with the answer when it counts for the schedule
+             */
+            rating?: number | null;
         };
         /** RatingIn */
         RatingIn: {
@@ -1652,6 +1672,18 @@ export interface components {
         SessionIn: {
             filters?: components["schemas"]["QuestionFilters"];
         };
+        /** AheadOut */
+        AheadOut: {
+            /** Uid */
+            uid: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Answer
+             * @description The answer key, to grade the answer on the device if the connection drops
+             */
+            answer: string | string[] | boolean[] | number | null;
+        };
         /** NextOut */
         NextOut: {
             /**
@@ -1664,6 +1696,16 @@ export interface components {
              * @description learning (flashcard step) | repeat | due | new | review
              */
             reason: string | null;
+            /**
+             * Answer
+             * @description The answer key, to grade the answer on the device if the connection drops
+             */
+            answer?: string | string[] | boolean[] | number | null;
+            /**
+             * Ahead
+             * @description The items after this one (as many as asked for), for going on without the connection
+             */
+            ahead: components["schemas"]["AheadOut"][];
         };
         /** SkipIn */
         SkipIn: {
@@ -3049,7 +3091,9 @@ export interface operations {
     };
     study_api_session_next: {
         parameters: {
-            query?: never;
+            query?: {
+                ahead?: number;
+            };
             header?: never;
             path: {
                 session_id: number;

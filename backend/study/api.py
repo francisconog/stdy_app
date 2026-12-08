@@ -1,5 +1,6 @@
 """Study endpoints: answering and rating, the repeat queue, study sessions. All rules live in study/services.py."""
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from uuid import UUID
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -52,6 +53,15 @@ class AttemptIn(Schema):
     response: Response = SchemaField(description="'B' for single choice; ['A','C'] multiple select; ...")
     time_spent_ms: int | None = SchemaField(None, ge=0)
     session_id: int | None = SchemaField(None, description="The study session this answer belongs to")
+    client_id: UUID | None = SchemaField(None, description="A random id the device gives the answer: sending it "
+                                                           "again (a retry) returns the answer recorded the first "
+                                                           "time, never a second one")
+    answered_ms_ago: int = SchemaField(0, ge=0, le=services.ANSWER_MAX_AGE // timedelta(milliseconds=1),
+                                       description="How long ago it was answered, for an answer sent late from the "
+                                                   "device's outbox (measured on the device, so its clock needn't "
+                                                   "be right); recorded as of then")
+    rating: int | None = SchemaField(None, ge=1, le=4, description="A rating chosen without the connection, applied "
+                                                                   "with the answer when it counts for the schedule")
 
 
 class AttemptOut(Schema):
@@ -81,8 +91,14 @@ def answer(request, uid: str, data: AttemptIn):
     session = None
     if data.session_id is not None:
         session = get_object_or_404(StudySession, pk=data.session_id, user=request.user)
-    attempt = services.record_attempt(request.user, question, data.response, time_spent_ms=data.time_spent_ms,
-                                      mode=session.mode if session else Mode.PRACTICE, session=session)
+    given = {"time_spent_ms": data.time_spent_ms, "mode": session.mode if session else Mode.PRACTICE,
+             "session": session, "rating": data.rating,
+             "now": timezone.now() - timedelta(milliseconds=data.answered_ms_ago)}
+    try:
+        attempt = (services.record_once(request.user, question, data.response, client_id=data.client_id, **given)
+                   if data.client_id else services.record_attempt(request.user, question, data.response, **given))
+    except services.StudyError as e:
+        return Status(422, {"detail": str(e)})
     record = QuestionRecord.objects.get(user=request.user, question=question)
     return Status(201, {
         "id": attempt.id, "is_correct": attempt.is_correct, "correct_answer": question.answer,
@@ -211,18 +227,35 @@ def session_detail(request, session_id: int):
     return _session_out(_own_session(request, session_id))
 
 
+class AheadOut(Schema):
+    uid: str
+    reason: str
+    answer: Response = SchemaField(description="The answer key, to grade the answer on the device if the "
+                                               "connection drops")
+
+
 class NextOut(Schema):
     uid: str | None = SchemaField(description="Null when nothing is left in the session")
     reason: str | None = SchemaField(description="learning (flashcard step) | repeat | due | new | review")
+    answer: Response = SchemaField(None, description="The answer key, to grade the answer on the device if the "
+                                                     "connection drops")
+    ahead: list[AheadOut] = SchemaField(description="The items after this one (as many as asked for), for "
+                                                    "going on without the connection")
+
+
+def _ahead(pick: services.Pick) -> dict:
+    return {"uid": pick.question.uid, "reason": pick.reason, "answer": pick.question.answer}
 
 
 @router.get("/study/sessions/{session_id}/next", response=NextOut)
-def session_next(request, session_id: int):
+def session_next(request, session_id: int, ahead: int = Query(0, ge=0, le=services.AHEAD_MAX)):
+    """The item to serve now, and with `ahead`, that many after it (each pick costs the same queries again, so the
+    device asks only when it holds few)."""
     session = _own_session(request, session_id)
-    if session.ended_at:
-        return {"uid": None, "reason": None}
-    picked = services.next_in_session(session)
-    return {"uid": picked.question.uid if picked.question else None, "reason": picked.reason}
+    picks = [] if session.ended_at else services.ahead_in_session(session, 1 + ahead)
+    if not picks:
+        return {"uid": None, "reason": None, "answer": None, "ahead": []}
+    return {**_ahead(picks[0]), "ahead": [_ahead(p) for p in picks[1:]]}
 
 
 class SkipIn(Schema):

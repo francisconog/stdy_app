@@ -25,7 +25,10 @@ review their *own* card, with Anki-like short learning steps (recall is the poin
   they learned no longer holds; their history stays;
 - study sessions serve, within the session's filters (`next_in_session`): flashcards in a learning step, the
   repeat queue, due reviews (flashcards and subjects, most overdue first) with every 4th item a new one, new
-  items, then questions seen longest ago.
+  items, then questions seen longest ago; a few items ahead too (`ahead_in_session`), so a session goes on
+  through a dropped connection;
+- answers given without the connection arrive late, from the device's outbox: each carries an id
+  (`record_once`: a retry never counts twice) and is recorded as of when it was given, its rating with it.
 """
 import copy
 import random
@@ -33,7 +36,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 import fsrs
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, Min, OuterRef, Q, QuerySet, Subquery
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -44,6 +47,8 @@ from study.models import Attempt, Card, FsrsProfile, Mode, QuestionRecord, Revie
 
 REVIEW_COOLDOWN = timedelta(hours=24)  # re-answering the same question within this doesn't move the schedule
 QUESTION_COOLDOWN = timedelta(days=2)  # don't show a question again within this window if others are available
+ANSWER_MAX_AGE = timedelta(days=7)  # an answer sent later than this from the device's outbox is refused
+AHEAD_MAX = 5  # the most items a session serves ahead (`ahead_in_session`)
 REPEAT_GAP = 3  # a repeat-queue question comes back after at least this many other questions in a session
 NEW_EVERY = 4  # while reviews are due, every 4th item of a session is a new one, so new items don't starve
 LEARN_AHEAD = timedelta(minutes=20)  # with nothing else left, a flashcard in a learning step may come this early
@@ -98,9 +103,11 @@ def counts_for_schedule(user, question: Question, subject: Subject | None, is_co
 @transaction.atomic
 def record_attempt(user, question: Question, response, *, time_spent_ms: int | None = None,
                    mode: str = Mode.PRACTICE, session: StudySession | None = None,
-                   rating: fsrs.Rating | int | None = None, now: datetime | None = None) -> Attempt:
+                   rating: fsrs.Rating | int | None = None, now: datetime | None = None,
+                   client_id=None) -> Attempt:
     """Store an answer and update the question record. An answer that counts for the schedule waits for
-    `rate_attempt`, unless `rating` is given here."""
+    `rate_attempt`, unless `rating` is given here. `now` may be in the past (an answer sent late from the
+    device): the record keeps its latest answer."""
     now = now or timezone.now()
     subject = getattr(getattr(question, "label", None), "subject", None)
     is_correct = grade(question, response)
@@ -109,14 +116,15 @@ def record_attempt(user, question: Question, response, *, time_spent_ms: int | N
     eligible = counts_for_schedule(user, question, subject, is_correct, now, queued=queued)
     attempt = Attempt.objects.create(user=user, question=question, session=session, mode=mode, response=response,
                                      is_correct=is_correct, time_spent_ms=time_spent_ms, subject=subject,
-                                     counts_for_schedule=eligible)
+                                     counts_for_schedule=eligible, client_id=client_id)
     Attempt.objects.filter(pk=attempt.pk).update(created_at=now)  # auto_now_add ignores explicit values
     attempt.created_at = now
 
     record.times_seen += 1
     record.times_correct += bool(is_correct)
-    record.first_seen_at = record.first_seen_at or now
-    record.last_seen_at, record.last_correct = now, is_correct
+    record.first_seen_at = min(record.first_seen_at or now, now)
+    if record.last_seen_at is None or now >= record.last_seen_at:  # not an older answer arriving late
+        record.last_seen_at, record.last_correct = now, is_correct
     if is_correct and queued:
         record.repeat_requested_at = None  # got it right after asking to repeat it (rating Again puts it back)
     record.save()
@@ -124,6 +132,24 @@ def record_attempt(user, question: Question, response, *, time_spent_ms: int | N
     if eligible and rating is not None:
         rate_attempt(attempt, rating)
     return attempt
+
+
+def record_once(user, question: Question, response, *, client_id, rating: fsrs.Rating | int | None = None,
+                **kwargs) -> Attempt:
+    """`record_attempt`, once per `client_id` (the id the device gave the answer): a retry returns the answer
+    recorded the first time, and rates it if it wasn't rated yet and the retry carries a rating (an answer sent,
+    its response lost, then rated without the connection)."""
+    existing = Attempt.objects.filter(user=user, client_id=client_id).first()
+    if existing is None:
+        try:
+            return record_attempt(user, question, response, client_id=client_id, rating=rating, **kwargs)
+        except IntegrityError:  # the same answer arriving twice at once: the other request recorded it
+            existing = Attempt.objects.get(user=user, client_id=client_id)
+    if existing.question_id != question.pk:
+        raise StudyError(gettext("This answer id was already used for another question."))
+    if rating is not None and existing.counts_for_schedule and not is_rated(existing):
+        rate_attempt(existing, rating)
+    return existing
 
 
 def is_rated(attempt: Attempt) -> bool:
@@ -184,6 +210,8 @@ def review(user, target: Target, rating: fsrs.Rating | int, *, now: datetime | N
     """Apply one FSRS review to the user's card for `target` (created on first review)."""
     now = now or timezone.now()
     card, _ = Card.objects.select_for_update().get_or_create(user=user, **_card_of(target), defaults={"due": now})
+    if card.last_review and now < card.last_review:  # an older answer arriving late, after a newer review
+        now = card.last_review
     state_before = card.state
     scheduler = profile(user).scheduler(flashcard=isinstance(target, Question))
     new_card, _ = scheduler.review_card(card.to_fsrs(), fsrs.Rating(rating), review_datetime=now)
@@ -289,10 +317,12 @@ class Pick:
 STEPPING = (Card.State.LEARNING, Card.State.RELEARNING)
 
 
-def next_in_session(session: StudySession, now: datetime | None = None) -> Pick:
+def next_in_session(session: StudySession, now: datetime | None = None, exclude: set[int] = frozenset()) -> Pick:
+    """exclude: question ids not to serve (those already picked ahead)."""
     now = now or timezone.now()
     user = session.user
-    scope = with_my_record(session_scope(session).select_related("edition__exam", "label"), user)
+    scope = with_my_record(session_scope(session).exclude(pk__in=exclude)
+                           .select_related("edition__exam", "label"), user)
     flashcards = scope.filter(edition__exam__item_type=ItemType.FLASHCARD)
     questions = scope.exclude(edition__exam__item_type=ItemType.FLASHCARD)
     in_session = list(session.attempts.order_by("-created_at").values_list("question_id", flat=True))
@@ -323,6 +353,20 @@ def next_in_session(session: StudySession, now: datetime | None = None) -> Pick:
     if card := cards.filter(state__in=STEPPING, due__lte=now + LEARN_AHEAD).order_by("due").first():
         return Pick(card.question, "learning")
     return Pick(None, None)
+
+
+def ahead_in_session(session: StudySession, count: int, now: datetime | None = None) -> list[Pick]:
+    """The next `count` items, as if each were answered before the next is picked (none twice). The first is
+    what `next_in_session` serves; the others let the device go on through a dropped connection. Their order is a
+    guess: answers change what comes next (a flashcard rated Again, a new item's turn)."""
+    now = now or timezone.now()
+    picks: list[Pick] = []
+    for _ in range(count):
+        picked = next_in_session(session, now, exclude={p.question.pk for p in picks})
+        if picked.question is None:
+            break
+        picks.append(picked)
+    return picks
 
 
 def _new_item(flashcards: QuerySet, fresh_questions: QuerySet) -> Question | None:

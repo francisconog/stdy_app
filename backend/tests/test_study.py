@@ -1,5 +1,7 @@
 """Study layer: grading, attempts, question records, FSRS (per subject for questions, per card for flashcards),
 question picking, sessions, mastery."""
+import uuid
+
 from datetime import timedelta
 
 from io import StringIO
@@ -363,6 +365,44 @@ def test_session_serves_flashcard_steps_and_learns_ahead(deck, owner):
     services.record_attempt(owner, deck[0], "A", session=session, now=t + timedelta(minutes=1),
                             rating=fsrs.Rating.Easy)
     assert services.next_in_session(session, now=t + timedelta(minutes=2)).question is None  # done for now
+
+
+def test_a_session_picks_items_ahead_none_twice(deck, owner):
+    session = services.start_session(owner, {"exam": "deck"})
+    t = timezone.now()
+    picks = services.ahead_in_session(session, 3, now=t)
+    assert [p.question for p in picks] == deck[:3] and {p.reason for p in picks} == {"new"}
+    assert picks[0].question == services.next_in_session(session, now=t).question
+    assert len(services.ahead_in_session(session, 10, now=t)) == len(deck)  # no more than there is
+
+
+def test_an_answer_sent_late_counts_once_as_of_when_it_was_given(deck, owner):
+    """The device's outbox: an id per answer (a retry never counts twice) and the time it was given."""
+    card, t = deck[0], timezone.now()
+    given = t - timedelta(minutes=30)
+    sent = services.record_once(owner, card, "A", client_id=uuid.uuid4(), now=given)
+    first = services.record_once(owner, card, "A", client_id=(answer_id := uuid.uuid4()), now=given,
+                                 rating=fsrs.Rating.Good)
+    again = services.record_once(owner, card, "A", client_id=answer_id, now=t, rating=fsrs.Rating.Easy)
+    assert again == first and Attempt.objects.filter(user=owner, question=card).count() == 2
+    log = ReviewLog.objects.get(attempt=first)
+    assert (log.rating, log.reviewed_at) == (fsrs.Rating.Good, given)  # as of then, the retry's rating ignored
+    # an answer sent and its response lost, then rated without the connection: the retry brings the rating
+    assert not services.is_rated(sent)
+    services.record_once(owner, card, "A", client_id=sent.client_id, now=t, rating=fsrs.Rating.Good)
+    assert services.is_rated(sent)
+    with pytest.raises(services.StudyError):  # an id is one answer to one question
+        services.record_once(owner, deck[1], "A", client_id=answer_id, now=t)
+
+    # an older answer arriving after a newer one: the record keeps the newer, the card isn't reviewed backwards
+    other = deck[2]
+    services.record_attempt(owner, other, "A", now=t, rating=fsrs.Rating.Good)
+    late = services.record_once(owner, other, "B", client_id=uuid.uuid4(), now=t - timedelta(hours=1),
+                                rating=fsrs.Rating.Again)
+    record = QuestionRecord.objects.get(user=owner, question=other)
+    assert (record.last_seen_at, record.last_correct, record.times_seen) == (t, True, 2)
+    assert record.first_seen_at == t - timedelta(hours=1)
+    assert ReviewLog.objects.get(attempt=late).reviewed_at == t
 
 
 def test_every_fourth_item_is_new_while_reviews_are_due(deck, owner):

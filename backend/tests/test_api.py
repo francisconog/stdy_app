@@ -1,6 +1,7 @@
 """API: session login with CSRF, browsing with licensing, question details, answering."""
 import json
 import re
+import uuid
 
 from io import StringIO
 
@@ -8,8 +9,10 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import Client
+from django.utils import timezone
 
 from content.models import AccessGrant, ExamEdition, License, Question
+from study.models import Attempt
 from tests.local_data import POSCOMP_2026, needs_data, require_data
 
 pytestmark = pytest.mark.django_db
@@ -187,6 +190,34 @@ def test_repeat_and_study_session_api(owner, friend):
     assert owner.get(f"/api/study/sessions/{sid}/next").json()["uid"] is None
 
     assert friend.get(f"/api/study/sessions/{sid}").status_code == 404  # not their session
+
+
+def test_studying_through_a_lost_connection(owner, friend):
+    """The session serves items ahead with their answer keys; answers come back late, each once."""
+    sid = post(owner, "/api/study/sessions", {"filters": {"exam": "poscomp", "edition": "2026"}}).json()["id"]
+    nxt = owner.get(f"/api/study/sessions/{sid}/next").json()
+    assert nxt["ahead"] == [] and nxt["answer"] == Question.objects.get(uid=nxt["uid"]).answer
+    nxt = owner.get(f"/api/study/sessions/{sid}/next?ahead=3").json()
+    uids = [nxt["uid"]] + [a["uid"] for a in nxt["ahead"]]
+    assert len(set(uids)) == 4
+    assert all(a["answer"] == Question.objects.get(uid=a["uid"]).answer for a in nxt["ahead"])
+    assert owner.get(f"/api/study/sessions/{sid}/next?ahead=6").status_code == 422
+    assert friend.get(f"/api/study/sessions/{sid}/next?ahead=3").status_code == 404
+
+    q = Question.objects.get(uid="poscomp-2026-13")
+    answer = {"response": q.answer, "session_id": sid, "client_id": str(uuid.uuid4()), "answered_ms_ago": 90_000,
+              "rating": 3}
+    first = post(owner, "/api/questions/poscomp-2026-13/attempts", answer)
+    retry = post(owner, "/api/questions/poscomp-2026-13/attempts", answer)
+    assert first.status_code == retry.status_code == 201 and first.json()["id"] == retry.json()["id"]
+    assert retry.json()["card"]["reps"] == 1 and retry.json()["rating_options"] == []  # rated with the answer
+    attempt = Attempt.objects.get(pk=first.json()["id"])
+    assert 89 <= (timezone.now() - attempt.created_at).total_seconds() <= 120
+    assert owner.get(f"/api/study/sessions/{sid}").json()["answered"] == 1
+    reused = post(owner, "/api/questions/poscomp-2026-15/attempts", {**answer, "response": "A"})
+    assert reused.status_code == 422  # one id, one answer
+    too_old = {**answer, "client_id": str(uuid.uuid4()), "answered_ms_ago": 8 * 24 * 3600 * 1000}
+    assert post(owner, "/api/questions/poscomp-2026-13/attempts", too_old).status_code == 422
 
 
 @needs_data(POSCOMP_2026)

@@ -5,6 +5,9 @@
  * flashcard itself → continue. A flashcard's explanation opens by itself after answering, above the rating, so the
  * card is rated after reading it (exam questions keep theirs below, on request: the pages render it).
  * Keyboard: A–E choose, Enter answers; then 1/2/3/4 rate (Enter = Good if right, Repeat if wrong), as in Anki.
+ * Without the connection (a study session hands over the answer key): the answer is graded here, rated without the
+ * next-review previews, and waits in the outbox (lib/outbox.ts) with its rating; a rating that can't be sent
+ * waits there too. Every answer carries an id, so sending it again never counts twice.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Schemas } from "../api/client";
@@ -12,19 +15,27 @@ import { useAnswer, useRate, useSetRepeat } from "../api/hooks";
 import { Explanation } from "./Explanation";
 import { Markdown } from "./Markdown";
 import { useName, useT } from "../lib/lang";
+import { isConnectionError, newId, outbox, type AnswerBody } from "../lib/outbox";
 import { useTimeFormat } from "../lib/time";
 
 type Question = Schemas["QuestionDetail"];
 type Attempt = Schemas["AttemptOut"];
+type Key = Schemas["AheadOut"]["answer"];
 
 export function QuestionSolver({
   q,
   sessionId,
+  answerKey,
+  offline = false,
   onDone,
   continueLabel,
 }: {
   q: Question;
   sessionId?: number;
+  /** The answer key (study sessions): grades the answer here when the connection drops. */
+  answerKey?: Key;
+  /** The session already goes on without the connection: grade here at once, without waiting on a request. */
+  offline?: boolean;
   /** Called when the user is finished with this question (after rating, or "Continue"). */
   onDone?: () => void;
   /** What finishing leads to, e.g. "Next question"; no continue button without onDone. */
@@ -33,9 +44,13 @@ export function QuestionSolver({
   const answer = useAnswer(q.uid);
   const rate = useRate(q.uid);
   const [choice, setChoice] = useState<string | null>(null);
-  const [rated, setRated] = useState<{ card: Schemas["CardOut"]; rating: number } | null>(null);
+  const [rated, setRated] = useState<{ card: Schemas["CardOut"] | null; rating: number } | null>(null);
+  const [gradedHere, setGradedHere] = useState<Attempt | null>(null); // no connection: graded with answerKey
+  const [waiting, setWaiting] = useState(false); // something of this answer waits in the outbox
   const startedAt = useRef(Date.now());
-  const result = answer.data;
+  const sent = useRef<{ body: AnswerBody; answeredAt: number } | null>(null);
+  const clientId = useRef(newId());
+  const result = answer.data ?? gradedHere ?? undefined;
   const letters = q.alternatives.map((a) => a.letter);
   const pendingRating = !!result && result.rating_options.length > 0 && !rated;
   const messages = useT();
@@ -43,17 +58,47 @@ export function QuestionSolver({
 
   function submit() {
     if (!choice || answer.isPending || result) return;
-    answer.mutate({ response: choice, time_spent_ms: Date.now() - startedAt.current, session_id: sessionId ?? null });
+    const body = {
+      response: choice,
+      time_spent_ms: Date.now() - startedAt.current,
+      session_id: sessionId ?? null,
+      client_id: clientId.current, // the same on a retry: counted once
+    };
+    sent.current = { body, answeredAt: Date.now() };
+    const keepHere = (key: Key) => {
+      setGradedHere(gradeHere(q, body.response, key));
+      outbox.add({ kind: "answer", uid: q.uid, ...sent.current! }); // sent even if it's never rated
+      setWaiting(true);
+    };
+    if (offline && answerKey !== undefined) return keepHere(answerKey);
+    answer.mutate({ ...body, answered_ms_ago: 0 }, {
+      onError: (e) => {
+        if (answerKey !== undefined && isConnectionError(e)) keepHere(answerKey);
+      },
+    });
+  }
+
+  function afterRating(rating: number, card: Schemas["CardOut"] | null) {
+    setRated({ card, rating });
+    if (sessionId !== undefined) onDone?.(); // in a session, rating moves on
   }
 
   function chooseRating(rating: number) {
     if (!result || rate.isPending) return;
+    if (gradedHere) {
+      // the answer still waits (or went meanwhile): the same id with the rating replaces it, or rates the one sent
+      outbox.add({ kind: "answer", uid: q.uid, body: { ...sent.current!.body, rating }, answeredAt: sent.current!.answeredAt });
+      return afterRating(rating, null);
+    }
     rate.mutate(
       { attemptId: result.id, rating },
       {
-        onSuccess: (card) => {
-          setRated({ card, rating });
-          if (sessionId !== undefined) onDone?.(); // in a session, rating moves on
+        onSuccess: (card) => afterRating(rating, card),
+        onError: (e) => {
+          if (!isConnectionError(e)) return;
+          outbox.add({ kind: "rating", attemptId: result.id, rating });
+          setWaiting(true);
+          afterRating(rating, null);
         },
       },
     );
@@ -115,22 +160,43 @@ export function QuestionSolver({
           <span className="muted hint">{t.keys}</span>
         </div>
       )}
-      {answer.isError && <p className="error">{answer.error.message}</p>}
+      {answer.isError && !gradedHere && <p className="error">{answer.error.message}</p>}
       {result && (
         <Result
           q={q}
           result={result}
+          gradedHere={!!gradedHere}
+          waiting={waiting}
           rated={rated}
           pendingRating={pendingRating}
           onRate={chooseRating}
           rating={rate.isPending}
-          rateError={rate.isError ? rate.error.message : null}
+          rateError={rate.isError && !waiting ? rate.error.message : null}
           onDone={onDone}
           continueLabel={continueLabel}
         />
       )}
     </section>
   );
+}
+
+/** The result of an answer graded here, without the connection: every rating offered, without its next review
+ * (the server's to compute), when the answer may count (gradable; a question needs a subject). Whether it counts
+ * (the 24-hour rule) is the server's call when it arrives. */
+function gradeHere(q: Question, choice: string, key: Key): Attempt {
+  const isCorrect = typeof key === "string" ? key.toUpperCase() === choice.toUpperCase() : null;
+  const counts = isCorrect !== null && (q.flashcard || !!q.subject);
+  return {
+    id: 0,
+    is_correct: isCorrect,
+    correct_answer: key,
+    annulled: false,
+    times_seen: 0,
+    counts_for_schedule: counts,
+    rating_options: counts ? [1, 2, 3, 4].map((rating) => ({ rating, name: "", due: "" })) : [],
+    card: null,
+    repeat: false,
+  };
 }
 
 /** What Enter picks: Good after a right answer, Repeat after a wrong one. */
@@ -141,6 +207,8 @@ function defaultRating(result: Attempt): number {
 function Result({
   q,
   result,
+  gradedHere,
+  waiting,
   rated,
   pendingRating,
   onRate,
@@ -151,7 +219,9 @@ function Result({
 }: {
   q: Question;
   result: Attempt;
-  rated: { card: Schemas["CardOut"]; rating: number } | null;
+  gradedHere: boolean;
+  waiting: boolean;
+  rated: { card: Schemas["CardOut"] | null; rating: number } | null;
   pendingRating: boolean;
   onRate: (rating: number) => void;
   rating: boolean;
@@ -193,10 +263,10 @@ function Result({
               className={o.rating === defaultRating(result) ? "primary" : ""}
               onClick={() => onRate(o.rating)}
               disabled={rating}
-              title={t.rateTitle(hint(o.rating) ?? "", subject, time.due(o.due), o.rating)}
+              title={o.due ? t.rateTitle(hint(o.rating) ?? "", subject, time.due(o.due), o.rating) : hint(o.rating)}
             >
               <span>{t.ratings[o.rating]?.label ?? o.name}</span>
-              <small>{time.interval(o.due)}</small>
+              {o.due && <small>{time.interval(o.due)}</small>}
             </button>
           ))}
         </div>
@@ -208,12 +278,13 @@ function Result({
           {rated?.rating === 1 && !q.flashcard && t.inRepeatQueue}
         </p>
       )}
-      {!result.counts_for_schedule && result.is_correct !== null && (
+      {!result.counts_for_schedule && result.is_correct !== null && !gradedHere && (
         <p className="muted">{t.notCounted}</p>
       )}
+      {waiting && <p className="muted">{t.waiting}</p>}
 
       <div className="result-actions">
-        {!result.counts_for_schedule && <RepeatButton uid={q.uid} initial={result.repeat} />}
+        {!result.counts_for_schedule && !gradedHere && <RepeatButton uid={q.uid} initial={result.repeat} />}
         <span className="spacer" />
         {onDone && !pendingRating && (
           <button className="primary" onClick={onDone}>

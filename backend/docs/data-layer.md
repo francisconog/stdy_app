@@ -267,6 +267,11 @@ How one answer flows (`study.services`), the same whether browsing or in a study
    A wrong answer may be rated Good (misread, or easy once explained). Each review writes a
    `study_reviewlog` row. An answer that is never rated leaves the schedule alone.
 
+An answer given without the connection reaches the server later, from the device's outbox (`record_once`), with
+its rating: once per `client_id`, and recorded as of when it was given (up to 7 days back), so the 24 h rule and
+the review use that time. An older answer arriving after a newer one leaves the question record's last result
+alone, and its review is applied no earlier than the card's last review.
+
 **Repeat queue** (questions only). The user can ask to see a specific question again soon: rating it Repeat (Again) sets
 `study_questionrecord.repeat_requested_at`; a right answer clears it (rating it Repeat puts it back), and so do
 Hard/Good/Easy (`set_repeat` toggles it directly, for answers that can't be rated). It is never set automatically (that
@@ -293,7 +298,8 @@ explanation): "seen" always means `times_seen > 0`, never "has a record".
 6. with nothing else left, flashcards in a learning step up to 20 minutes early (Anki's "learn ahead").
 
 A question isn't served twice in a session (except from the repeat queue); a flashcard comes back whenever
-it's due. There's no daily limit on new items. Skipped items are kept in the session's `settings` and not
+it's due. `ahead_in_session` picks the next few items the same way, none twice, so the device can go on through
+a dropped connection. There's no daily limit on new items. Skipped items are kept in the session's `settings` and not
 served again in it.
 
 ### `study_fsrsprofile`
@@ -334,9 +340,11 @@ Append-only in the app (`reset_study_data` erases one user's): the source of tru
 | `time_spent_ms` | int, null | |
 | `subject_id` | FK → `content_subject`, null | The question's subject at the time (labels may change later) |
 | `counts_for_schedule` | bool | Gradable and either a flashcard, or has a subject and the same question wasn't answered in the previous 24 h (or it was in the repeat queue) |
-| `created_at` | timestamp | |
+| `created_at` | timestamp | When it was answered: for an answer sent late from the device's outbox, as of when it was given |
+| `client_id` | uuid, null | The id the device gave the answer: sent again (a retry), it returns this attempt instead of a second one |
 
-Indexes: (`user`, `question`), (`user`, `-created_at`), (`user`, `subject`).
+Indexes: (`user`, `question`), (`user`, `-created_at`), (`user`, `subject`). Unique (`user`, `client_id`) where
+`client_id` is set (`attempt_once_per_client_id`).
 
 ### `study_questionrecord`
 
