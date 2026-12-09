@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { previewStyle } from "./brand";
+import { initial, previewStyle } from "./brand";
 
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 
@@ -22,5 +22,14 @@ describe("the brand page's preview", () => {
     ["dark", ':root[data-theme="dark"]'],
   ] as const)("sets the tokens the %s theme takes from a brand", (theme, selector) => {
     expect(previewStyle(palette, theme)).toEqual(reads(selector));
+  });
+});
+
+describe("initial", () => {
+  it("is the first letter or digit, in upper case: a brand's drawn icon, the account badge", () => {
+    expect(initial("ana cursos")).toBe("A");
+    expect(initial("  élio")).toBe("É");
+    expect(initial("(2) Turma")).toBe("2");
+    expect(initial("")).toBe("?");
   });
 });

@@ -8,6 +8,19 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-09
 
+### Top bar: an account menu and icons (not committed)
+
+- The user's name and "Log out" on the top bar become one button: the user's initial on the bar's highlight
+  color, with their name beside it on wide screens. It opens a menu with their name and e-mail, "My account"
+  ("Minha conta"), the theme, the language and "Log out". Escape, a click outside or opening a page closes it.
+- The nav links (Home, Exams, Flashcards, Teaching) and the menu's entries have icons; the theme switch shows a sun
+  and a moon. They come from Lucide (`lucide-react`), the app's one icon set, through `components/Icon.tsx`: beside
+  a text, one size and stroke, in the text's color.
+- **Why** (ROADMAP, "The top bar"): the account link was a bare name nobody could tell was a link, and on phones
+  the bar wrapped into rows; theme and language are chosen once, so they moved off the bar. Icons in the text's
+  color keep every brand's contrast, which color emojis wouldn't; one set keeps one style and one license.
+  On a phone the bar is now two rows (an owner's four links may take a third).
+
 ### The brand page's save fits through nginx; docs audit (not committed)
 
 - nginx in staging and production lets the brand page's save carry 4 MB (`deploy/nginx/default.conf.template`),

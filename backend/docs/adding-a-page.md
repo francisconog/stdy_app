@@ -90,7 +90,8 @@ Pages call hooks, never `api` directly.
 
 - **The page file.** Use `src/pages/<Name>Page.tsx`, or extend the page it belongs to. Its route goes in
   `src/main.tsx` under `Layout`.
-- **The link.** Gate the nav link in `src/components/Layout.tsx` by `me?.role`, as the teacher's area is.
+- **The link.** Gate the nav link in `src/components/Layout.tsx` by `me?.role`, as the teacher's area is. Give it a
+  Lucide icon beside its text (`<Icon icon={...} />`, `src/components/Icon.tsx`), as the other links have.
   Hiding a link is a convenience only; the API decides who sees what.
 - **The URL.** State worth linking to or going back to (filters, a tab, a page number) lives in the URL, as on
   the Exams and Flashcards pages.

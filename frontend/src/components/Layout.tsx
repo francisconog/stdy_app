@@ -1,10 +1,12 @@
+import { GraduationCap, House } from "lucide-react";
 import { useEffect } from "react";
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { useBrand, useEnvironment, useLogout, useMe, useOutboxSync, useSyncTimeZone } from "../api/hooks";
+import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router";
+import { useBrand, useEnvironment, useMe, useOutboxSync, useSyncTimeZone } from "../api/hooks";
 import { BrandLogo, useBrandName } from "../lib/brand";
-import { LangToggle, useT } from "../lib/lang";
+import { useT } from "../lib/lang";
 import { SECTIONS, useAvailableSections } from "../lib/sections";
-import { ThemeToggle } from "../lib/theme";
+import { AccountMenu } from "./AccountMenu";
+import { Icon } from "./Icon";
 
 /** Renders its child routes only for a logged-in user; otherwise redirects to /login (and back afterwards). */
 export function RequireAuth() {
@@ -39,8 +41,6 @@ export function Layout() {
   const brandName = useBrandName();
   const hasLogo = !!useBrand().data?.logo_url;
   const sections = useAvailableSections() ?? [];
-  const logout = useLogout();
-  const navigate = useNavigate();
   const t = useT();
   useSyncTimeZone(!!me);
   useOutboxSync(me?.id ?? null); // answers given without the connection
@@ -53,24 +53,24 @@ export function Layout() {
         <EnvBadge />
         <nav>
           <NavLink to="/" end>
+            <Icon icon={House} />
             {t.nav.home}
           </NavLink>
           {sections.map((s) => (
             <NavLink key={s} to={SECTIONS[s].path}>
+              <Icon icon={SECTIONS[s].icon} />
               {t.nav[SECTIONS[s].label]}
             </NavLink>
           ))}
-          {(me?.role === "owner" || me?.role === "admin") && <NavLink to="/teaching">{t.nav.teaching}</NavLink>}
+          {(me?.role === "owner" || me?.role === "admin") && (
+            <NavLink to="/teaching">
+              <Icon icon={GraduationCap} />
+              {t.nav.teaching}
+            </NavLink>
+          )}
         </nav>
         <div className="spacer" />
-        <ThemeToggle />
-        <LangToggle />
-        <NavLink to="/account" className="account-link" title={t.nav.account}>
-          {me?.display_name ?? me?.username}
-        </NavLink>
-        <button className="link" onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/login") })}>
-          {t.nav.logout}
-        </button>
+        <AccountMenu />
       </header>
       <main>
         <Outlet />

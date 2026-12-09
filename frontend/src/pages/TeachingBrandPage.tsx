@@ -6,11 +6,13 @@
  * is previewed in a browser tab and on a home screen (without one, the initial the server draws). The
  * host and the brand's teachers stay with the admins (the admin site).
  */
+import { House, Layers } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { ApiError, type Schemas } from "../api/client";
 import { useCheckPalette, useSaveBrand, useTeachingBrands, type BrandColors } from "../api/hooks";
-import { previewStyle } from "../lib/brand";
+import { Icon } from "../components/Icon";
+import { initial, previewStyle } from "../lib/brand";
 import { useT } from "../lib/lang";
 import { Section } from "./HomePage";
 
@@ -252,8 +254,14 @@ function BrandPreview(props: {
         ) : (
           <strong>{props.name}</strong>
         )}
-        <span className="active">{t.nav.home}</span>
-        <span>{t.nav.flashcards}</span>
+        <span className="active">
+          <Icon icon={House} />
+          {t.nav.home}
+        </span>
+        <span>
+          <Icon icon={Layers} />
+          {t.nav.flashcards}
+        </span>
       </div>
       <div className="brand-preview-body">
         <p>
@@ -287,11 +295,6 @@ function IconPreview({ palette, name, icon }: { palette: Palette; name: string; 
       </div>
     </div>
   );
-}
-
-/** The first letter or digit of the name, in upper case (brands/icons.py, `initial`). */
-function initial(name: string): string {
-  return [...name].find((c) => /[\p{L}\p{N}]/u.test(c))?.toUpperCase() ?? "?";
 }
 
 /** `value`, once it has stopped changing for `ms`. */

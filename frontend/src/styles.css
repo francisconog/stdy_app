@@ -19,7 +19,7 @@
   --tag-text: var(--brand-light-tag-text, #4c1c24);
   --topbar-bg: var(--brand-topbar-bg, #4c1c24);
   --topbar-text: var(--brand-topbar-text, #f1f1f1);
-  --topbar-highlight: var(--brand-topbar-highlight, #c4a77d); /* the active tab and toggle in the top bar */
+  --topbar-highlight: var(--brand-topbar-highlight, #c4a77d); /* the active tab and the account badge in the top bar */
   --topbar-highlight-text: var(--brand-topbar-highlight-text, #2e2e2e);
   --ok: #276b43;
   --ok-bg: #e6f2ea;
@@ -71,7 +71,7 @@
   --tag-text: var(--brand-dark-tag-text, #e6cfa8);
   --topbar-bg: var(--brand-topbar-bg, #4c1c24);
   --topbar-text: var(--brand-topbar-text, #f1f1f1);
-  --topbar-highlight: var(--brand-topbar-highlight, #c4a77d); /* the active tab and toggle in the top bar */
+  --topbar-highlight: var(--brand-topbar-highlight, #c4a77d); /* the active tab and the account badge in the top bar */
   --topbar-highlight-text: var(--brand-topbar-highlight-text, #2e2e2e);
   --ok: #6fcf97;
   --ok-bg: #1d3326;
@@ -117,7 +117,7 @@
     --tag-text: var(--brand-dark-tag-text, #e6cfa8);
     --topbar-bg: var(--brand-topbar-bg, #4c1c24);
     --topbar-text: var(--brand-topbar-text, #f1f1f1);
-    --topbar-highlight: var(--brand-topbar-highlight, #c4a77d); /* the active tab and toggle in the top bar */
+    --topbar-highlight: var(--brand-topbar-highlight, #c4a77d); /* the active tab and the account badge in the top bar */
     --topbar-highlight-text: var(--brand-topbar-highlight-text, #2e2e2e);
     --ok: #6fcf97;
     --ok-bg: #1d3326;
@@ -213,18 +213,13 @@ button.link { border: none; background: none; color: var(--accent); padding: 0; 
 }
 .env-badge.env-staging { background: #8fb3d9; }
 .topbar nav { display: flex; gap: 20px; }
-.topbar nav a { opacity: 0.8; }
+.topbar nav a { display: inline-flex; align-items: center; gap: 6px; opacity: 0.8; }
 .topbar nav a.active { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 var(--topbar-highlight); }
-.topbar .segmented button {
-  background: transparent; color: var(--topbar-text);
-  border-color: color-mix(in srgb, var(--topbar-text) 35%, transparent);
-}
-.topbar .segmented button.active {
-  background: var(--topbar-highlight); color: var(--topbar-highlight-text); border-color: var(--topbar-highlight);
-}
+/* icons (components/Icon.tsx): beside a text, in its color */
+.icon { flex: none; vertical-align: -0.2em; }
 /* segmented control: EN/PT and the theme switch */
 .segmented { display: flex; }
-.segmented button { padding: 2px 8px; border-radius: 0; font-size: 0.8rem; min-width: 30px; }
+.segmented button { display: inline-flex; align-items: center; justify-content: center; padding: 2px 8px; border-radius: 0; font-size: 0.8rem; min-width: 30px; }
 .segmented button + button { border-left-width: 0; }
 .segmented button:first-child { border-radius: 6px 0 0 6px; }
 .segmented button:last-child { border-radius: 0 6px 6px 0; }
@@ -383,12 +378,41 @@ main { max-width: 920px; margin: 0 auto; padding: 24px; }
 .deck-title { font-size: 1.3rem; margin: 0 0 4px; }
 .tag.board { background: transparent; border: 1px solid var(--accent); color: var(--accent); font-weight: 600; }
 
-/* top bar: the account link; wraps on narrow screens */
-.topbar .account-link { opacity: 0.9; }
-.topbar .account-link.active { opacity: 1; font-weight: 600; }
+/* the account menu (components/AccountMenu.tsx): a button on the top bar, a panel in the page's colors */
+.account-menu { position: relative; }
+.account-button {
+  display: inline-flex; align-items: center; gap: 8px; padding: 3px 8px 3px 3px; border-radius: 999px;
+  background: transparent; color: var(--topbar-text);
+  border-color: color-mix(in srgb, var(--topbar-text) 35%, transparent);
+}
+.account-button:hover, .account-button[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--topbar-text) 14%, transparent);
+}
+.account-initial {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-weight: 700;
+  background: var(--topbar-highlight); color: var(--topbar-highlight-text);
+}
+.account-name { max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 2; width: min(300px, calc(100vw - 32px));
+  display: grid; gap: 2px; padding: 8px; background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+}
+.account-panel[hidden] { display: none; }
+.account-who { display: grid; gap: 2px; padding: 6px 8px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.topbar .account-who .muted { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+.topbar .account-panel .account-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: 6px;
+  background: none; color: var(--text); text-align: left; text-decoration: none;
+}
+.topbar .account-panel .account-item:hover { background: var(--tag-bg); }
+.account-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px; }
+.account-row > span { display: inline-flex; align-items: center; gap: 10px; }
+/* narrow screens: the nav on a row of its own, the account button without the name */
 @media (max-width: 640px) {
   .topbar { flex-wrap: wrap; gap: 10px 14px; padding: 10px 16px; }
-  .topbar nav { gap: 14px; order: 10; width: 100%; }
+  .topbar nav { flex-wrap: wrap; gap: 8px 14px; order: 10; width: 100%; }
+  .account-name { display: none; }
   main { padding: 16px; }
 }
 
@@ -542,7 +566,7 @@ input[aria-invalid="true"] { border-color: var(--bad); }
   background: var(--topbar-bg); color: var(--topbar-text);
 }
 .brand-preview-bar .topbar-logo { height: 28px; }
-.brand-preview-bar span { opacity: 0.8; }
+.brand-preview-bar span { display: inline-flex; align-items: center; gap: 6px; opacity: 0.8; }
 .brand-preview-bar span.active { opacity: 1; font-weight: 600; box-shadow: inset 0 -2px 0 var(--topbar-highlight); }
 .brand-preview-body {
   display: grid; gap: 10px; justify-items: start; margin: 10px; padding: 12px;

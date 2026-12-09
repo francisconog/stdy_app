@@ -4,7 +4,9 @@
  * palettes. public/boot.js applies the stored preference before the first paint, so there's no flash.
  */
 import { useT } from "./lang";
+import { Moon, Sun } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { Icon } from "../components/Icon";
 
 export type ThemePreference = "system" | "light" | "dark";
 export const THEME_KEY = "theme"; // same key as public/boot.js
@@ -51,10 +53,10 @@ export function useTheme() {
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
   const t = useT().theme;
-  const OPTIONS: { value: ThemePreference; label: string; title: string }[] = [
+  const OPTIONS: { value: ThemePreference; label: ReactNode; title: string }[] = [
     { value: "system", label: t.auto, title: t.autoTitle },
-    { value: "light", label: "☀", title: t.light },
-    { value: "dark", label: "☾", title: t.dark },
+    { value: "light", label: <Icon icon={Sun} />, title: t.light },
+    { value: "dark", label: <Icon icon={Moon} />, title: t.dark },
   ];
   return (
     <div className="segmented" role="radiogroup" aria-label={t.label}>
@@ -66,6 +68,7 @@ export function ThemeToggle() {
           aria-checked={theme === o.value}
           className={theme === o.value ? "active" : ""}
           title={o.title}
+          aria-label={typeof o.label === "string" ? undefined : o.title} // an icon: the title names it
           onClick={() => setTheme(o.value)}
         >
           {o.label}

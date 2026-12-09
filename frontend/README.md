@@ -1,7 +1,7 @@
 # stdy frontend
 
 React + TypeScript + Vite. Server data with TanStack Query, routing with React Router, questions rendered with
-react-markdown + remark-math + rehype-katex. Types for the API are generated from Django's OpenAPI schema.
+react-markdown + remark-math + rehype-katex, icons from Lucide (`lucide-react`, through `src/components/Icon.tsx`). Types for the API are generated from Django's OpenAPI schema.
 
 With Docker, `docker compose up -d` at the repo root runs it as the `frontend` service (http://localhost:5173).
 Locally:

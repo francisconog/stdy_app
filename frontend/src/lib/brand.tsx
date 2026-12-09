@@ -37,6 +37,12 @@ function cachedName(): string {
 
 /** The theme tokens a palette sets, for one theme (styles.css reads them from --brand-* on <html>): the brand page's
  * preview shows both themes at once, so it sets the tokens themselves on each mock. */
+/** The first letter or digit of the name, in upper case (brands/icons.py, `initial`): a brand's drawn
+ * icon, the account menu's badge. */
+export function initial(name: string): string {
+  return [...name].find((c) => /[\p{L}\p{N}]/u.test(c))?.toUpperCase() ?? "?";
+}
+
 export function previewStyle(palette: Record<string, string>, theme: "light" | "dark"): CSSProperties {
   const style: Record<string, string> = {};
   for (const token of ["accent", "accent-hover", "accent-contrast", "tag-bg", "tag-text"])
