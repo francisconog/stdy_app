@@ -29,7 +29,7 @@ docker compose exec backend python manage.py import_ingest   # first time, or af
 A brand-new exam needs an owner on its first import (`import_ingest --exam <exam> --owner <username>`), or only
 admins see it; see [Accounts and everyday commands](#accounts-and-everyday-commands).
 
-Then open http://localhost:5173 (the app) or http://localhost:5173/admin/ (the admin, on the app's address). Code is mounted from the repo, so
+Then open http://localhost:5173 (the app) or http://localhost:5173/admin/ (the admin, on the app's address; at http://localhost:8000/admin/ while `DEV_LAN_IP` is set). Code is mounted from the repo, so
 Django and Vite reload on save. Other commands: `docker compose exec backend python -m pytest`,
 `docker compose logs -f backend`, `docker compose down` (data stays in the `pgdata` volume). Rebuild the
 backend image after changing `requirements*.txt`: `docker compose up -d --build backend`.

@@ -47,7 +47,7 @@ Set this machine's Wi-Fi address in `.env` and restart:
 # .env
 DEV_LAN_IP=192.168.5.52
 
-docker compose up -d   # recreates the frontend with the new port
+docker compose up -d && docker compose restart backend   # the frontend gets the new port, Django the new allowed host
 ```
 
 Then open `http://192.168.5.52:5173` on the other device. One variable does both halves: `docker-compose.yml`
@@ -80,8 +80,9 @@ the development stack, with diagrams: [architecture.md](architecture.md).
 
 - **Development** has the developer's accounts (`francisconog`, `francisco`, `teste`) and every exam.
 - **Staging** may have test accounts with testing grants, and a copy of production's content.
-- **Production** starts from an empty database: an admin, Amanda's account, then
-  `import_ingest --exam anki_cards --owner amanda`. Never restore a development dump there: it would bring the
+- **Production** starts from an empty database: an admin, then Amanda's account (created in the admin; she sets
+  her password from the e-mailed link), and she uploads her latest decks in the teacher's area; the development
+  decks aren't imported. Never restore a development dump there: it would bring the
   development accounts and copyrighted exams. Testing grants that arrive anyway open nothing.
 
 ## Code that depends on the environment
@@ -92,7 +93,7 @@ Read the setting that names the behavior, not `APP_ENV` itself, so a test can sw
 |---|---|
 | `TESTING_GRANTS` | `QuestionQuerySet.visible_to`, `AccessGrant.save`, the access grant admin form, `grant_access --testing` |
 | `TEACHING_MIN_STUDENTS` | `teaching/stats.py` |
-| `DEV_LAN_IP` | `ALLOWED_HOSTS` (settings), `docker-compose.yml` |
+| `DEV_LAN_IP` | `ALLOWED_HOSTS` (settings), `docker-compose.yml` (publishes :5173 on it), `frontend/vite.config.ts` (stops proxying `/admin` and `/static`) |
 | `APP_ENV` | `/api/health` (the badge), the admin's title (`config/urls.py`), the e-mail subject prefix (`EMAIL_SUBJECT_PREFIX`, settings) |
 
 Tests: `tests/test_environments.py` loads the settings in a fresh interpreter for each environment, with no

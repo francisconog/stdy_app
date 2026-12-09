@@ -29,6 +29,12 @@ server {
         client_max_body_size 201m;
         include /etc/nginx/conf.d/proxy.inc;
     }
+    # a brand saved on the teacher's area's brand page: the logo, its dark version and the icon in one form, each at
+    # most 1 MB (brands/models.py)
+    location ~ ^/api/teaching/brands/[0-9]+$ {
+        client_max_body_size 4m;
+        include /etc/nginx/conf.d/proxy.inc;
+    }
     # the admin uploads decks too (and brand logos); admins only, checked by Django
     location /admin/ {
         client_max_body_size 201m;

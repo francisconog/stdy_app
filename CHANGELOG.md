@@ -6,6 +6,18 @@ the reasons, so a later change doesn't undo a decision by accident.
 Every change a student, a teacher or a developer would notice gets an entry: what changed, then why, with its
 commit hash in the heading ("not committed" until then).
 
+## 2026-12-09
+
+### The brand page's save fits through nginx; docs audit (not committed)
+
+- nginx in staging and production lets the brand page's save carry 4 MB (`deploy/nginx/default.conf.template`),
+  up from the API's 2 MB. **Why:** the form carries the logo, its dark version and the icon, up to 1 MB each, so a
+  save Django accepts could get a 413 from nginx. The rest of the API stays at 2 MB.
+- The docs were checked against the code (`/check-docs`) and corrected: production content comes from Amanda's
+  uploads, not `import_ingest` (as the ROADMAP decided), what Vite proxies while `DEV_LAN_IP` is set, the
+  security events recorded, the CSRF checks and where a set-password token is logged, the ER diagram, and the
+  `_e2e` cleanup in the page runbook. `check_docs.py` reads `backend/data` from the main checkout in a worktree.
+
 ## 2026-12-08
 
 ### Set-password e-mail and session lifetime (`3123cb6`)

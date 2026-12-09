@@ -1,6 +1,6 @@
 # Roadmap
 
-What the app does today (with the commit that added it) and what is left before it can be released. Status as of 2026-12-07.
+What the app does today (with the commit that added it) and what is left before it can be released. Status as of 2026-12-08.
 
 The release happens in three stages, each one building on the one before, timed to Amanda's next version of her
 decks in March 2027 (see the decision below):

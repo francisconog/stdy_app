@@ -8,7 +8,7 @@ Locally:
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173; proxies /api, /media and /admin to Django on :8000 (BACKEND_URL to change)
+npm run dev        # http://localhost:5173; proxies /api, /media, /admin and /static to Django on :8000 (BACKEND_URL to change; not the admin while DEV_LAN_IP is set)
 npm test           # unit tests (vitest)
 npm run build      # type-check + production build into dist/
 npm run gen:api    # after an API change: export openapi.json from Django and regenerate src/api/schema.d.ts

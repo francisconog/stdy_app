@@ -30,23 +30,38 @@ EXTERNAL = {"dangerouslySetInnerHTML", "SESSION_COOKIE_AGE", "RawSQL", "HttpOnly
             "_e2e"}  # the temporary test account's name
 
 
-DATA = ROOT / "backend" / "data"
+def data_dir() -> Path:
+    """backend/data (out of git, but for a few files). A git worktree has only those: then the main checkout's."""
+    local = ROOT / "backend" / "data"
+    git = [subprocess.run(["git", "rev-parse", flag], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+           for flag in ("--git-dir", "--git-common-dir")]
+    if not all(git) or (ROOT / git[0]).resolve() == (ROOT / git[1]).resolve():
+        return local  # the main checkout itself (or no git)
+    main = (ROOT / git[1]).resolve().parent / "backend" / "data"
+    return main if main.exists() else local
+
+
+DATA = data_dir()
 
 
 def files(base: Path):
-    """The repo's files, without dependencies and build outputs. backend/data (out of git) is included: the
-    docs name its files."""
+    """The repo's files, without dependencies and build outputs, as (path, path relative to the repo).
+    backend/data (out of git) is included, from the main checkout in a worktree: the docs name its files."""
     for dirpath, dirnames, filenames in os.walk(base):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for f in filenames:
-            yield Path(dirpath) / f
+            p = Path(dirpath) / f
+            yield p, p.relative_to(base)
+    if base == ROOT and ROOT not in DATA.parents:
+        for p, rel in files(DATA):
+            yield p, Path("backend", "data", rel)
 
 
 def corpus():
     """The code's text (backend/data: only its YAML), every file and folder name, the Python class names."""
     text, names = [], set()
-    for p in files(ROOT):
-        names.update(p.relative_to(ROOT).parts)
+    for p, rel in files(ROOT):
+        names.update(rel.parts)
         names.add(p.stem)
         in_data = DATA in p.parents
         if (p.suffix in (".yaml", ".yml") if in_data else p.suffix in CODE_EXT) and p.stat().st_size < 2_000_000:
@@ -63,7 +78,7 @@ def is_table(name: str, classes: set[str]) -> bool:
     app, _, rest = name.partition("_")
     if app in ("auth", "django"):
         return True
-    return app in ("accounts", "content", "study", "teaching") and \
+    return app in ("accounts", "audit", "brands", "content", "study", "teaching") and \
         any(rest == c or rest.startswith(c + "_") for c in classes)
 
 
@@ -129,7 +144,7 @@ def hidden_endpoints(code: str) -> set[tuple[str, str]]:
 def main(argv):
     docs = [ROOT / a for a in argv] if argv else sorted({p for g in DOCS for p in ROOT.glob(g)})
     code, names, classes = corpus()
-    every_file = {p.relative_to(ROOT).as_posix() for p in files(ROOT)}
+    every_file = {rel.as_posix() for _, rel in files(ROOT)}
     findings = []
 
     def add(doc, line, kind, what):

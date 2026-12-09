@@ -24,26 +24,26 @@ Not deployed yet: the server and Amanda's domain come first (ROADMAP, "Hosting a
 | `restore.sh` | Replaces a stack's database, and its files, with a backup or `deploy.sh`'s dump |
 | `lib.sh` | What `deploy.sh`, `backup.sh`, `restore.sh` and `watch.sh` share: the env files, `compose`, the database user |
 | `stack.env.example` | What the app sees, copied to `.env.<stack>` |
-| `owner.env.example` | What the app doesn't: the database owner's password, the backup's keys; copied to `.env.<stack>.owner` |
+| `owner.env.example` | What the app doesn't: the database owner's password, the backup's keys, `watch.sh`'s ping URL; copied to `.env.<stack>.owner` |
 
 ## Setting up the server (once)
 
-1. A Lightsail instance (Ubuntu LTS, 2 GB, São Paulo) with a static IP; its firewall open on 22, 80 and 443.
+1. A Lightsail instance (Ubuntu LTS, 2 GB, São Paulo) with a static IP; its firewall open on TCP 22, 80 and 443, and UDP 443 (HTTP/3).
 2. Docker Engine with the Compose plugin; a 2 GB swap file (a deck upload or an image build can briefly need
-   more than the 2 GB the stacks leave free).
+   more memory than the stacks leave free on the 2 GB server).
 3. A clone of the repository per stack, with a read-only deploy key: `/srv/stdy/production` and
    `/srv/stdy/staging`. In each, two files, `chmod 600`:
    - `.env.<stack>` from [`deploy/stack.env.example`](../../deploy/stack.env.example), what the app sees:
      production enforces the content security policy and keeps HSTS; staging has `APP_ENV=staging`,
      `DJANGO_HSTS_SECONDS=0`, `CSP_HEADER=Content-Security-Policy-Report-Only` and one worker;
    - `.env.<stack>.owner` from [`deploy/owner.env.example`](../../deploy/owner.env.example), what it doesn't: the
-     database owner's password and, on production, the backup's keys (below).
+     database owner's password, `watch.sh`'s settings and, on production, the backup's keys (below).
 
    The app connects as its own user, which reads and writes rows and nothing else (`deploy/db/app-role.sql`,
    security #13); migrations run as the owner.
 4. DNS: each host (Amanda's domain, `staging.<her domain>`) pointing at the static IP.
 5. The edge, from the production clone: `deploy/edge/.env` from `env.example`, then
-   `docker compose -f deploy/edge/compose.yml up -d`. Caddy gets each certificate on the first request.
+   `docker compose -f deploy/edge/compose.yml up -d`. Caddy gets each host's certificate when it starts (the DNS of step 4 must already point at the server).
 6. The first deploy of each stack (below), then an admin account, from the stack's clone:
    `STACK=production docker compose -f deploy/compose.yml -p stdy-production --env-file .env.production --env-file .env.production.owner exec app python manage.py createsuperuser`.
    Compose needs `STACK` and both env files, as `deploy/lib.sh` gives them; `...` below stands for all of it before
@@ -111,22 +111,24 @@ removed afterwards, so the first restore isn't during an emergency. Again every 
 Two kinds, both ending in an e-mail to you:
 
 - **From the app** (`backend/audit/alerts.py`), through Amazon SES: 20 failed logins from one address or 10 on one
-  account within 15 minutes, a login refused for too many attempts, an account made admin, and server errors (the
-  method, path, account id and traceback; no headers, cookies or body). Each at most once an hour per address,
+  account within 15 minutes, a login refused for too many attempts, an account made admin, and server errors and suspicious
+  requests (`django.security`, e.g. a disallowed host; the method, path, account id and traceback; no headers, cookies or body). Each at most once an hour per address,
   account or error; an account made admin every time.
 - **From the server** (`deploy/watch.sh` every 5 minutes, and the nightly backup), through healthchecks.io: the site
   through Caddy over HTTPS (an expired certificate counts), the containers, the disk. If the server is down, the
   pings stop and healthchecks.io e-mails anyway.
 
-Every security event (logins and failures, access given or revoked, uploads, password, e-mail and role changes) is in
+Every security event (logins and failures, refused attempts, access given or revoked, uploads and versions, set-password
+links, password, e-mail, role and brand changes, alerts sent) is in
 the admin, Security events, for six months; the alerts link there. Container logs: `... logs app` (the command
 of "Setting up the server", step 6; 5 × 10 MB kept per container).
 
 Once, when a domain exists (Amanda's or the platform's):
 
 1. **SES in São Paulo (sa-east-1)**: verify the domain (the DKIM records it gives, in the domain's DNS) and your own
-   address. A new SES account sends only to verified addresses (its sandbox), which is enough for alerts; password
-   reset and sign-up (#8) will need production access, requested in the SES console.
+   address. A new SES account sends only to verified addresses (its sandbox), which is enough for alerts; set-password
+   links to students (sent today) and sign-up (#8) need production access, requested in the SES console, before
+   inviting anyone.
 2. **SMTP credentials** in SES (an IAM user of their own, separate from the backup's key), then in
    `.env.production`: `DJANGO_EMAIL_USER`, `DJANGO_EMAIL_PASSWORD`, `DJANGO_EMAIL_FROM` (an address on the verified
    domain) and `DJANGO_ALERT_EMAILS`; restart the app (`deploy.sh` with the running tag). Try it:

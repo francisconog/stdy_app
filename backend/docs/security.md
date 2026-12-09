@@ -202,9 +202,12 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   exists (the e-mail is sent in the request): with 10 tries a minute per IP, it leaks little. Setting the password
   goes through Django's validators, ends the account's other sessions and logs in; each link sent and each
   password set is a security event. The link holds the token in its path: the page loads nothing from other
-  origins and sends `Referrer-Policy: same-origin`. Tests: `tests/test_passwords.py`.
-- CSRF: every unsafe API call needs the `X-CSRFToken` header (Django Ninja `django_auth`); login checks it
-  explicitly (`accounts/api.py`), which also prevents login CSRF. The admin uses Django's CSRF forms.
+  origins and sends `Referrer-Policy: same-origin`. It does reach the stack's access logs (nginx's, and gunicorn's
+  request line), kept with the container logs (5 × 10 MB), where it works until it is used or expires: only someone
+  with access to the server reads them. Tests: `tests/test_passwords.py`.
+- CSRF: every unsafe API call needs the `X-CSRFToken` header (Django Ninja `django_auth`); the POSTs that run
+  without a session (login, asking for a set-password link, setting the password) check it explicitly
+  (`accounts/api.py`, `_csrf_failed`), which also prevents login CSRF. The admin uses Django's CSRF forms.
 - Passwords: Django's validators (similarity, length, common passwords, numeric), PBKDF2 hashing.
 - **Brute force: Medium**: `/api/auth/login` allows 10 attempts per minute per IP (`LoginThrottle`,
   `DJANGO_LOGIN_THROTTLE_RATE`); the 11th gets 429. **The IP is the one the proxy saw** (`NINJA_NUM_PROXIES`,
@@ -221,7 +224,7 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 
 - Question text, explanations (including owners' and students' own) are Markdown rendered by `react-markdown`
   (`frontend/src/components/Markdown.tsx`) **without** raw HTML (no `rehype-raw`): HTML in the text is shown
-  as text, except three exact tags without attributes (`<span class="c-<color>">`, `<mark class="hl-<color>">`,
+  as text, except three exact tags with no other attributes (`<span class="c-<color>">`, `<mark class="hl-<color>">`,
   `<u>`) from a fixed palette, which `rehypeInlineStyles` (`frontend/src/lib/markdown.ts`) makes into elements
   (`MarkdownStyles.test.tsx`).
   Links go through react-markdown's URL filter (`javascript:` is dropped). KaTeX runs with `trust`
@@ -256,7 +259,7 @@ The logo, its version for dark backgrounds and the icon (square, at least 192 px
 the teacher's area (the brand's teachers, `my_brands`; another brand is a 404): PNG, JPEG or WebP up to 1 MB,
 checked as an image by Pillow (`ImageField` in the admin; `Image.verify` and the model's validators in the
 teacher's area), so no SVG (it can carry scripts). Teachers change the name, logos, icon and colors only, never the
-host or the teachers (admins, in the admin), and each change is recorded (`brand_changed`, the fields changed). Stored
+host or the teachers (admins, in the admin), and each change is recorded (`brand_changed`, the fields changed; an admin's changes are in the admin's history, `LogEntry`). Like the decks, saving a brand doesn't check the role again: a demoted teacher still listed on the brand keeps editing it until an admin removes them from its teachers. Stored
 under `MEDIA_ROOT/brands/` with Django's storage naming; `media()` doesn't serve them (not a `Figure`): only
 `GET /api/brand/logo`, `/logo-dark` and `/icon` do, for the request's brand, and the teacher's area's
 `/api/teaching/brands/{id}/logo` (`/logo-dark`, `/icon`) for the brand page, with
@@ -317,9 +320,10 @@ Users' personal information (name, birth date, phone, address, education, goals)
 ### Content security policy and headers (staging and production): Low once deployed
 
 The stack's nginx sets them on the SPA's pages (`deploy/nginx/security-headers.inc.template`); Django sets its own
-on the API and the admin.
+on the API and the admin (nosniff, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY`, COOP, HSTS), but no
+content security policy: the admin's pages have none.
 
-- Scripts, styles, fonts and images only from the app's own origin, and no inline script (the theme and brand
+- Scripts and styles only from the app's own origin, images and fonts from it or `data:` URLs, and no inline script (the theme and brand
   script is `frontend/public/boot.js`); `connect-src` adds ViaCEP; `object-src 'none'`, `frame-ancestors 'none'`.
 - Enforced on production; Report-Only on staging during the beta (`CSP_HEADER` in `.env.<stack>`), so a violation
   shows in the browser's console without breaking anything.
@@ -331,7 +335,7 @@ on the API and the admin.
 
 - **Recorded** (`audit/`, table `audit_event`): logins, failed logins and logouts, refused attempts, wrong
   passwords and e-mail or password changes (without the values), set-password links sent, role changes, access given or revoked, deck and
-  version uploads and rejected uploads, brand changes; each with the account, the username and the client's address
+  version uploads and rejected uploads, brand changes in the teacher's area; each with the account, the username and the client's address
   (`audit/events.py`, `client_ip`: the address the first proxy saw, as for the throttles).
 - **Read-only**: admins see them in the admin (Security events); nobody adds, changes or deletes them there. The
   app's database user can add and read events but not change or delete them (`deploy/db/app-role.sql`), so code
@@ -372,18 +376,18 @@ Open items, and those built but not yet in force; done ones say so.
 | 1 | Back up `backend/data/` (copyrighted GRE PDFs, paid `.apkg` decks, paid LLM outputs) outside git | Medium | Half done: git ignores it except `taxonomy.yaml` and `LABELING_PIPELINE.md`, but it exists only on this disk, with no backup off it yet (ROADMAP, "Back up `backend/data/`") |
 | 2 | Production settings: a content security policy for the SPA (`connect-src 'self' https://viacep.com.br`), set by the web server; HSTS subdomains and preloading once the domain is settled | **High** at deployment | HTTPS only, HSTS (30 days), `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT` and SMTP mail are done (`APP_ENV=production`); `check --deploy` warns only about HSTS subdomains and preloading. Built: the policy on the SPA's pages (`deploy/nginx/security-headers.inc.template`, the theme and brand script moved to `public/boot.js`), enforced on production, Report-Only on staging during the beta; Caddy sets `X-Forwarded-Proto` |
 | 3 | Production media: X-Accel-Redirect (or X-Sendfile) with `MEDIA_ROOT` internal-only | **High** at deployment | Built: `deploy/` (nginx `internal;` location, the setting in `compose.yml`); done once the stacks are deployed |
-| 4 | Upload size limit at the web server (`client_max_body_size`) | Medium | Built: 2 MB, about 201 MB on the deck upload paths and the admin (`deploy/nginx/default.conf.template`); done once the stacks are deployed |
+| 4 | Upload size limit at the web server (`client_max_body_size`) | Medium | Built: 2 MB, 4 MB on the brand page's save (up to three 1 MB images), about 201 MB on the deck upload paths and the admin (`deploy/nginx/default.conf.template`); done once the stacks are deployed |
 | 5 | Brute force: shared cache (Redis) for throttles, per-account lockout, throttle the admin login (`/admin/login/`) too | Medium | Before going public |
 | 6 | Two-factor authentication for admins and owners | Medium | e.g. django-otp |
 | 7 | Payments: verify webhook signatures (Mercado Pago), idempotent grant creation, subscription expiry → `AccessGrant.expires_at`; give and revoke access in one place | Medium | With the payment system |
 | 8 | Password reset and e-mail verification flows | Medium | Password reset done (set-password links, for invitations and forgotten passwords); e-mail verification before self-registration |
 | 9 | Dependency audits in CI: `pip-audit`, `npm audit` | Medium | Done: `.github/workflows/ci.yml` runs both on every push and pull request (`npm audit` fails on high and critical advisories), in a job apart from the tests |
-| 10 | Logging and alerts: failed logins, grants given/revoked, uploads (admin's LogEntry covers admin edits only) | Low-Medium | Built: security events in `audit_event` (logins and failures, refused attempts, password and e-mail changes, role changes, access given and revoked, uploads), read-only in the admin for admins, add-only for the app's database user, kept six months (`audit/`); alert e-mails for failed-login bursts, a refused login, a new admin and server errors (without the request's headers, cookies or body), at most one an hour per address, account or error (a new admin every time); the site, containers and disk watched from the server (`deploy/watch.sh`). Done once SES and the alert addresses are set up on the server ([deploying.md](deploying.md#alerts)) |
+| 10 | Logging and alerts: failed logins, grants given/revoked, uploads (admin's LogEntry covers admin edits only) | Low-Medium | Built: security events in `audit_event` (logins and failures, refused attempts, password and e-mail changes, set-password links sent, role changes, access given and revoked, uploads, brand changes in the teacher's area), read-only in the admin for admins, add-only for the app's database user, kept six months (`audit/`); alert e-mails for failed-login bursts, a refused login, a new admin and server errors (without the request's headers, cookies or body), at most one an hour per address, account or error (a new admin every time); the site, containers and disk watched from the server (`deploy/watch.sh`). Done once SES and the alert addresses are set up on the server ([deploying.md](deploying.md#alerts)) |
 | 11 | Session lifetime: shorter `SESSION_COOKIE_AGE` | Low | Done: 7 days without use, admins 12 hours from the login |
 | 12 | Parse uploads in a background worker / separate process | Low | Owners are trusted today |
 | 13 | Database user with least privilege for the app (no superuser) and encrypted backups | Low | Built: the app's user reads and writes rows only (`deploy/db/app-role.sql`), the owner's password never reaches the app; nightly backups encrypted to age keys kept off the server, to an S3 bucket the server can only add to (`deploy/backup.sh`, `restore.sh`; [deploying.md](deploying.md#backups)). Done once production runs them. Backups cover the database and the figure and deck-upload volumes (`MEDIA_ROOT`, `INGEST_DATA_DIR`: the app writes uploaded decks there), stored off the server ([architecture.md](architecture.md#staging-and-production-planned)) |
-| 14 | Account existence can be learned: owners' grant form and the teacher's area (username/e-mail), and changing one's e-mail to an address in use | Low | Owners are trusted; the e-mail change needs the password and is throttled. Revisit with sign-up (answer the same way whether or not the address exists, and confirm by e-mail) |
+| 14 | Account existence can be learned: owners' grant form and the teacher's area (username/e-mail), and changing one's e-mail to an address in use; and, by timing, the forgotten-password request (the e-mail is sent in the request) | Low | Owners are trusted; the e-mail change needs the password and is throttled; the forgotten-password request is at the login's throttle (10 a minute per IP), and could send its e-mail outside the request. Revisit with sign-up (answer the same way whether or not the address exists, and confirm by e-mail) |
 | 15 | Testing grants open private content to their account | Low | Done for production: they can't be given there and open nothing (`TESTING_GRANTS`). They remain in development and staging, where only test data should live |
 | 16 | Personal data rights (LGPD): download my data, delete my account; a privacy notice saying what is collected and why | Medium | Before the app is public |
 | 17 | CPF and billing address at checkout: validate the CPF check digits, store only what the payment provider and invoices need | Medium | With payments (#7) |
-| 18 | Verify a changed e-mail before it replaces the old one (link sent to the new address, notice to the old) | Medium | With sign-up and password reset (#8) |
+| 18 | Verify a changed e-mail before it replaces the old one (link sent to the new address, notice to the old) | Medium | With sign-up (#8); set-password links already go to the account's current address |

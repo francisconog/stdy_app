@@ -156,8 +156,10 @@ Open `http://localhost:5173`, log in as `_e2e`, and check:
 - the keyboard;
 - what another role sees.
 
-Then delete the user (its study data goes with it). If it uploaded a deck, delete the deck first, in the
-admin (Decks): a deck's owner is `PROTECT`, so the delete below fails while `_e2e` owns one.
+Then delete the user (its study data goes with it). If it gave its catalog on the Students page or uploaded a
+deck, clear those first, or the delete fails (a grant's `teacher`, a deck's owner, and the questions of answers and
+grants are `PROTECT`): `reset_study_data --user _e2e --yes` (and the same for any user who studied its deck), then
+in the admin delete the grants it gave and the grants to its deck (Access grants), then the deck (Decks).
 
 ```bash
 docker compose exec backend python manage.py shell -c "from accounts.models import User; User.objects.filter(username='_e2e').delete()"

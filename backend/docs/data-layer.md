@@ -16,7 +16,13 @@ erDiagram
     content_field ||--o{ content_course : "has"
     content_course ||--o{ content_subject : "has"
     content_subject }o--o{ content_subject : "requires (content_subject_requires)"
+    content_examboard |o--o{ content_exam : "writes"
+    content_examboard |o--o{ content_examedition : "board when it differs"
     content_exam ||--o{ content_examedition : "has"
+    content_examedition ||--o{ content_deckversion : "versions"
+    accounts_user ||--o{ content_accessgrant : "student"
+    content_examedition |o--o{ content_accessgrant : "one deck"
+    accounts_user |o--o{ content_accessgrant : "catalog (teacher)"
     brands_brand ||--o{ content_examedition : "lists"
     brands_brand }o--o{ accounts_user : "owners (brands_brand_owners)"
     content_examedition ||--o{ content_question : "has"
@@ -29,6 +35,7 @@ erDiagram
     accounts_user ||--o{ study_attempt : "answers"
     content_question ||--o{ study_attempt : "answered in"
     study_studysession ||--o{ study_attempt : "groups"
+    content_examedition |o--o{ study_studysession : "mock exam"
     accounts_user ||--o{ study_questionrecord : "per question"
     content_question ||--o{ study_questionrecord : ""
     accounts_user ||--o{ study_card : "per subject or flashcard"
@@ -36,7 +43,13 @@ erDiagram
     content_question ||--o{ study_card : "flashcards"
     study_card ||--o{ study_reviewlog : "reviews"
     study_attempt ||--o| study_reviewlog : "triggered"
+    accounts_user ||--o| accounts_profile : "profile"
+    accounts_user ||--o{ accounts_education : "education"
+    accounts_user ||--o{ accounts_targetexam : "preparing for"
+    content_exam |o--o{ accounts_targetexam : "linked"
 ```
+
+`audit_event` has no foreign keys (it keeps the username and ids as values), so it isn't drawn.
 
 | table | rows | stores |
 |---|---|---|
@@ -66,7 +79,7 @@ erDiagram
 | `study_card` | per user | FSRS memory state per user × subject (exam questions) or × flashcard (what is scheduled) |
 | `study_reviewlog` | per user | Every FSRS review of a card, subject or flashcard (append-only in the app) |
 | **Security events** | | |
-| `audit_event` | kept six months | Logins and failures, refused attempts, account and role changes, access given or revoked, uploads, alerts sent |
+| `audit_event` | kept six months | Logins and failures, refused attempts, account and role changes, set-password links sent, access given or revoked, uploads, brand changes, alerts sent |
 | **Users** | | |
 | `accounts_user` | – | Users (custom model; all per-user data points here). E-mail unique ignoring case, when set |
 | `accounts_profile` | per user | Personal information, address, goals, time zone (all optional) |
@@ -153,8 +166,8 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `edition` | varchar | `2026`, `GR0568`, `criminologia`; unique together with `exam_id` |
 | `title` | varchar | Display name of a deck ("Criminologia"): the Anki deck's name on import (`edition_title`, without the author's handle, title-cased if all capitals) unless one was set in the admin or at upload; empty for exam editions |
 | `owner_id` | FK → `accounts_user`, null | The content owner (PROTECT); empty = the platform (admins). A newly imported edition gets `import_ingest --owner`, else, for exam questions, the owner of the exam's other editions (if they all have the same one); uploaded decks belong to their uploader |
-| `brand_id` | FK → `brands_brand`, null | SET NULL; the brand whose host lists this deck. Filled when the deck is created from its owner's brand (when they have exactly one), and when a teacher joins a brand (`brands/signals.py`); empty: listed on the platform's own host only. Not an access rule |
-| `status` | varchar | `draft` (owner only until first published; after that, a deck being revised: students with access keep it, marked "being revised", `in_revision`), `published`, `archived` (students with the deck's own grant keep it, and catalog subscribers who answered one of its cards; nobody new gets it) |
+| `brand_id` | FK → `brands_brand`, null | SET NULL; the brand whose host lists this deck. Filled when the deck is created from its owner's brand (when they have exactly one), and when a teacher joins a brand that becomes their only one (their decks without a brand join it, `brands/signals.py`); empty: listed on the platform's own host only. Not an access rule |
+| `status` | varchar | `draft` (its owner and admins only until first published; after that, a deck being revised: students with access keep it, marked "being revised", `in_revision`), `published` (the default), `archived` (students with the deck's own grant keep it, and catalog subscribers who answered one of its cards; it reaches no new subscriber, and owners can't give it as one deck) |
 | `published_at` | timestamp, null | First time the deck left draft (set by `save()`, never cleared): from then on, students with access are never cut off (`open_to_students`) |
 | `board_id` | FK → `content_examboard`, null | Only when it differs from the exam's (the board changed that year: `ExamSource.board_for`, e.g. POSCOMP 2016+ Fundatec); owners may set it on their decks. The effective board is this, else the exam's |
 | `year` | smallint, null | Null for editions without a year (GRE forms) |
@@ -182,7 +195,7 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 | `alternatives` | json | `[{"letter": "A", "text": "markdown"}, ...]` |
 | `items` | json | For `true_false_items`: `[{"label": "0", "text": "..."}]`; `[]` otherwise |
 | `answer` | json, null | Shape by kind: `"D"`, `["A", "C"]`, `[true, false]`, `42`; null when annulled |
-| `annulled` | bool | Annulled by the exam board: keep for study, exclude from scoring |
+| `annulled` | bool | Annulled by the exam board: still listed and opened when browsing, never served in study sessions, excluded from scoring |
 | `source_field` | varchar | Area as printed in the answer key (old POSCOMP keys), if any |
 | `stats` | json, null | From the answer key, e.g. GRE `{"p_correct": 84}` (% of examinees right) |
 | `explanation` | text | Default explanation (Markdown + LaTeX) by the deck's owner or an admin (`can_edit_explanation`). Written in the app, or imported when the source has one (Anki: the card's justification); the importer never replaces one saved in the app (`explanation_updated_by_id` set), except a new version of the deck uploaded by its owner, which replaces it |
@@ -324,6 +337,8 @@ served again in it.
 | `started_at`, `ended_at` | timestamp | `ended_at` null while open |
 | `settings` | json | `{"filters": {type, board, exam, edition, field, course, subject, status, q}, "skipped": [uid, ...], "brand": <id or null>}`: `brand` is the brand of the host the session started on, whose decks it keeps to |
 
+Index: (`user`, `-started_at`).
+
 ### `study_attempt`
 
 Append-only in the app (`reset_study_data` erases one user's): the source of truth for statistics and mastery.
@@ -338,7 +353,7 @@ Append-only in the app (`reset_study_data` erases one user's): the source of tru
 | `response` | json, null | The answer given; shape follows `question.kind` (`"B"`, `["A","C"]`, `42`) |
 | `is_correct` | bool, null | Null when it can't be graded (annulled or open questions) |
 | `time_spent_ms` | int, null | |
-| `subject_id` | FK → `content_subject`, null | The question's subject at the time (labels may change later) |
+| `subject_id` | FK → `content_subject`, null | SET NULL; the question's subject at the time (labels may change later) |
 | `counts_for_schedule` | bool | Gradable and either a flashcard, or has a subject and the same question wasn't answered in the previous 24 h (or it was in the repeat queue) |
 | `created_at` | timestamp | When it was answered: for an answer sent late from the device's outbox, as of when it was given |
 | `client_id` | uuid, null | The id the device gave the answer: sent again (a retry), it returns this attempt instead of a second one |
@@ -351,7 +366,7 @@ Indexes: (`user`, `question`), (`user`, `-created_at`), (`user`, `subject`). Uni
 | column | type | notes |
 |---|---|---|
 | `id` | bigint PK | |
-| `user_id`, `question_id` | FK | Unique together |
+| `user_id`, `question_id` | FK | `question_id` CASCADE; unique together (`unique_user_question_record`) |
 | `times_seen`, `times_correct` | int | Counters kept in step with `study_attempt` |
 | `first_seen_at`, `last_seen_at` | timestamp, null | `last_seen_at` drives the 2-day hold-back |
 | `last_correct` | bool, null | |
@@ -359,6 +374,8 @@ Indexes: (`user`, `question`), (`user`, `-created_at`), (`user`, `subject`). Uni
 | `explanation` | text | The user's own explanation, shown to them instead of the default; empty = none |
 | `explanation_updated_at` | timestamp, null | Set while there is one |
 | `repeat_requested_at` | timestamp, null | In the user's repeat queue since then; set by the user (rating Repeat, or the toggle), cleared by Hard/Good/Easy or a right answer |
+
+Index: (`user`, `last_seen_at`), for the 2-day hold-back.
 
 ### `study_card`
 
@@ -387,12 +404,14 @@ Append-only in the app (`reset_study_data` erases one user's): the history FSRS 
 | `id` | bigint PK | |
 | `user_id` | FK → `accounts_user` | |
 | `card_id` | FK → `study_card` | CASCADE |
-| `attempt_id` | FK unique → `study_attempt`, null | The answer that caused the review (one review per answer) |
+| `attempt_id` | FK unique → `study_attempt`, null | SET NULL; the answer that caused the review (one review per answer) |
 | `rating` | smallint | 1 Again ("Repeat"), 2 Hard, 3 Good, 4 Easy: chosen by the user, for right or wrong answers |
 | `reviewed_at` | timestamp | |
 | `review_duration_ms` | int, null | |
 | `state_before` | smallint | Card state before the review |
 | `stability_after`, `difficulty_after`, `due_after` | | Card state after the review |
+
+Indexes: (`user`, `reviewed_at`), (`card`, `reviewed_at`).
 
 ## Licensing and visibility
 
@@ -423,13 +442,13 @@ Every edition has a `license`; a question can override it (`question.license`). 
 | column | type | notes |
 |---|---|---|
 | `id` | bigint PK | |
-| `host` | varchar, unique | The host name students open, lower case, without port (`amandapalacio.com.br`; `amanda.localhost` in development); must also be in `DJANGO_ALLOWED_HOSTS`. Set by admins only; the brand's teachers edit the name, logos and colors in the teacher's area |
+| `host` | varchar, unique | The host name students open, lower case, without port (`amandapalacio.com.br`; `amanda.localhost` in development); must also be in `DJANGO_ALLOWED_HOSTS`. Set by admins only; the brand's teachers edit the name, logos, icon and colors in the teacher's area |
 | `name` | varchar | Shown in the top bar, the tab title and the login page |
 | `logo` | file, empty allowed | `brands/<file>` under `MEDIA_ROOT`: PNG, JPEG or WebP up to 1 MB, served by `GET /api/brand/logo` |
 | `logo_dark` | file, empty allowed | The logo in light colors, for the top bar (always dark) and the dark theme's login page; the same rules, served by `GET /api/brand/logo-dark`; only with `logo`. Without it the frontend draws the logo as a light silhouette |
 | `icon` | file, empty allowed | Square, at least 192 px; the same formats and size; the browser tab, the home screen and the manifest (`GET /api/brand/icon`). Without it, the brand's initial drawn on its top bar's color (`brands/icons.py`) |
 | `accent`, `accent_dark`, `topbar` | `#rrggbb` | Links and buttons in the light theme; the same in the dark theme; the top bar. Refused when text on them would be hard to read (`brands/colors.py`); the rest of the palette is derived |
-| `created_at`, `updated_at` | timestamp | `updated_at` versions the logo's URL |
+| `created_at`, `updated_at` | timestamp | `updated_at` versions the URLs of both logos and the icon (`?v=`) |
 
 `brands_brand_owners` links a brand to its teachers (`accounts_user`).
 
@@ -461,25 +480,26 @@ The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` /
 |---|---|
 | anonymous | `GET /api/health`, `GET /api/brand` (+ its logos, icon and manifest), `GET /api/auth/csrf`, `POST /api/auth/login`, the set-password link (`/api/auth/password-link`, `/api/auth/set-password`), and the admin's login page; nothing else |
 | `student` (default) | Studies the decks an active access grant opens (a teacher's catalog, or one deck); owns their study data |
-| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students their catalog at a level (not revoke it), see aggregate statistics (from `TEACHING_MIN_STUDENTS` students who studied the deck: 5 in production, 1 elsewhere), edit their brand's name, logos, icon and colors (not its host or teachers); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
+| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students their catalog at a level (teacher's area or admin) or one of their decks that isn't archived (admin), never revoke it, see aggregate statistics (from `TEACHING_MIN_STUDENTS` students who studied the deck: 5 in production, 1 elsewhere), edit their brand's name, logos, icon and colors (not its host or teachers); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
 | `admin` | Everything (superuser), including users, revoking access, and all content (also editing any question in the app) |
 
 Who sees which question (`Question.objects.visible_to`, the single gate for the API, media files and study
 sessions; fails closed):
 
+- logged out or deactivated: nothing;
 - admins: everything;
 - a deck's owner: their whole deck, whatever its license or status;
 - anyone else: decks an active `content_accessgrant` (not revoked, not expired) opens, to the deck itself or to
   its owner's catalog (every deck the teacher owns, decks published later included, at any level), unless the deck
   is a draft that was never published (`open_to_students`), and only questions whose license is shareable: a grant never unlocks `private` content, except
   a `testing` grant (admins only, for test accounts; outside production only, `settings.TESTING_GRANTS`), which
-  shows the whole deck. Through a catalog, an archived deck stays only for those who answered one of its cards
+  shows the whole deck whatever its license (a draft never published stays hidden). Through a catalog, an archived deck stays only for those who answered one of its cards
   (`study_attempt`): nobody who studied it loses it, and new subscribers don't get a retired deck.
 
 Cards a new version removed (`removed`) are hidden from everyone, admins included.
 
 **Students are never cut off.** Whatever happens to a deck once published (back to draft, archived, a new
-version, its owner's role changed), a student with an active grant keeps it (through a catalog: once they've answered one of its cards); what they see may change, how
+version, its owner's role changed), a student with an active grant keeps it (an archived deck, through a catalog: once they've answered one of its cards); what they see may change, how
 much they can reach may not. A deck with grants can't be deleted (`content_accessgrant.edition` is PROTECT) until an admin deletes them.
 
 Students no longer see shareable content by default (e.g. POSCOMP): only what they've been given access to.
@@ -495,7 +515,7 @@ a deck without a grant.
 |---|---|---|
 | `id` | bigint PK | |
 | `user_id` | FK → `accounts_user` | CASCADE; the student |
-| `edition_id` | FK → `content_examedition`, null | PROTECT; one deck (flashcards only), or null for a catalog |
+| `edition_id` | FK → `content_examedition`, null | PROTECT; one deck, at level 1 (flashcards) only, or null for a catalog |
 | `teacher_id` | FK → `accounts_user`, null | PROTECT; a subscription to this teacher's catalog (every deck they own), or null for one deck. Only content owners have a catalog (checked in the admin's form) |
 | `level` | smallint | 1 flashcards, 2 adds materials, 3 adds study schedules (both to come; today every level opens the decks only). 1 for a deck's grant. An upgrade is a new grant at the higher level: the highest active one counts |
 | `source` | varchar | `manual` (given by hand), `testing` (admins only, outside production: also shows private content, for test accounts); payments will add theirs |
@@ -548,7 +568,7 @@ One per user (`user_id` is the primary key; CASCADE), created the first time it'
 | `street`, `number`, `complement`, `district`, `city` | varchar | Address; `district` = bairro |
 | `state` | varchar(2) | UF (`BR_STATES`) |
 | `goals` | text | What the user is studying for, in their words (≤ 2000 characters) |
-| `daily_goal` | smallint, null | Answers per day: the progress bar on the home page |
+| `daily_goal` | smallint, null | Answers per day, 1–1000: the progress bar on the home page |
 | `time_zone` | varchar(64) | IANA name, saved automatically from the browser (not shown as a setting); "today", streaks and the activity calendar use it. Empty = the server's (UTC) |
 | `updated_at` | timestamp | |
 

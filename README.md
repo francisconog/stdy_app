@@ -23,8 +23,9 @@ docker compose exec backend python manage.py createsuperuser
 docker compose exec backend python manage.py import_ingest
 ```
 
-Then open http://localhost:5173 (the app) or http://localhost:5173/admin/ (the admin, on the app's address).
-To open the app from another device on your Wi-Fi, set `DEV_LAN_IP` in `.env` to this machine's address.
+Then open http://localhost:5173 (the app) or http://localhost:5173/admin/ (the admin, on the app's address;
+with `DEV_LAN_IP` set, it stays at http://localhost:8000/admin/). To open the app from another device on your
+Wi-Fi, set `DEV_LAN_IP` in `.env` to this machine's address.
 
 ## Where to look
 

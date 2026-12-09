@@ -54,7 +54,7 @@ flowchart LR
 
 The SPA and the API are always served from the same origin (`/` for the app, `/api` for the API). So login is a
 plain Django session cookie with CSRF protection, with no tokens in the browser and no CORS. Development keeps
-this too: Vite proxies `/api` and `/media` to Django.
+this too: Vite proxies `/api`, `/media` and (unless `DEV_LAN_IP` is set) `/admin` and `/static` to Django.
 
 ### Where state lives
 
@@ -71,7 +71,8 @@ this too: Vite proxies `/api` and `/media` to Django.
 
 ### Studying a card
 
-Every card a student studies costs four requests. Each one runs about 10 to 25 small queries, all filtered by
+Every card a student studies costs four requests. Each one runs about 10 to 25 small queries (about 40 for
+`next` when it fetches items ahead), all filtered by
 the user and covered by indexes. `tests/test_query_counts.py` keeps each request within a budget and checks the
 count doesn't grow during a session.
 
@@ -136,7 +137,7 @@ flowchart LR
     VOL[("pgdata volume")]
     DEV -- "localhost:5173" --> VITE
     LAN -- "DEV_LAN_IP:5173" --> VITE
-    VITE -- "proxy /api, /media, /admin, /static" --> DJ
+    VITE -- "proxy /api, /media; /admin, /static unless DEV_LAN_IP" --> DJ
     DJ --> PG
     PG --- VOL
     VITE --- REPO
@@ -146,7 +147,8 @@ flowchart LR
 - **Three containers.** `db` (Postgres 17), `backend` (Django `runserver`, migrates on start), `frontend`
   (Vite). Code is mounted from the repository, so edits reload live.
 - **Localhost only.** Every port is published on `127.0.0.1`. `DEV_LAN_IP` opens only the app (Vite, :5173)
-  to the local network; Django and Postgres stay on this machine ([environments.md](environments.md)).
+  to the local network; Django and Postgres stay on this machine, and Vite stops proxying the admin (it's then at
+  localhost:8000 only) ([environments.md](environments.md)).
 - **Files on the repository folder.** Figures in `backend/media/`, the pipeline's inputs and outputs in
   `backend/data/` (both ignored by git). The database lives in the `pgdata` Docker volume.
 - **The pipeline runs here,** on the host or in the `backend` container, with `OPENROUTER_API_KEY` for the
@@ -198,56 +200,46 @@ flowchart LR
 
 | Piece | Development | Staging and production (planned) |
 |---|---|---|
-| Entry point | Vite on :5173 (proxy) | Caddy on :443 with TLS, :80 redirecting to HTTPS (`deploy/edge/`); it routes each host to its stack's nginx, which listens only on the stack's network |
+| Entry point | Vite on :5173 (proxy) | Caddy on :443 with TLS, :80 redirecting to HTTPS (`deploy/edge/`); it routes each host to its stack's nginx, which publishes nothing on the host: Caddy reaches it over the shared `edge` network (as `<stack>-web`) |
 | Proxy headers | none (`DJANGO_NUM_PROXIES=0`) | Caddy sets `X-Forwarded-For` to the client's address (ignoring what the client sent) and `X-Forwarded-Proto`; nginx appends Caddy's address (`proxy_add_x_forwarded_for`) and passes the rest on: two proxies, matching `DJANGO_NUM_PROXIES=2`, so the login throttle sees the client's address |
 | Frontend | Vite dev server, hot reload | `npm run build` output, built into the nginx image and served by it (hashed assets cached for good, `index.html` never) |
 | Django's static files (admin, API docs) | `runserver` serves them (debug on) | `collectstatic` when the image is built, served by nginx at `/static/` |
 | Django | `runserver`, debug on | gunicorn (`deploy/gunicorn.conf.py`): sync workers (3 in production, fewer on staging), a 120 s timeout since decks are parsed inside the request; `APP_ENV=staging` or `production` ([environments.md](environments.md)) |
 | Figures | Django sends the file | Django checks access, nginx sends the file from `/protected-media/`, which browsers can't ask for (`DJANGO_MEDIA_ACCEL_REDIRECT`, set by `deploy/compose.yml`; brand logos too; security #3) |
-| Uploads | Django checks the size | nginx `client_max_body_size` too: about 201 MB on the deck upload paths and the admin, 2 MB elsewhere, so an oversized file is refused before Django reads it (security #4). nginx receives the whole upload before passing it on, so a slow client never holds a worker |
-| Content security policy | none | Set by nginx on the SPA's pages (`deploy/nginx/security-headers.inc.template`): only this origin, plus `connect-src https://viacep.com.br`; the theme and brand script is a file (`public/boot.js`), not inline. Report-Only while it's tried on staging (security #2) |
+| Uploads | Django checks the size | nginx `client_max_body_size` too: about 201 MB on the deck upload paths and the admin, 4 MB on the brand page's save (up to three 1 MB images), 2 MB elsewhere, so an oversized file is refused before Django reads it (security #4). nginx receives the whole upload before passing it on, so a slow client never holds a worker |
+| Content security policy | none | Set by nginx on the SPA's pages (`deploy/nginx/security-headers.inc.template`): only this origin (and `data:` images and fonts), plus `connect-src https://viacep.com.br`; the theme and brand script is a file (`public/boot.js`), not inline. Report-Only while it's tried on staging (security #2) |
 | Database | Postgres, superuser from `.env` | Postgres on the stack's internal network only. The app connects as its own user, which reads and writes rows and nothing else (`deploy/db/app-role.sql`, security #13); the owner's password is in `.env.<stack>.owner`, which the app never gets |
 | Database connections | Kept open between requests (`CONN_MAX_AGE`, 60 s) | Same |
 | E-mail | Printed to the console | SMTP (`DJANGO_EMAIL_*`) |
 | Files | Repository folder | Docker volumes on the server's disk |
 | Logs | the console | Each container's log (`docker compose logs`), 5 × 10 MB per container. Security events (logins, failures, access, uploads, role changes) also in `audit_event`, six months, read in the admin (security #10) |
-| Alerts | none | E-mail through Amazon SES to `DJANGO_ALERT_EMAILS`: failed-login bursts, a refused login, a new admin, server errors, at most one an hour per address, account or error, a new admin every time (`audit/alerts.py`). From the server, through healthchecks.io: the site through Caddy, the containers, the disk (`deploy/watch.sh`, every 5 minutes) and the nightly backup; silence (the server down) alerts too |
+| Alerts | Printed to the console (the log line; the e-mail too when `DJANGO_ALERT_EMAILS` is set) | E-mail through Amazon SES to `DJANGO_ALERT_EMAILS`: failed-login bursts, a refused login, a new admin, server errors and suspicious requests (`django.security`, e.g. a disallowed host), at most one an hour per address, account or error, a new admin every time (`audit/alerts.py`). From the server, through healthchecks.io: the site through Caddy, the containers, the disk (`deploy/watch.sh`, every 5 minutes) and the nightly backup; silence (the server down) alerts too |
 | Backups | none | Production, nightly (`deploy/backup.sh`, by cron): the database dump and the media and data volumes, encrypted on the server with age public keys whose private keys aren't there, streamed to an S3 bucket in São Paulo with a key that can only add files; 30 days, plus a monthly one kept a year. `deploy/restore.sh` puts one back (security #13) |
-| Migrations | On container start | `deploy/deploy.sh`: dumps the database, stops the app, migrates as the database owner, starts the new version (up to 30 s down) |
+| Migrations | On container start | `deploy/deploy.sh`: dumps the database, stops the app, migrates as the database owner, starts the new version (usually under 30 s down) |
 | Data | Every exam, developer accounts | Staging: test accounts and a copy of production's content. Production: a fresh database with Amanda's decks only ([environments.md](environments.md#accounts-and-data-per-environment)) |
 
 ### How content reaches production
 
-The pipeline never runs on the servers. Content arrives two ways:
+The pipeline never runs on the servers, and its outputs aren't imported there. Content arrives one way:
 
 ```mermaid
 flowchart LR
-    subgraph DevMachine["Developer's machine"]
-        RAW[["Amanda's .apkg decks"]]
-        PIPE["Ingest pipeline"]
-        OUT[["exams/edition.json<br/>and media"]]
-    end
     subgraph Prod["Production server"]
-        IMP["import_ingest<br/>--exam anki_cards --owner amanda"]
         DB[("PostgreSQL")]
         FILES[["media volume"]]
         APP["Teacher's area<br/>deck upload"]
         DATA[["data volume"]]
     end
     TEACHER["Teacher in the app"]
-    RAW --> PIPE --> OUT
-    OUT -- "copy only the decks meant for production" --> IMP
-    IMP --> DB
-    IMP --> FILES
     TEACHER -- ".apkg upload" --> APP
     APP -- "parse and keep the deck" --> DATA
     APP -- "import" --> DB
     APP -- "import" --> FILES
 ```
 
-1. **Once, at launch:** the developer copies the pipeline outputs of the decks meant for production to the
-   server and runs `import_ingest --exam anki_cards --owner amanda` on the fresh database. POSCOMP and GRE never
-   go there: POSCOMP's rights are unknown and GRE is copyrighted.
+1. **At launch:** on the fresh database, Amanda uploads her latest decks in the teacher's area; the
+   development decks aren't imported. POSCOMP and GRE never go there: POSCOMP's rights are unknown and GRE is
+   copyrighted.
 2. **From then on:** teachers upload new decks and new versions in the teacher's area. The app parses them on
    the server, keeps the `.apkg` and its JSON in the data volume, and imports them.
 
@@ -273,7 +265,7 @@ directory for PDF tools, not something the app serves. It needs a backup, not a 
 | Stage | Added to the architecture |
 |---|---|
 | **1. Private beta** | The production stack above: Caddy, nginx, gunicorn, Postgres, volumes, backups; staging next to it. CI running the tests and dependency audits on every push (security #9). Logging and alerts for failed logins, grants and uploads (#10) |
-| **2. Public launch** | **Redis** as Django's shared cache: login throttles and per-account lockout must count across all gunicorn workers (#5). Self-registration, password reset and e-mail verification over SMTP (#8). Two-factor authentication for admins and owners (#6) |
+| **2. Public launch** | **Redis** as Django's shared cache: login throttles and per-account lockout must count across all gunicorn workers (#5). Self-registration and e-mail verification over SMTP (#8; password reset is done). Two-factor authentication for admins and owners (#6) |
 | **3. Selling** | A payment provider (Mercado Pago or Pagar.me) calling a verified webhook that gives access (#7). A **background worker** (e.g. Celery or RQ, on the same Redis) for parsing uploaded decks outside the request (#12) |
 
 ## Performance
