@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-09
 
-### Top bar: an account menu and icons (not committed)
+### Top bar: an account menu and icons (`a7fe973`)
 
 - The user's name and "Log out" on the top bar become one button: the user's initial on the bar's highlight
   color, with their name beside it on wide screens. It opens a menu with their name and e-mail, "My account"
@@ -21,7 +21,7 @@ commit hash in the heading ("not committed" until then).
   color keep every brand's contrast, which color emojis wouldn't; one set keeps one style and one license.
   On a phone the bar is now two rows (an owner's four links may take a third).
 
-### The brand page's save fits through nginx; docs audit (not committed)
+### The brand page's save fits through nginx; docs audit (`106ff50`)
 
 - nginx in staging and production lets the brand page's save carry 4 MB (`deploy/nginx/default.conf.template`),
   up from the API's 2 MB. **Why:** the form carries the logo, its dark version and the icon, up to 1 MB each, so a
