@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-11
 
-### Materials: the PDF, with the student's name on every page (not committed)
+### Materials: the PDF, with the student's name on every page (`b962931`)
 
 - With each version of a material the teacher can upload the PDF she exports from the same Word document: in the
   same form as the `.docx`, or later, on a preview or on the current version, which shows whether students can
