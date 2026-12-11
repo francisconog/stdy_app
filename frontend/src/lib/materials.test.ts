@@ -10,6 +10,7 @@ const material = (over: Partial<Schemas["MaterialOut"]>): Schemas["MaterialOut"]
   words: 900,
   locked: false,
   draft: false,
+  pdf: false,
   position: null,
   progress: null,
   read_at: null,

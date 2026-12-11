@@ -417,6 +417,8 @@ export const en = {
     backToMaterial: "← Back to the material",
     preview: "Preview of a version not applied yet: students still read the current one, and your reading here isn't kept.",
     notFound: "Material not found.",
+    downloadPdf: "Download PDF",
+    downloadPdfHint: "For reading in a PDF reader or printing. Your name and e-mail are on every page: it's your copy.",
   },
   teachingMaterials: {
     link: "Materials",
@@ -460,6 +462,21 @@ export const en = {
     appliedVersion: (n: number) => `Version ${n} applied: students read it now.`,
     chapters: "Chapters",
     download: "Download .docx",
+    pdfFile: "PDF exported from the same document (optional)",
+    pdfFileHint: "Students download it with their name and e-mail on every page. In Word: File › Save As › PDF.",
+    pdfFileFor: "PDF exported from this version's document",
+    pdfHowTo: "In Word: File › Save As › PDF.",
+    pdfTitle: "PDF for students",
+    pdfCurrent: (version: number, pages: number) =>
+      `Version ${version} has its PDF (${pages} ${pages === 1 ? "page" : "pages"}): students download it with their name and e-mail on every page.`,
+    pdfNone: (version: number) => `Version ${version} has no PDF: students read it here, but can't download it.`,
+    previewPdf: (pages: number) => `With its PDF (${pages} ${pages === 1 ? "page" : "pages"}).`,
+    previewNoPdf: "No PDF: once applied, students can't download it until you add one.",
+    addPdf: "Add the PDF",
+    replacePdf: "Replace the PDF",
+    uploadingPdf: "Uploading…",
+    pdfSaved: "PDF saved.",
+    pdfColumn: "PDF",
   },
   study: {
     reasons: {

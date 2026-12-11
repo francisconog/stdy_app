@@ -765,11 +765,12 @@ export function useTeachingMaterials() {
   return useQuery({ queryKey: keys.teachingMaterials, queryFn: () => unwrap(api.GET("/api/teaching/materials")) });
 }
 
-export type MaterialUpload = { file: File; title?: string; rights: boolean };
+export type MaterialUpload = { file: File; pdf?: File; title?: string; rights: boolean };
 
-function materialForm({ file, title, rights }: MaterialUpload): FormData {
+function materialForm({ file, pdf, title, rights }: MaterialUpload): FormData {
   const form = new FormData();
   form.append("file", file);
+  if (pdf) form.append("pdf", pdf);
   if (title) form.append("title", title);
   form.append("rights", String(rights));
   return form;
@@ -859,6 +860,38 @@ export function useCancelMaterialVersion(id: number) {
   });
 }
 
+/** Give a version the PDF exported from its document, or replace the one it has. */
+export function useUploadMaterialPdf(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ version, file, rights }: { version: number; file: File; rights: boolean }) =>
+      unwrap(
+        api.POST("/api/teaching/materials/{material_id}/versions/{version_id}/pdf", {
+          params: { path: { material_id: id, version_id: version } },
+          body: { file } as never,
+          bodySerializer: () => {
+            const form = new FormData();
+            form.append("file", file);
+            form.append("rights", String(rights));
+            return form;
+          },
+        }),
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.teachingMaterials });
+      client.invalidateQueries({ queryKey: keys.materials });
+    },
+  });
+}
+
 /** Where a version's .docx downloads from (a plain link: the session cookie goes with it). */
 export const materialDocumentUrl = (id: number, version: number) =>
   `/api/teaching/materials/${id}/versions/${version}/document`;
+
+/** A version's PDF as its teacher uploaded it (no name on it). */
+export const materialVersionPdfUrl = (id: number, version: number) =>
+  `/api/teaching/materials/${id}/versions/${version}/pdf`;
+
+/** A material's PDF for the reader, with their name and e-mail on every page; `version`: a preview's. */
+export const materialPdfUrl = (id: number, version?: number) =>
+  `/api/materials/${id}/pdf${version ? `?version=${version}` : ""}`;

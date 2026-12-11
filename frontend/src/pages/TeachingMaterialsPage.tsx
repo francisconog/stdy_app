@@ -2,19 +2,23 @@
  * The teacher's materials, in the teacher's area: `/teaching/materials` lists them and uploads a new one (a Word
  * document, a draft until published); `/teaching/materials/:id` renames or publishes one, uploads a new version
  * (a preview of which chapters it changes, readable before it's applied) and keeps its history, each version's
- * .docx downloadable. Admins see every teacher's materials. The API decides (materials/api.py).
+ * .docx downloadable. A version can carry the PDF exported from its document (with it, or added later), which
+ * students download with their name on every page. Admins see every teacher's materials. The API decides
+ * (materials/api.py).
  */
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import type { Schemas } from "../api/client";
 import {
   materialDocumentUrl,
+  materialVersionPdfUrl,
   useApplyMaterialVersion,
   useCancelMaterialVersion,
   useMaterialVersions,
   useTeachingMaterials,
   useUpdateMaterial,
   useUploadMaterial,
+  useUploadMaterialPdf,
   useUploadMaterialVersion,
 } from "../api/hooks";
 import { useLocale, useNumberFormat, useT } from "../lib/lang";
@@ -84,7 +88,12 @@ export function TeachingMaterialsPage() {
   );
 }
 
-function DocumentFields(props: { onFile: (f: File | null) => void; rights: boolean; onRights: (r: boolean) => void }) {
+function DocumentFields(props: {
+  onFile: (f: File | null) => void;
+  onPdf: (f: File | null) => void;
+  rights: boolean;
+  onRights: (r: boolean) => void;
+}) {
   const t = useT();
   return (
     <>
@@ -97,11 +106,27 @@ function DocumentFields(props: { onFile: (f: File | null) => void; rights: boole
           onChange={(e) => props.onFile(e.target.files?.[0] ?? null)}
         />
       </label>
+      <PdfField onPdf={props.onPdf} label={t.teachingMaterials.pdfFile} hint={t.teachingMaterials.pdfFileHint} />
       <label className="editor-check">
         <input type="checkbox" checked={props.rights} onChange={(e) => props.onRights(e.target.checked)} required />
         {t.teaching.rights}
       </label>
     </>
+  );
+}
+
+function PdfField(props: { onPdf: (f: File | null) => void; label: string; hint: string; required?: boolean }) {
+  return (
+    <label className="field">
+      <span>{props.label}</span>
+      <input
+        type="file"
+        accept=".pdf,application/pdf"
+        required={props.required}
+        onChange={(e) => props.onPdf(e.target.files?.[0] ?? null)}
+      />
+      <small className="muted">{props.hint}</small>
+    </label>
   );
 }
 
@@ -124,6 +149,7 @@ function LeftOut({ warnings }: { warnings: string[] }) {
 function UploadForm() {
   const upload = useUploadMaterial();
   const [file, setFile] = useState<File | null>(null);
+  const [pdf, setPdf] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [rights, setRights] = useState(false);
   const [formKey, setFormKey] = useState(0); // a fresh file input after each upload
@@ -134,8 +160,8 @@ function UploadForm() {
     e.preventDefault();
     if (!file) return;
     upload.mutate(
-      { file, title: title.trim() || undefined, rights },
-      { onSuccess: () => (setFile(null), setTitle(""), setRights(false), setFormKey((k) => k + 1)) },
+      { file, pdf: pdf ?? undefined, title: title.trim() || undefined, rights },
+      { onSuccess: () => (setFile(null), setPdf(null), setTitle(""), setRights(false), setFormKey((k) => k + 1)) },
     );
   }
 
@@ -146,7 +172,7 @@ function UploadForm() {
         <span>{m.materialTitle}</span>
         <input type="text" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
       </label>
-      <DocumentFields onFile={setFile} rights={rights} onRights={setRights} />
+      <DocumentFields onFile={setFile} onPdf={setPdf} rights={rights} onRights={setRights} />
       <div>
         <button className="primary" type="submit" disabled={!file || !rights || upload.isPending}>
           {upload.isPending ? t.teaching.uploading : t.teaching.upload}
@@ -254,9 +280,19 @@ function Versions({ material }: { material: TeachingMaterial }) {
   const when = (iso: string) => new Date(iso).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" });
   const pending = versions.data?.find((v) => v.status === "pending");
   const applied = versions.data?.filter((v) => v.status === "applied") ?? [];
+  const current = applied.find((v) => v.number === material.version);
 
   return (
     <Section title={t.teaching.versions}>
+      {current && (
+        <>
+          <h3>{m.pdfTitle}</h3>
+          <p className={current.has_pdf ? "muted" : "warn-note"}>
+            {current.has_pdf ? m.pdfCurrent(current.number ?? 0, current.pdf_pages) : m.pdfNone(current.number ?? 0)}
+          </p>
+          <PdfForm key={current.id} material={material} version={current} />
+        </>
+      )}
       <h3>{m.uploadVersion}</h3>
       <p className="muted">{m.versionHint}</p>
       {pending ? (
@@ -281,6 +317,7 @@ function Versions({ material }: { material: TeachingMaterial }) {
                 <th>{t.teaching.by}</th>
                 <th>{m.chapters}</th>
                 <th>{t.teaching.changesColumn}</th>
+                <th>{m.pdfColumn}</th>
                 <th aria-label={m.download} />
               </tr>
             </thead>
@@ -292,6 +329,15 @@ function Versions({ material }: { material: TeachingMaterial }) {
                   <td>{v.uploaded_by ?? t.common.none}</td>
                   <td>{v.chapters}</td>
                   <td>{v.number === 1 ? t.common.none : <ChangeText counts={v.counts} withUnchanged={false} />}</td>
+                  <td>
+                    {v.has_pdf ? (
+                      <a href={materialVersionPdfUrl(material.id, v.id)} download>
+                        {m.pdfColumn}
+                      </a>
+                    ) : (
+                      <span className="muted">{t.common.none}</span>
+                    )}
+                  </td>
                   <td>
                     {v.has_document ? (
                       <a href={materialDocumentUrl(material.id, v.id)} download>
@@ -315,6 +361,7 @@ function Versions({ material }: { material: TeachingMaterial }) {
 function VersionForm({ material }: { material: TeachingMaterial }) {
   const upload = useUploadMaterialVersion(material.id);
   const [file, setFile] = useState<File | null>(null);
+  const [pdf, setPdf] = useState<File | null>(null);
   const [rights, setRights] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const m = useT().teachingMaterials;
@@ -323,14 +370,14 @@ function VersionForm({ material }: { material: TeachingMaterial }) {
     e.preventDefault();
     if (!file) return;
     upload.mutate(
-      { file, rights },
-      { onSuccess: () => (setFile(null), setRights(false), setFormKey((k) => k + 1)) },
+      { file, pdf: pdf ?? undefined, rights },
+      { onSuccess: () => (setFile(null), setPdf(null), setRights(false), setFormKey((k) => k + 1)) },
     );
   }
 
   return (
     <form className="teaching-form" onSubmit={submit} key={formKey}>
-      <DocumentFields onFile={setFile} rights={rights} onRights={setRights} />
+      <DocumentFields onFile={setFile} onPdf={setPdf} rights={rights} onRights={setRights} />
       <div>
         <button className="primary" type="submit" disabled={!file || !rights || upload.isPending}>
           {upload.isPending ? m.checking : m.check}
@@ -379,6 +426,10 @@ function Preview(props: {
         </details>
       ))}
       <LeftOut warnings={version.warnings} />
+      <p className={version.has_pdf ? "muted" : "warn-note"}>
+        {version.has_pdf ? m.previewPdf(version.pdf_pages) : m.previewNoPdf}
+      </p>
+      {!version.has_pdf && <PdfForm key={version.id} material={material} version={version} />}
       <div className="actions">
         <Link className="button" to={`/materials/${material.id}?version=${version.id}`}>
           {m.readPreview}
@@ -398,5 +449,45 @@ function Preview(props: {
       {apply.isError && <p className="error">{apply.error.message}</p>}
       {cancel.isError && <p className="error">{cancel.error.message}</p>}
     </div>
+  );
+}
+
+/** Give a version its PDF, or replace the one it has. */
+function PdfForm({ material, version }: { material: TeachingMaterial; version: MaterialVersion }) {
+  const upload = useUploadMaterialPdf(material.id);
+  const [file, setFile] = useState<File | null>(null);
+  const [rights, setRights] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+  const t = useT();
+  const m = t.teachingMaterials;
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!file) return;
+    upload.mutate(
+      { version: version.id, file, rights },
+      { onSuccess: () => (setFile(null), setRights(false), setFormKey((k) => k + 1)) },
+    );
+  }
+
+  return (
+    <form className="teaching-form" onSubmit={submit} key={formKey}>
+      <PdfField onPdf={setFile} label={m.pdfFileFor} hint={m.pdfHowTo} required />
+      <label className="editor-check">
+        <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} required />
+        {t.teaching.rights}
+      </label>
+      <div>
+        <button type="submit" disabled={!file || !rights || upload.isPending}>
+          {upload.isPending ? m.uploadingPdf : version.has_pdf ? m.replacePdf : m.addPdf}
+        </button>
+      </div>
+      {upload.isError && <p className="error">{upload.error.message}</p>}
+      {upload.isSuccess && !upload.isPending && (
+        <p className="upload-result" role="status">
+          {m.pdfSaved}
+        </p>
+      )}
+    </form>
   );
 }

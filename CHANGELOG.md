@@ -6,6 +6,29 @@ the reasons, so a later change doesn't undo a decision by accident.
 Every change a student, a teacher or a developer would notice gets an entry: what changed, then why, with its
 commit hash in the heading ("not committed" until then).
 
+## 2026-12-11
+
+### Materials: the PDF, with the student's name on every page (not committed)
+
+- With each version of a material the teacher can upload the PDF she exports from the same Word document: in the
+  same form as the `.docx`, or later, on a preview or on the current version, which shows whether students can
+  download it. The history lists each version's PDF.
+- Students at level 2 get "Baixar PDF" on the materials list and in the reader. Their copy has their full name
+  (else what the app calls them) and e-mail at the foot of every page, gray on a small white box so it reads on the
+  cover's photo too, and in the PDF's Subject; each download is recorded as a security event. Below level 2 the
+  download answers 403, like the text.
+- The PDF is checked when uploaded: a readable PDF without a password, at most 50 MB and 2,000 pages; with a bad
+  PDF, the `.docx` sent with it isn't kept either.
+- nginx lets material uploads carry 101 MB (a `.docx` and its PDF, 50 MB each). It allowed only 2 MB there, so
+  Amanda's 3.4 MB document would have been refused in staging and production.
+- **Why:** Amanda asked for it: her students read in PDF readers and print, and many would complain about a text
+  they can only read in the app. Her own export keeps her layout exactly (fonts, page numbers, the cover), which a
+  conversion on the server (LibreOffice, about 500 MB in the image) wouldn't promise. The name and e-mail make a
+  shared copy traceable rather than impossible: a deterrent, since anything printable can be copied. pypdf is
+  BSD-licensed; PyMuPDF, which the ingest pipeline uses, is AGPL, which a web app serving files to users can't
+  take on. Tested with the sample `.docx` exported to PDF by Word; her own export gets one last check when it
+  arrives.
+
 ## 2026-12-10
 
 ### Materials: Amanda's texts, read in the app (`967d112`)

@@ -946,6 +946,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/materials/{material_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Material Pdf
+         * @description The material's PDF, with the reader's name and e-mail at the foot of every page (who downloaded it is
+         *     kept). `version`: a preview's, for its owner and admins.
+         */
+        get: operations["materials_api_material_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teaching/materials": {
         parameters: {
             query?: never;
@@ -959,7 +980,8 @@ export interface paths {
         /**
          * Upload
          * @description A new material from a Word document (.docx): a draft, sellable (`rights`: the uploader declares they hold
-         *     the rights), its chapters from the document's "Heading 1" titles.
+         *     the rights), its chapters from the document's "Heading 1" titles. `pdf`: the PDF exported from it, which
+         *     students download (it can be added later).
          */
         post: operations["materials_api_upload"];
         delete?: never;
@@ -1001,7 +1023,7 @@ export interface paths {
         /**
          * New Version
          * @description A new version: a preview of what it changes, chapter by chapter; students keep reading the current one
-         *     until it is applied. It replaces an earlier preview.
+         *     until it is applied. It replaces an earlier preview. `pdf`: the PDF exported from it (it can be added later).
          */
         post: operations["materials_api_new_version"];
         delete?: never;
@@ -1061,6 +1083,31 @@ export interface paths {
         get: operations["materials_api_document"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/materials/{material_id}/versions/{version_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Version Pdf
+         * @description The version's PDF, as it was uploaded (no name on it).
+         */
+        get: operations["materials_api_version_pdf"];
+        put?: never;
+        /**
+         * Upload Pdf
+         * @description Give a version the PDF exported from its document, or replace the one it has: once the version is applied,
+         *     students download it, with their name on every page.
+         */
+        post: operations["materials_api_upload_pdf"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2662,6 +2709,11 @@ export interface components {
              */
             read_at: string | null;
             /**
+             * Pdf
+             * @description Its current version has a PDF to download
+             */
+            pdf: boolean;
+            /**
              * Updated At
              * @description When its current version was applied
              */
@@ -2712,6 +2764,11 @@ export interface components {
              * @description Its number; null for a preview
              */
             version: number | null;
+            /**
+             * Pdf
+             * @description This version has a PDF to download
+             */
+            pdf: boolean;
             /** Chapters */
             chapters: components["schemas"]["MaterialChapterItem"][];
             position: components["schemas"]["MaterialPosition"] | null;
@@ -2780,6 +2837,11 @@ export interface components {
              * @description A new version waits to be applied
              */
             has_preview: boolean;
+            /**
+             * Has Pdf
+             * @description Its current version has a PDF: students can download it
+             */
+            has_pdf: boolean;
             /**
              * Owner
              * @description The owner's name: admins see everyone's materials
@@ -2886,6 +2948,13 @@ export interface components {
             warnings: string[];
             /** Has Document */
             has_document: boolean;
+            /**
+             * Has Pdf
+             * @description The PDF exported from it, which students download once it's applied
+             */
+            has_pdf: boolean;
+            /** Pdf Pages */
+            pdf_pages: number;
         };
     };
     responses: never;
@@ -4721,6 +4790,39 @@ export interface operations {
             };
         };
     };
+    materials_api_material_pdf: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                material_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     materials_api_teaching_materials: {
         parameters: {
             query?: never;
@@ -4765,6 +4867,11 @@ export interface operations {
                      * Format: binary
                      */
                     file: string;
+                    /**
+                     * Pdf
+                     * Format: binary
+                     */
+                    pdf?: string;
                     /**
                      * Title
                      * @default
@@ -4891,6 +4998,11 @@ export interface operations {
                      * Format: binary
                      */
                     file: string;
+                    /**
+                     * Pdf
+                     * Format: binary
+                     */
+                    pdf?: string;
                     /**
                      * Rights
                      * @default false
@@ -5023,6 +5135,85 @@ export interface operations {
         responses: {
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_version_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_upload_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                    /**
+                     * Rights
+                     * @default false
+                     */
+                    rights?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialVersionOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

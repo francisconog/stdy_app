@@ -1,5 +1,6 @@
 """Security events (security #10): logins and failed logins, too many attempts, password and e-mail changes, role
-changes, access given or revoked, deck uploads, and the alerts they set off. Read-only in the admin, for admins.
+changes, access given or revoked, deck and material uploads, who downloaded a material's PDF (it carries their
+name), and the alerts they set off. Read-only in the admin, for admins.
 
 The app's database user can add and read events, never change or delete them (deploy/db/app-role.sql), so code
 run in the app can't hide what it did. `prune_events` removes them after RETENTION_DAYS, as the database owner.
@@ -31,6 +32,8 @@ class Kind(models.TextChoices):
     VERSION_CANCELLED = "version_cancelled", "Version preview dropped"
     UPLOAD_REJECTED = "upload_rejected", "Upload rejected"
     MATERIAL_UPLOADED = "material_uploaded", "Material uploaded"
+    MATERIAL_PDF_UPLOADED = "material_pdf_uploaded", "Material PDF uploaded"
+    MATERIAL_DOWNLOADED = "material_downloaded", "Material PDF downloaded"
     BRAND_CHANGED = "brand_changed", "Brand changed"
     ALERT = "alert", "Alert sent"
 

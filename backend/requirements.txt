@@ -7,4 +7,5 @@ pyyaml
 pytest
 pytest-django
 fsrs>=6.3,<7
+pypdf>=7,<8  # a material's PDF, stamped with the student's name (BSD; PyMuPDF is AGPL)
 gunicorn>=23  # staging and production (deploy/gunicorn.conf.py)

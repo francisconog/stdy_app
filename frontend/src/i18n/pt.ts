@@ -411,6 +411,8 @@ export const pt: Messages = {
     preview:
       "Prévia de uma versão ainda não aplicada: os alunos ainda leem a atual, e a sua leitura aqui não fica guardada.",
     notFound: "Material não encontrado.",
+    downloadPdf: "Baixar PDF",
+    downloadPdfHint: "Para ler num leitor de PDF ou imprimir. Seu nome e e-mail estão em todas as páginas: é a sua cópia.",
   },
   teachingMaterials: {
     link: "Materiais",
@@ -455,6 +457,21 @@ export const pt: Messages = {
     appliedVersion: (n: number) => `Versão ${n} aplicada: os alunos já leem esta.`,
     chapters: "Capítulos",
     download: "Baixar .docx",
+    pdfFile: "PDF exportado do mesmo documento (opcional)",
+    pdfFileHint: "Os alunos o baixam com nome e e-mail em todas as páginas. No Word: Arquivo › Salvar como › PDF.",
+    pdfFileFor: "PDF exportado do documento desta versão",
+    pdfHowTo: "No Word: Arquivo › Salvar como › PDF.",
+    pdfTitle: "PDF para os alunos",
+    pdfCurrent: (version: number, pages: number) =>
+      `A versão ${version} tem PDF (${pages} ${pages === 1 ? "página" : "páginas"}): os alunos o baixam com nome e e-mail em todas as páginas.`,
+    pdfNone: (version: number) => `A versão ${version} não tem PDF: os alunos a leem aqui, mas não podem baixá-la.`,
+    previewPdf: (pages: number) => `Com PDF (${pages} ${pages === 1 ? "página" : "páginas"}).`,
+    previewNoPdf: "Sem PDF: depois de aplicada, os alunos não podem baixá-la até você adicionar um.",
+    addPdf: "Adicionar o PDF",
+    replacePdf: "Substituir o PDF",
+    uploadingPdf: "Enviando…",
+    pdfSaved: "PDF salvo.",
+    pdfColumn: "PDF",
   },
   study: {
     reasons: {

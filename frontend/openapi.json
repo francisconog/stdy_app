@@ -3065,6 +3065,70 @@
         ]
       }
     },
+    "/api/materials/{material_id}/pdf": {
+      "get": {
+        "operationId": "materials_api_material_pdf",
+        "summary": "Material Pdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "The material's PDF, with the reader's name and e-mail at the foot of every page (who downloaded it is\nkept). `version`: a preview's, for its owner and admins.",
+        "tags": [
+          "materials"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/teaching/materials": {
       "get": {
         "operationId": "materials_api_teaching_materials",
@@ -3141,7 +3205,7 @@
             }
           }
         },
-        "description": "A new material from a Word document (.docx): a draft, sellable (`rights`: the uploader declares they hold\nthe rights), its chapters from the document's \"Heading 1\" titles.",
+        "description": "A new material from a Word document (.docx): a draft, sellable (`rights`: the uploader declares they hold\nthe rights), its chapters from the document's \"Heading 1\" titles. `pdf`: the PDF exported from it, which\nstudents download (it can be added later).",
         "tags": [
           "materials"
         ],
@@ -3153,6 +3217,11 @@
                   "file": {
                     "format": "binary",
                     "title": "File",
+                    "type": "string"
+                  },
+                  "pdf": {
+                    "format": "binary",
+                    "title": "Pdf",
                     "type": "string"
                   },
                   "title": {
@@ -3337,7 +3406,7 @@
             }
           }
         },
-        "description": "A new version: a preview of what it changes, chapter by chapter; students keep reading the current one\nuntil it is applied. It replaces an earlier preview.",
+        "description": "A new version: a preview of what it changes, chapter by chapter; students keep reading the current one\nuntil it is applied. It replaces an earlier preview. `pdf`: the PDF exported from it (it can be added later).",
         "tags": [
           "materials"
         ],
@@ -3349,6 +3418,11 @@
                   "file": {
                     "format": "binary",
                     "title": "File",
+                    "type": "string"
+                  },
+                  "pdf": {
+                    "format": "binary",
+                    "title": "Pdf",
                     "type": "string"
                   },
                   "rights": {
@@ -3537,6 +3611,144 @@
           }
         },
         "description": "The version's .docx, as it was uploaded.",
+        "tags": [
+          "materials"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/materials/{material_id}/versions/{version_id}/pdf": {
+      "post": {
+        "operationId": "materials_api_upload_pdf",
+        "summary": "Upload Pdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "title": "Version Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialVersionOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Give a version the PDF exported from its document, or replace the one it has: once the version is applied,\nstudents download it, with their name on every page.",
+        "tags": [
+          "materials"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "rights": {
+                    "default": false,
+                    "title": "Rights",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "materials_api_version_pdf",
+        "summary": "Version Pdf",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "title": "Version Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "The version's PDF, as it was uploaded (no name on it).",
         "tags": [
           "materials"
         ],
@@ -7228,6 +7440,11 @@
             "description": "When the position was last saved",
             "title": "Read At"
           },
+          "pdf": {
+            "description": "Its current version has a PDF to download",
+            "title": "Pdf",
+            "type": "boolean"
+          },
           "updated_at": {
             "anyOf": [
               {
@@ -7253,6 +7470,7 @@
           "position",
           "progress",
           "read_at",
+          "pdf",
           "updated_at"
         ],
         "title": "MaterialOut",
@@ -7343,6 +7561,11 @@
             "description": "Its number; null for a preview",
             "title": "Version"
           },
+          "pdf": {
+            "description": "This version has a PDF to download",
+            "title": "Pdf",
+            "type": "boolean"
+          },
           "chapters": {
             "items": {
               "$ref": "#/components/schemas/MaterialChapterItem"
@@ -7378,6 +7601,7 @@
           "teacher",
           "preview",
           "version",
+          "pdf",
           "chapters",
           "position",
           "progress"
@@ -7509,6 +7733,11 @@
             "title": "Has Preview",
             "type": "boolean"
           },
+          "has_pdf": {
+            "description": "Its current version has a PDF: students can download it",
+            "title": "Has Pdf",
+            "type": "boolean"
+          },
           "owner": {
             "anyOf": [
               {
@@ -7544,6 +7773,7 @@
           "version",
           "readers",
           "has_preview",
+          "has_pdf",
           "owner",
           "updated_at"
         ],
@@ -7745,6 +7975,15 @@
           "has_document": {
             "title": "Has Document",
             "type": "boolean"
+          },
+          "has_pdf": {
+            "description": "The PDF exported from it, which students download once it's applied",
+            "title": "Has Pdf",
+            "type": "boolean"
+          },
+          "pdf_pages": {
+            "title": "Pdf Pages",
+            "type": "integer"
           }
         },
         "required": [
@@ -7759,7 +7998,9 @@
           "counts",
           "changed",
           "warnings",
-          "has_document"
+          "has_document",
+          "has_pdf",
+          "pdf_pages"
         ],
         "title": "MaterialVersionOut",
         "type": "object"

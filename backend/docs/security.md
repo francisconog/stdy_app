@@ -41,7 +41,7 @@ friends; **Medium** = fix before going public / taking payments; **Low** = good 
 | Brute-force login | Throttled per IP | Medium (see to-do) |
 | XSS (Markdown, figures) | In place | Low |
 | File upload (decks) | Validated | Low-Medium |
-| File upload (materials, `.docx`) | Validated, no external entities, limits before parsing | Low-Medium |
+| File upload (materials, `.docx` and its PDF) | Validated, no external entities, limits before parsing | Low-Medium |
 | Network exposure (dev stack) | Fixed: localhost only (the app on the local network with `DEV_LAN_IP`) | Low |
 | API schema/docs exposure | Admins only | Low |
 | Licensing (copyrighted content) | Fails closed | Low |
@@ -263,8 +263,8 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 
 ### File uploads (materials): Low-Medium
 
-`materials/services.py`, through the teacher's area (`/api/teaching/materials`, `.../versions`), owners and
-admins only:
+`materials/services.py`, through the teacher's area (`/api/teaching/materials`, `.../versions`,
+`.../versions/{id}/pdf`), owners and admins only:
 
 - `.docx` only; at most 50 MB; it must be a zip; at most 5,000 files, 300 MB unpacked, and no file expanding more
   than 200×: checked **before** anything is read (`convert.check`).
@@ -275,11 +275,21 @@ admins only:
   and served as above.
 - The upload is kept as `materials/uploads/<random>.docx` under `INGEST_DATA_DIR`: outside `MEDIA_ROOT`, never
   served as a media file, only through the version download for the owner and admins.
+- The PDF exported from the document (`materials/pdf.py`, pypdf): `.pdf` only, at most 50 MB, a `%PDF-` header,
+  no password, readable, 1 to 2,000 pages; checked before anything is kept (with a `.docx` in the same form, a bad
+  PDF keeps neither). Kept as `materials/uploads/<random>.pdf` under `INGEST_DATA_DIR`, like the `.docx`.
+- A reader's copy (`GET /api/materials/{id}/pdf`, through `readable_by`: 403 below level 2, 404 when not listed)
+  carries their full name and e-mail at the foot of every page and in its Subject, so a shared copy shows whose it
+  was; the response is `private, no-store`, and each download is a security event (`material_downloaded`). The
+  stamp is a deterrent, not a lock: it can be cropped or covered. Stamping parses the teacher's PDF in the web
+  process, per download (about 1.5 s for 78 pages).
 - The uploader must confirm they hold the rights. A new material is a draft (its owner only) until published;
   a new version is a preview, read only by its owner and admins (`?version=`), until applied. Residual risk:
   parsing runs in the web process; uploads come from trusted owners only.
 - **Tests**: `test_what_is_refused`, `test_a_bomb_is_refused_before_reading`,
-  `test_teachers_upload_and_manage_their_own`, `test_a_new_version_is_previewed_then_applied`.
+  `test_teachers_upload_and_manage_their_own`, `test_a_new_version_is_previewed_then_applied`,
+  `test_what_pdf_is_refused`, `test_students_download_the_pdf_with_their_name`,
+  `test_the_pdf_can_come_with_the_document`.
 
 ### Brand logos and icons: Low
 
@@ -362,8 +372,8 @@ content security policy: the admin's pages have none.
 ### Security events and alerts: Low
 
 - **Recorded** (`audit/`, table `audit_event`): logins, failed logins and logouts, refused attempts, wrong
-  passwords and e-mail or password changes (without the values), set-password links sent, role changes, access given or revoked, deck and
-  version uploads and rejected uploads, brand changes in the teacher's area; each with the account, the username and the client's address
+  passwords and e-mail or password changes (without the values), set-password links sent, role changes, access given or revoked, deck,
+  material, version and PDF uploads and rejected uploads, who downloaded a material's PDF, brand changes in the teacher's area; each with the account, the username and the client's address
   (`audit/events.py`, `client_ip`: the address the first proxy saw, as for the throttles).
 - **Read-only**: admins see them in the admin (Security events); nobody adds, changes or deletes them there. The
   app's database user can add and read events but not change or delete them (`deploy/db/app-role.sql`), so code
@@ -404,13 +414,13 @@ Open items, and those built but not yet in force; done ones say so.
 | 1 | Back up `backend/data/` (copyrighted GRE PDFs, paid `.apkg` decks, paid LLM outputs) outside git | Medium | Half done: git ignores it except `taxonomy.yaml` and `LABELING_PIPELINE.md`, but it exists only on this disk, with no backup off it yet (ROADMAP, "Back up `backend/data/`") |
 | 2 | Production settings: a content security policy for the SPA (`connect-src 'self' https://viacep.com.br`), set by the web server; HSTS subdomains and preloading once the domain is settled | **High** at deployment | HTTPS only, HSTS (30 days), `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT` and SMTP mail are done (`APP_ENV=production`); `check --deploy` warns only about HSTS subdomains and preloading. Built: the policy on the SPA's pages (`deploy/nginx/security-headers.inc.template`, the theme and brand script moved to `public/boot.js`), enforced on production, Report-Only on staging during the beta; Caddy sets `X-Forwarded-Proto` |
 | 3 | Production media: X-Accel-Redirect (or X-Sendfile) with `MEDIA_ROOT` internal-only | **High** at deployment | Built: `deploy/` (nginx `internal;` location, the setting in `compose.yml`); done once the stacks are deployed |
-| 4 | Upload size limit at the web server (`client_max_body_size`) | Medium | Built: 2 MB, 4 MB on the brand page's save (up to three 1 MB images), about 201 MB on the deck upload paths and the admin (`deploy/nginx/default.conf.template`); done once the stacks are deployed |
+| 4 | Upload size limit at the web server (`client_max_body_size`) | Medium | Built: 2 MB, 4 MB on the brand page's save (up to three 1 MB images), about 101 MB on the material upload paths (a `.docx` and its PDF), about 201 MB on the deck upload paths and the admin (`deploy/nginx/default.conf.template`); done once the stacks are deployed |
 | 5 | Brute force: shared cache (Redis) for throttles, per-account lockout, throttle the admin login (`/admin/login/`) too | Medium | Before going public |
 | 6 | Two-factor authentication for admins and owners | Medium | e.g. django-otp |
 | 7 | Payments: verify webhook signatures (Mercado Pago), idempotent grant creation, subscription expiry → `AccessGrant.expires_at`; give and revoke access in one place | Medium | With the payment system |
 | 8 | Password reset and e-mail verification flows | Medium | Password reset done (set-password links, for invitations and forgotten passwords); e-mail verification before self-registration |
 | 9 | Dependency audits in CI: `pip-audit`, `npm audit` | Medium | Done: `.github/workflows/ci.yml` runs both on every push and pull request (`npm audit` fails on high and critical advisories), in a job apart from the tests |
-| 10 | Logging and alerts: failed logins, grants given/revoked, uploads (admin's LogEntry covers admin edits only) | Low-Medium | Built: security events in `audit_event` (logins and failures, refused attempts, password and e-mail changes, set-password links sent, role changes, access given and revoked, uploads, brand changes in the teacher's area), read-only in the admin for admins, add-only for the app's database user, kept six months (`audit/`); alert e-mails for failed-login bursts, a refused login, a new admin and server errors (without the request's headers, cookies or body), at most one an hour per address, account or error (a new admin every time); the site, containers and disk watched from the server (`deploy/watch.sh`). Done once SES and the alert addresses are set up on the server ([deploying.md](deploying.md#alerts)) |
+| 10 | Logging and alerts: failed logins, grants given/revoked, uploads (admin's LogEntry covers admin edits only) | Low-Medium | Built: security events in `audit_event` (logins and failures, refused attempts, password and e-mail changes, set-password links sent, role changes, access given and revoked, uploads, material PDF downloads, brand changes in the teacher's area), read-only in the admin for admins, add-only for the app's database user, kept six months (`audit/`); alert e-mails for failed-login bursts, a refused login, a new admin and server errors (without the request's headers, cookies or body), at most one an hour per address, account or error (a new admin every time); the site, containers and disk watched from the server (`deploy/watch.sh`). Done once SES and the alert addresses are set up on the server ([deploying.md](deploying.md#alerts)) |
 | 11 | Session lifetime: shorter `SESSION_COOKIE_AGE` | Low | Done: 7 days without use, admins 12 hours from the login |
 | 12 | Parse uploads in a background worker / separate process | Low | Owners are trusted today |
 | 13 | Database user with least privilege for the app (no superuser) and encrypted backups | Low | Built: the app's user reads and writes rows only (`deploy/db/app-role.sql`), the owner's password never reaches the app; nightly backups encrypted to age keys kept off the server, to an S3 bucket the server can only add to (`deploy/backup.sh`, `restore.sh`; [deploying.md](deploying.md#backups)). Done once production runs them. Backups cover the database and the figure and deck-upload volumes (`MEDIA_ROOT`, `INGEST_DATA_DIR`: the app writes uploaded decks there), stored off the server ([architecture.md](architecture.md#staging-and-production-planned)) |

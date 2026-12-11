@@ -92,7 +92,7 @@ erDiagram
 | `study_card` | per user | FSRS memory state per user × subject (exam questions) or × flashcard (what is scheduled) |
 | `study_reviewlog` | per user | Every FSRS review of a card, subject or flashcard (append-only in the app) |
 | **Security events** | | |
-| `audit_event` | kept six months | Logins and failures, refused attempts, account and role changes, set-password links sent, access given or revoked, uploads, brand changes, alerts sent |
+| `audit_event` | kept six months | Logins and failures, refused attempts, account and role changes, set-password links sent, access given or revoked, uploads, who downloaded a material's PDF, brand changes, alerts sent |
 | **Users** | | |
 | `accounts_user` | – | Users (custom model; all per-user data points here). E-mail unique ignoring case, when set |
 | `accounts_profile` | per user | Personal information, address, goals, time zone (all optional) |
@@ -570,7 +570,9 @@ Texts a teacher writes in Word (`materials/`), read in the app chapter by chapte
   listed with a lock (`listed_to`), and reading it answers 403; a material that isn't listed answers 404. A deck's
   grant (one deck) opens no material, and neither does a `testing` grant.
 
-A preview (`?version=`) is for the owner and admins only. On a brand's host the list keeps to that brand's
+A material's PDF (the one its teacher exported from the same document, when she uploaded it) is downloaded by the
+same readers, with their full name (else what the app calls them) and e-mail at the foot of every page; each
+download is a security event (`material_downloaded`). A preview (`?version=`) is for the owner and admins only. On a brand's host the list keeps to that brand's
 teachers' materials (`in_brand`). A new version reaches students only once applied: they keep reading the current
 one until then, and their place follows the chapters by key (a chapter that's gone counts as the first).
 
@@ -588,9 +590,10 @@ one until then, and their place follows the chapters by key (a chapter that's go
 
 ### `materials_materialversion`
 
-One upload of a material's `.docx` (`materials/services.py`). The first is applied at once; later ones are a
-preview (`pending`) until the owner applies them. Cancelling deletes the row, its pictures and its file; a new
-preview replaces an older one.
+One upload of a material's `.docx` (`materials/services.py`), with the PDF exported from it (uploaded with it or
+added later; replacing it deletes the old file). The first is applied at once; later ones are a preview (`pending`)
+until the owner applies them. Cancelling deletes the row, its pictures and its files; a new preview replaces an
+older one.
 
 | column | type | notes |
 |---|---|---|
@@ -602,6 +605,8 @@ preview replaces an older one.
 | `uploaded_at`, `applied_at` | timestamp | |
 | `based_on` | smallint, null | The current version's number when previewed: applying is refused if another one was applied since |
 | `document` | varchar | The `.docx`, relative to `INGEST_DATA_DIR` (`materials/uploads/<random>.docx`): kept, downloadable by the owner |
+| `pdf` | varchar | The PDF, relative to `INGEST_DATA_DIR` (`materials/uploads/<random>.pdf`); empty: none, students can't download this version. Readers get a copy with their name on it; the owner, the file as uploaded |
+| `pdf_pages` | integer | Its pages (0 without one) |
 | `words` | integer | |
 | `changes` | json | `{"counts": {unchanged, changed, new, removed}, "chapters": {changed, new, removed: [titles]}}`, chapters matched by key |
 | `warnings` | json | What the conversion left out (the cover, pictures in formats browsers don't show) |

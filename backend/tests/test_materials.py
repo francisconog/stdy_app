@@ -1,5 +1,6 @@
 """Materials: the .docx converter (on a document built here, and on a real one when it is on this machine), who
-lists and reads what, reading positions, the teacher's uploads and versions, and the images' gate."""
+lists and reads what, reading positions, the teacher's uploads and versions, the images' gate, and the PDF: checked
+on upload, downloaded by readers with their name on every page."""
 import io
 import zipfile
 from datetime import timedelta
@@ -13,6 +14,7 @@ from brands.models import Brand
 from content.models import AccessGrant, License
 from materials.convert import ConvertError, convert
 from materials.models import Material, MaterialVersion, ReadingPosition
+from materials.pdf import PdfError, check, stamp
 from materials.services import upload_material
 from tests.local_data import needs_data
 from tests.test_access import client_for, world  # noqa: F401 (fixture)
@@ -321,3 +323,120 @@ def test_a_new_version_is_previewed_then_applied(world, material):
     assert "Another version" in ana.post(f"{url}/{newer['id']}/apply").json()["detail"]
     assert ana.delete(f"{url}/{newer['id']}").status_code == 204
     assert [x["number"] for x in ana.get(url).json()] == [2, 1]
+
+
+# --- the PDF -----------------------------------------------------------------------------------------------
+def make_pdf(pages: int = 2, rotate: int = 0, password: str = "") -> bytes:
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(width=595, height=842)  # A4
+    if rotate:
+        writer.pages[-1].rotate(rotate)
+    if password:
+        writer.encrypt(password)
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def pdf_upload(data: bytes = None, name="Revisão.pdf") -> SimpleUploadedFile:
+    return SimpleUploadedFile(name, data or make_pdf(), content_type="application/pdf")
+
+
+def texts(data: bytes) -> list[str]:
+    from pypdf import PdfReader
+
+    return [page.extract_text() for page in PdfReader(io.BytesIO(data)).pages]
+
+
+@pytest.mark.parametrize("data, message", [
+    (b"PK\x03\x04 a docx", "Upload the PDF"),
+    (b"%PDF-1.7 not really", "can't be read"),
+    (make_pdf(password="x"), "has a password"),
+])
+def test_what_pdf_is_refused(data, message):
+    with pytest.raises(PdfError, match=message):
+        check(data)
+
+
+def test_every_page_says_whom_it_was_licensed_to():
+    line = "Licenciado para João Ação · joao@exemplo.com"  # accents fit the standard font's encoding
+    data = make_pdf(pages=3, rotate=90)  # a page turned by /Rotate: the line still goes at its foot
+    assert check(data) == 3
+    out = stamp(data, line)
+    assert [t.strip() for t in texts(out)] == [line] * 3
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(out))
+    assert reader.metadata["/Subject"] == line and reader.pages[2].rotation == 0
+
+
+def test_students_download_the_pdf_with_their_name(world, material, settings):
+    from accounts.models import Profile
+
+    users, _, _ = world
+    stu, ana = users["stu"], users["ana"]
+    teacher = client_for(ana)
+    url = f"/api/materials/{material.pk}/pdf"
+    versions = f"/api/teaching/materials/{material.pk}/versions/{material.current_id}"
+    AccessGrant.objects.create(user=stu, teacher=ana, level=AccessGrant.Level.MATERIALS)
+    c = client_for(stu)
+    none = c.get(url)
+    assert none.status_code == 404 and "no PDF yet" in none.json()["detail"]
+    assert c.get("/api/materials").json()[0]["pdf"] is False
+
+    # the teacher adds it to the current version (another teacher can't; a .docx isn't a PDF)
+    assert teacher.post(f"{versions}/pdf", {"file": pdf_upload()}).status_code == 422  # rights not declared
+    bad = teacher.post(f"{versions}/pdf", {"file": upload(), "rights": True})
+    assert bad.status_code == 422 and "PDF" in bad.json()["detail"]
+    assert client_for(users["bia"]).post(f"{versions}/pdf", {"file": pdf_upload(), "rights": True}).status_code == 404
+    r = teacher.post(f"{versions}/pdf", {"file": pdf_upload(), "rights": True})
+    assert r.status_code == 200 and (r.json()["has_pdf"], r.json()["pdf_pages"]) == (True, 2)
+    assert Event.objects.filter(kind=Kind.MATERIAL_PDF_UPLOADED).count() == 1
+    first = MaterialVersion.objects.get(pk=material.current_id).pdf
+
+    assert c.get("/api/materials").json()[0]["pdf"] is True and c.get(f"/api/materials/{material.pk}").json()["pdf"]
+    got = c.get(url)
+    assert got.status_code == 200 and got["Content-Type"] == "application/pdf"
+    assert got["Content-Disposition"].startswith("attachment") and "no-store" in got["Cache-Control"]
+    body = b"".join(got.streaming_content)
+    assert [t.strip() for t in texts(body)] == ["Licensed to stu · stu@example.com"] * 2
+    event = Event.objects.get(kind=Kind.MATERIAL_DOWNLOADED)
+    assert (event.user_id, event.detail["material"]) == (stu.pk, material.pk)
+    Profile.objects.update_or_create(user=stu, defaults={"full_name": "Estudante da Silva"})
+    assert "Licensed to Estudante da Silva · stu@example.com" in texts(b"".join(c.get(url).streaming_content))[0]
+
+    # level 1: locked; no catalog: not there; the teacher's own copy carries no name
+    AccessGrant.objects.create(user=users["bia"], teacher=ana, level=AccessGrant.Level.FLASHCARDS)
+    assert client_for(users["bia"]).get(url).status_code == 403
+    AccessGrant.objects.filter(user=stu).update(revoked_at=timezone.now())
+    assert c.get(url).status_code == 404
+    original = teacher.get(f"{versions}/pdf")
+    assert original.status_code == 200 and texts(b"".join(original.streaming_content)) == ["", ""]
+
+    # replacing it drops the old file
+    assert teacher.post(f"{versions}/pdf", {"file": pdf_upload(make_pdf(4)), "rights": True}).json()["pdf_pages"] == 4
+    assert not (settings.INGEST_DATA_DIR / first).exists()
+
+
+def test_the_pdf_can_come_with_the_document(world, material, settings):
+    users, _, _ = world
+    ana = client_for(users["ana"])
+    uploads = settings.INGEST_DATA_DIR / "materials" / "uploads"
+    kept = set(uploads.iterdir())
+    bad = ana.post("/api/teaching/materials", {"file": upload(), "pdf": pdf_upload(b"%PDF-1.7 no"), "rights": True})
+    assert bad.status_code == 422 and "can't be read" in bad.json()["detail"]
+    assert set(uploads.iterdir()) == kept and Material.objects.count() == 1  # nothing kept, the .docx included
+
+    r = ana.post("/api/teaching/materials", {"file": upload(), "pdf": pdf_upload(), "rights": True})
+    assert r.status_code == 201 and r.json()["material"]["has_pdf"] is True
+
+    url = f"/api/teaching/materials/{material.pk}/versions"
+    v = ana.post(url, {"file": upload(), "pdf": pdf_upload(make_pdf(3)), "rights": True}).json()
+    assert (v["has_pdf"], v["pdf_pages"]) == (True, 3)
+    pdf_file = settings.INGEST_DATA_DIR / MaterialVersion.objects.get(pk=v["id"]).pdf
+    owner_preview = ana.get(f"/api/materials/{material.pk}/pdf?version={v['id']}")
+    assert owner_preview.status_code == 200  # its owner checks the preview's PDF
+    assert ana.delete(f"{url}/{v['id']}").status_code == 204 and not pdf_file.exists()  # dropped with its files

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 22:50+0000\n"
+"POT-Creation-Date: 2026-12-11 18:14+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -357,6 +357,9 @@ msgstr "Não encontrado."
 msgid "This chapter isn't in the material any more."
 msgstr "Este capítulo não está mais no material."
 
+msgid "This material has no PDF yet."
+msgstr "Este material ainda não tem PDF."
+
 msgid "Only teachers have materials to manage."
 msgstr "Só professores têm materiais para gerenciar."
 
@@ -365,6 +368,9 @@ msgstr "Confirme que você tem os direitos para publicar este material."
 
 msgid "This version's file wasn't kept."
 msgstr "O arquivo desta versão não foi guardado."
+
+msgid "This version has no PDF."
+msgstr "Esta versão não tem PDF."
 
 msgid "This is not a Word document (.docx): save it as .docx in Word."
 msgstr "Este não é um documento do Word (.docx): salve-o como .docx no Word."
@@ -381,24 +387,56 @@ msgstr "O documento tem uma parte com compressão suspeita."
 
 msgid ""
 "No chapters found: give each chapter's title Word's \"Heading 1\" style."
-msgstr "Nenhum capítulo encontrado: aplique ao título de cada capítulo o estilo \"Título 1\" do Word."
+msgstr ""
+"Nenhum capítulo encontrado: aplique ao título de cada capítulo o estilo "
+"\"Título 1\" do Word."
 
 #, python-format
 msgid ""
 "%(n)d paragraphs or tables before the first chapter (the cover) were left "
 "out."
-msgstr "%(n)d parágrafos ou tabelas antes do primeiro capítulo (a capa) ficaram de fora."
+msgstr ""
+"%(n)d parágrafos ou tabelas antes do primeiro capítulo (a capa) ficaram de "
+"fora."
 
 #, python-format
 msgid ""
 "%(n)d images in a format browsers don't show were left out: use PNG or JPEG."
-msgstr "%(n)d imagens num formato que os navegadores não mostram ficaram de fora: use PNG ou JPEG."
+msgstr ""
+"%(n)d imagens num formato que os navegadores não mostram ficaram de fora: "
+"use PNG ou JPEG."
+
+#, python-format
+msgid "The PDF is larger than %(mb)d MB."
+msgstr "O PDF tem mais de %(mb)d MB."
+
+msgid "Upload the PDF exported from the same document (.pdf)."
+msgstr "Envie o PDF exportado do mesmo documento (.pdf)."
+
+msgid "The PDF has a password: export it again without one."
+msgstr "O PDF tem senha: exporte-o de novo sem senha."
+
+msgid "This PDF can't be read: export it again from Word."
+msgstr "Não foi possível ler este PDF: exporte-o de novo pelo Word."
+
+#, python-format
+msgid "The PDF must have between 1 and %(max)d pages."
+msgstr "O PDF deve ter entre 1 e %(max)d páginas."
 
 msgid "Upload a Word document (.docx)."
 msgstr "Envie um documento do Word (.docx)."
 
+#, python-format
+msgid "Licensed to %(name)s · %(email)s"
+msgstr "Licenciado para %(name)s · %(email)s"
+
+#, python-format
+msgid "Licensed to %(name)s"
+msgstr "Licenciado para %(name)s"
+
 msgid "Only a preview can be dropped: applied versions stay in the history."
-msgstr "Só uma prévia pode ser descartada: versões aplicadas ficam no histórico."
+msgstr ""
+"Só uma prévia pode ser descartada: versões aplicadas ficam no histórico."
 
 msgid "This answer id was already used for another question."
 msgstr "Esta identificação de resposta já foi usada em outra questão."

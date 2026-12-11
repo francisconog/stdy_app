@@ -6,7 +6,7 @@ A study app for exam questions and flashcards, scheduled with spaced repetition 
   and scheduled per subject.
 - **Flashcards:** Anki decks (`.apkg`), scheduled card by card like Anki.
 - **Materials:** texts teachers write in Word (`.docx`), read in the app chapter by chapter, where the student
-  stopped kept.
+  stopped kept; the PDF exported from the same document downloads with the student's name and e-mail on every page.
 
 The project has three parts:
 

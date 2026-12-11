@@ -620,6 +620,7 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .continue-reading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .continue-reading p { margin: 2px 0 0; }
 .reader { max-width: 760px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.reader-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .reader-head h1 { margin: 0; font-size: 1.5rem; }
 .reader-head p { margin: 4px 0 0; }
 .reader-contents { padding: 10px 16px; }

@@ -76,8 +76,9 @@ class Material(models.Model):
 
 
 class MaterialVersion(models.Model):
-    """One upload of a material's .docx. A pending version is a preview its owner applies or drops; an applied
-    one is numbered and kept with its file, which its owner can download."""
+    """One upload of a material's .docx, and the PDF exported from it (optional, added with it or later). A pending
+    version is a preview its owner applies or drops; an applied one is numbered and kept with its files, which its
+    owner can download."""
 
     class Status(models.TextChoices):
         PENDING = "pending", "Preview, not applied"
@@ -94,6 +95,10 @@ class MaterialVersion(models.Model):
                                                 help_text="The material's version when previewed: applying is "
                                                           "refused if another one came in between.")
     document = models.CharField(max_length=300, help_text="The .docx, relative to INGEST_DATA_DIR.")
+    pdf = models.CharField(max_length=300, blank=True, help_text="The PDF its owner exported from the same document, "
+                           "relative to INGEST_DATA_DIR; students download it with their name on every page. "
+                           "Empty: none yet.")
+    pdf_pages = models.PositiveIntegerField(default=0)
     words = models.PositiveIntegerField(default=0)
     changes = models.JSONField(default=dict, blank=True,
                                help_text='{"counts": {unchanged, changed, new, removed}, "chapters": {kind: [title]}}')

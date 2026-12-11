@@ -3,13 +3,14 @@
  * (locked below level 2: the title, and "ask your teacher"); `/materials/:id/:chapter` reads one chapter by chapter.
  * Opening a material without a chapter goes to where the student stopped, scrolled back to the same place; the
  * position is saved as they read (a chapter and how far into it). `?version=` reads a version not applied yet:
- * its owner's preview, whose reading isn't kept. Who reads what is decided by the API (materials/api.py).
+ * its owner's preview, whose reading isn't kept. A material whose teacher added its PDF has a "Download PDF" button
+ * (the copy carries the reader's name and e-mail). Who reads what is decided by the API (materials/api.py).
  */
-import { BookOpen, Lock } from "lucide-react";
+import { BookOpen, FileDown, Lock } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import type { Schemas } from "../api/client";
-import { useChapter, useMaterial, useMaterials, useSavePosition } from "../api/hooks";
+import { materialPdfUrl, useChapter, useMaterial, useMaterials, useSavePosition } from "../api/hooks";
 import { Icon } from "../components/Icon";
 import { Markdown } from "../components/Markdown";
 import { useT } from "../lib/lang";
@@ -78,13 +79,27 @@ export function MaterialCard({ material: x }: { material: Material }) {
         {x.locked ? (
           <p className="muted">{m.lockedHint}</p>
         ) : (
-          <Link className="button primary" to={`/materials/${x.id}`}>
-            <Icon icon={BookOpen} />
-            {x.position ? m.continue : m.start}
-          </Link>
+          <>
+            <Link className="button primary" to={`/materials/${x.id}`}>
+              <Icon icon={BookOpen} />
+              {x.position ? m.continue : m.start}
+            </Link>
+            {x.pdf && <PdfLink id={x.id} />}
+          </>
         )}
       </div>
     </li>
+  );
+}
+
+/** The material's PDF: a plain link, so the browser downloads it with the session cookie. */
+function PdfLink({ id, version }: { id: number; version?: number }) {
+  const m = useT().materials;
+  return (
+    <a className="button" href={materialPdfUrl(id, version)} download title={m.downloadPdfHint}>
+      <Icon icon={FileDown} />
+      {m.downloadPdf}
+    </a>
   );
 }
 
@@ -131,6 +146,7 @@ export function MaterialReaderPage() {
         <Link className="button" to={version ? `/teaching/materials/${id}` : "/materials"}>
           {version ? m.backToMaterial : m.backToList}
         </Link>
+        {data.pdf && <PdfLink id={id} version={version} />}
       </nav>
       {data.preview && <p className="warn-note">{m.preview}</p>}
       <header className="reader-head">

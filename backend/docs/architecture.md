@@ -66,7 +66,7 @@ this too: Vite proxies `/api`, `/media` and (unless `DEV_LAN_IP` is set) `/admin
 | Sessions (login) | PostgreSQL | Django's database sessions |
 | Login throttle counts | Django's cache: in memory, per process | Production's 3 gunicorn workers count apart, so about 3× `DJANGO_LOGIN_THROTTLE_RATE` gets through. Must move to a shared cache (Redis) before going public (security #5) |
 | Figure files, materials' pictures | `MEDIA_ROOT` (folder) | Served only after the access check (a material's: `Material.objects.readable_by`) |
-| Decks and materials uploaded in the teacher's area | `INGEST_DATA_DIR` (folder) | The running app writes there too: the `.apkg` and its parsed JSON, then imports it (`content/decks.py`); a material's `.docx`, kept as uploaded (`materials/uploads/`, `materials/services.py`) |
+| Decks and materials uploaded in the teacher's area | `INGEST_DATA_DIR` (folder) | The running app writes there too: the `.apkg` and its parsed JSON, then imports it (`content/decks.py`); a material's `.docx` and its PDF, kept as uploaded (`materials/uploads/`, `materials/services.py`; a student's copy of the PDF is stamped per download, not stored) |
 | Source PDFs, paid decks, LLM outputs | `backend/data/` on the developer's machine | Not in git, not on the servers (except decks meant for production). Backed up separately (security #1) |
 
 ### Studying a card
@@ -206,7 +206,7 @@ flowchart LR
 | Django's static files (admin, API docs) | `runserver` serves them (debug on) | `collectstatic` when the image is built, served by nginx at `/static/` |
 | Django | `runserver`, debug on | gunicorn (`deploy/gunicorn.conf.py`): sync workers (3 in production, fewer on staging), a 120 s timeout since decks are parsed inside the request; `APP_ENV=staging` or `production` ([environments.md](environments.md)) |
 | Figures | Django sends the file | Django checks access, nginx sends the file from `/protected-media/`, which browsers can't ask for (`DJANGO_MEDIA_ACCEL_REDIRECT`, set by `deploy/compose.yml`; brand logos too; security #3) |
-| Uploads | Django checks the size | nginx `client_max_body_size` too: about 201 MB on the deck upload paths and the admin, 4 MB on the brand page's save (up to three 1 MB images), 2 MB elsewhere, so an oversized file is refused before Django reads it (security #4). nginx receives the whole upload before passing it on, so a slow client never holds a worker |
+| Uploads | Django checks the size | nginx `client_max_body_size` too: about 201 MB on the deck upload paths and the admin, about 101 MB on the material upload paths (a `.docx` and its PDF), 4 MB on the brand page's save (up to three 1 MB images), 2 MB elsewhere, so an oversized file is refused before Django reads it (security #4). nginx receives the whole upload before passing it on, so a slow client never holds a worker |
 | Content security policy | none | Set by nginx on the SPA's pages (`deploy/nginx/security-headers.inc.template`): only this origin (and `data:` images and fonts), plus `connect-src https://viacep.com.br`; the theme and brand script is a file (`public/boot.js`), not inline. Report-Only while it's tried on staging (security #2) |
 | Database | Postgres, superuser from `.env` | Postgres on the stack's internal network only. The app connects as its own user, which reads and writes rows and nothing else (`deploy/db/app-role.sql`, security #13); the owner's password is in `.env.<stack>.owner`, which the app never gets |
 | Database connections | Kept open between requests (`CONN_MAX_AGE`, 60 s) | Same |
