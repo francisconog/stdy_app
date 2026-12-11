@@ -47,6 +47,13 @@ erDiagram
     accounts_user ||--o{ accounts_education : "education"
     accounts_user ||--o{ accounts_targetexam : "preparing for"
     content_exam |o--o{ accounts_targetexam : "linked"
+    accounts_user ||--o{ materials_material : "owns"
+    materials_material ||--o{ materials_materialversion : "versions"
+    materials_material |o--o| materials_materialversion : "current"
+    materials_materialversion ||--o{ materials_chapter : "has"
+    materials_materialversion ||--o{ materials_materialimage : "pictures"
+    accounts_user ||--o{ materials_readingposition : "reading"
+    materials_material ||--o{ materials_readingposition : ""
 ```
 
 `audit_event` has no foreign keys (it keeps the username and ids as values), so it isn't drawn.
@@ -71,6 +78,12 @@ erDiagram
 | **Brands** | | |
 | `brands_brand` | per teacher | A teacher's look and host name: name, logo, palette; which decks its host lists |
 | `brands_brand_owners` | – | The teachers of each brand |
+| **Materials** | | |
+| `materials_material` | per teacher | A text a teacher wrote in Word: owner, title, status, license, the version students read |
+| `materials_materialversion` | per material | Each upload of its `.docx`: a preview waiting to be applied, or an applied version (the history) |
+| `materials_chapter` | per version | A chapter (a Heading 1 and what follows): title, Markdown text, words, sections |
+| `materials_materialimage` | per version | The pictures a version's chapters show |
+| `materials_readingposition` | per user | Where a user stopped in a material: a chapter and how far into it |
 | **Study (per user)** | | |
 | `study_fsrsprofile` | per user | FSRS settings: parameters, desired retention, maximum interval |
 | `study_studysession` | per user | A sitting (review session, mock exam, practice run) grouping attempts |
@@ -151,7 +164,7 @@ Created by the importer from `ingest/boards.py` (add public-exam boards there), 
 
 | column | type | notes |
 |---|---|---|
-| `slug` | varchar PK | `poscomp`, `gre_math` (same as the ingest source name and `data/<exam>/`) |
+| `slug` | varchar PK | `poscomp`, `gre_math` (same as the ingest source name and `data/<kind>/<exam>/`) |
 | `title` | varchar | `POSCOMP`, `GRE Mathematics` |
 | `language` | varchar | Language of the questions (`pt`, `en`); taxonomy names are shown in it |
 | `board_id` | FK → `content_examboard`, null | Who writes the exam (PROTECT): set by the importer from `ExamSource.board` (POSCOMP: SBC, GRE: ETS) unless changed in the admin |
@@ -479,8 +492,8 @@ The role (`accounts_user.role`) is the only thing to set on a user; `is_staff` /
 | role | can do |
 |---|---|
 | anonymous | `GET /api/health`, `GET /api/brand` (+ its logos, icon and manifest), `GET /api/auth/csrf`, `POST /api/auth/login`, the set-password link (`/api/auth/password-link`, `/api/auth/set-password`), and the admin's login page; nothing else |
-| `student` (default) | Studies the decks an active access grant opens (a teacher's catalog, or one deck); owns their study data |
-| `owner` (content owner) | Their own decks: upload, rename, publish/archive, view and edit cards, edit default explanations, give students their catalog at a level (teacher's area or admin) or one of their decks that isn't archived (admin), never revoke it, see aggregate statistics (from `TEACHING_MIN_STUDENTS` students who studied the deck: 5 in production, 1 elsewhere), edit their brand's name, logos, icon and colors (not its host or teachers); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
+| `student` (default) | Studies the decks an active access grant opens (a teacher's catalog, or one deck), and reads the teacher's materials from level 2 (below it, their titles, locked); owns their study data and reading positions |
+| `owner` (content owner) | Their own decks and materials (in the app only): upload, rename, publish/archive, view and edit cards, edit default explanations, give students their catalog at a level (teacher's area or admin) or one of their decks that isn't archived (admin), never revoke it, see aggregate statistics (from `TEACHING_MIN_STUDENTS` students who studied the deck: 5 in production, 1 elsewhere), edit their brand's name, logos, icon and colors (not its host or teachers); in the app's teacher area ("Professor(a)") or the admin, limited to their rows |
 | `admin` | Everything (superuser), including users, revoking access, and all content (also editing any question in the app) |
 
 Who sees which question (`Question.objects.visible_to`, the single gate for the API, media files and study
@@ -517,7 +530,7 @@ a deck without a grant.
 | `user_id` | FK → `accounts_user` | CASCADE; the student |
 | `edition_id` | FK → `content_examedition`, null | PROTECT; one deck, at level 1 (flashcards) only, or null for a catalog |
 | `teacher_id` | FK → `accounts_user`, null | PROTECT; a subscription to this teacher's catalog (every deck they own), or null for one deck. Only content owners have a catalog (checked in the admin's form) |
-| `level` | smallint | 1 flashcards, 2 adds materials, 3 adds study schedules (both to come; today every level opens the decks only). 1 for a deck's grant. An upgrade is a new grant at the higher level: the highest active one counts |
+| `level` | smallint | 1 flashcards, 2 adds materials, 3 adds study schedules (to come; today it opens what level 2 does). 1 for a deck's grant. An upgrade is a new grant at the higher level: the highest active one counts |
 | `source` | varchar | `manual` (given by hand), `testing` (admins only, outside production: also shows private content, for test accounts); payments will add theirs |
 | `granted_by_id` | FK → `accounts_user`, null | Who gave it |
 | `created_at` | timestamp | |
@@ -541,8 +554,90 @@ nothing changes until the owner applies it. Applying numbers it; cancelling dele
 | `uploaded_by_id` | FK → `accounts_user`, null | SET NULL |
 | `uploaded_at`, `applied_at` | timestamp | |
 | `based_on` | smallint, null | The deck's latest version when previewed: applying is refused if another one was applied since |
-| `package` | varchar | The `.apkg`, relative to `INGEST_DATA_DIR` (`anki_cards/packages/<random>.apkg`): kept, downloadable by the deck's owner. Empty for the version 1 recorded for decks uploaded before the history existed (migration 0010) |
+| `package` | varchar | The `.apkg`, relative to `INGEST_DATA_DIR` (`flashcards/anki_cards/packages/<random>.apkg`): kept, downloadable by the deck's owner. Empty for the version 1 recorded for decks uploaded before the history existed (migration 0010) |
 | `changes` | json | `{"counts": {unchanged, updated, answer_changed, new, removed}, "overwritten_edits": n, "cards": {kind: [{number, uid, excerpt}]}, "warnings": [...]}`; cards are matched by uid (the number follows the Anki note). Updated: statement, explanation or figures changed, same answer; answer changed: the answer or annulment; new: also cards back after a version removed them. The card lists (at most 200 per kind) are kept only while it's a preview; warnings (at most 20) stay |
+
+## Materials
+
+Texts a teacher writes in Word (`materials/`), read in the app chapter by chapter. Who reads what
+(`Material.objects.readable_by`, the single gate for the API and the pictures; fails closed):
+
+- logged out or deactivated: nothing;
+- admins: everything;
+- the owner: their own, drafts and previews included;
+- anyone else: a published material (`published_at` set: publishing can't be undone) whose license is shareable,
+  of a teacher whose catalog they have through an active grant at level 2 or above. At level 1 the material is
+  listed with a lock (`listed_to`), and reading it answers 403; a material that isn't listed answers 404. A deck's
+  grant (one deck) opens no material, and neither does a `testing` grant.
+
+A preview (`?version=`) is for the owner and admins only. On a brand's host the list keeps to that brand's
+teachers' materials (`in_brand`). A new version reaches students only once applied: they keep reading the current
+one until then, and their place follows the chapters by key (a chapter that's gone counts as the first).
+
+### `materials_material`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `owner_id` | FK → `accounts_user` | PROTECT; the teacher |
+| `title` | varchar | From the upload (the file's name when none is given); renamed in the teacher's area |
+| `status` | varchar | `draft` (only its owner sees it) or `published` |
+| `license` | varchar | As a deck's (above); an upload is created `sellable` (the uploader declares they hold the rights). Admins change it in the admin |
+| `current_id` | FK → `materials_materialversion`, null | SET NULL; the version students read |
+| `created_at`, `published_at` | timestamp | `published_at`: set when first published |
+
+### `materials_materialversion`
+
+One upload of a material's `.docx` (`materials/services.py`). The first is applied at once; later ones are a
+preview (`pending`) until the owner applies them. Cancelling deletes the row, its pictures and its file; a new
+preview replaces an older one.
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `material_id` | FK → `materials_material` | CASCADE |
+| `number` | smallint, null | 1, 2, …, given when applied; unique per material. Null for a preview |
+| `status` | varchar | `pending` or `applied` |
+| `uploaded_by_id` | FK → `accounts_user`, null | SET NULL |
+| `uploaded_at`, `applied_at` | timestamp | |
+| `based_on` | smallint, null | The current version's number when previewed: applying is refused if another one was applied since |
+| `document` | varchar | The `.docx`, relative to `INGEST_DATA_DIR` (`materials/uploads/<random>.docx`): kept, downloadable by the owner |
+| `words` | integer | |
+| `changes` | json | `{"counts": {unchanged, changed, new, removed}, "chapters": {changed, new, removed: [titles]}}`, chapters matched by key |
+| `warnings` | json | What the conversion left out (the cover, pictures in formats browsers don't show) |
+
+### `materials_chapter`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `version_id` | FK → `materials_materialversion` | CASCADE |
+| `position` | smallint | Order in the version |
+| `key` | varchar | From the title, unique in the version: reading positions follow it across versions |
+| `title`, `body` | varchar / text | `body`: Markdown; pictures as `img/<name>`, turned into URLs when served |
+| `words` | integer | Letters-only words, for the reading time |
+| `headings` | json | Its Heading 2 titles |
+
+### `materials_materialimage`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `version_id` | FK → `materials_materialversion` | CASCADE |
+| `name` | varchar | As linked in the chapters; unique in the version |
+| `file` | varchar | Under `MEDIA_ROOT` (`materials/<material>/<version>/<name>`); served by `content/views.py` to those who may read the material |
+| `digest` | varchar | Part of its hash, added to its URL so a changed picture isn't cached |
+
+### `materials_readingposition`
+
+| column | type | notes |
+|---|---|---|
+| `id` | bigint PK | |
+| `user_id` | FK → `accounts_user` | CASCADE |
+| `material_id` | FK → `materials_material` | CASCADE; unique with the user |
+| `chapter` | varchar | The chapter's key |
+| `fraction` | float | How far into the chapter, 0 to 1 |
+| `updated_at` | timestamp | The list puts the material read last first |
 
 ## Users and personal data
 
@@ -620,9 +715,9 @@ All days are the user's days (`accounts_profile.time_zone`).
 | file | becomes |
 |---|---|
 | `data/taxonomy.yaml` | `content_field`, `content_course`, `content_subject`, `content_subject_requires` |
-| `data/<exam>/exams/<edition>.json` | `content_exam`, `content_examedition`, `content_question` |
-| `data/<exam>/media/<edition>/*.png` | `content_figure` + files in `MEDIA_ROOT` |
-| `data/<exam>/labels/<edition>.json` | `content_label`, `content_label_secondary_subjects` |
+| `data/<kind>/<exam>/exams/<edition>.json` | `content_exam`, `content_examedition`, `content_question` |
+| `data/<kind>/<exam>/media/<edition>/*.png` | `content_figure` + files in `MEDIA_ROOT` |
+| `data/<kind>/<exam>/labels/<edition>.json` | `content_label`, `content_label_secondary_subjects` |
 
 Re-running it is safe: rows are upserted by their stable ids (subject id, exam slug, edition, question
 `uid`) and no subject, edition, question or label is deleted (a question's figures and the prerequisite and

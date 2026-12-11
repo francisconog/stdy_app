@@ -51,7 +51,7 @@ def test_poscomp_v1_subjects_unchanged(tax):
 
 
 def test_gold_labels_use_existing_subjects(tax):
-    for gold in DEFAULT_DATA_DIR.glob("*/gold/*.json"):
+    for gold in DEFAULT_DATA_DIR.glob("*/*/gold/*.json"):
         for label in json.loads(gold.read_text(encoding="utf-8"))["labels"]:
             for sid in [label["subject"], *label["secondary_subjects"]]:
                 assert sid in tax.subjects, (gold.name, label["question"], sid)

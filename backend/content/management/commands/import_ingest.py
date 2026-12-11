@@ -76,7 +76,8 @@ class Command(BaseCommand):
                 if not skip_taxonomy:
                     self.import_taxonomy(data_dir / "taxonomy.yaml")
                 for name in exam or sources.SOURCES:
-                    self.import_exam(sources.get(name), Paths(name, data_dir), wanted)
+                    source = sources.get(name)
+                    self.import_exam(source, source.paths(data_dir), wanted)
                 if dry_run:
                     raise DryRun
         except DryRun:

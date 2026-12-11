@@ -3,7 +3,7 @@ import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
-from ingest.paths import Paths
+from ingest.paths import EXAMS, FLASHCARDS, Paths
 
 
 @dataclass
@@ -52,7 +52,7 @@ class ExtractOptions:
 
 
 class ExamSource(ABC):
-    name: str  # folder under data/, CLI --exam value: "poscomp"
+    name: str  # folder under data/<kind>/, CLI --exam value: "poscomp"
     title: str  # shown in prompts and reports: "POSCOMP"
     labeling: LabelingContext
     rights: Rights
@@ -68,8 +68,13 @@ class ExamSource(ABC):
         merged = {**vars(self.rights), **(paths.exam_config(edition).get("rights") or {})}
         return vars(Rights(**merged))
 
+    @property
+    def kind(self) -> str:
+        """The folder under data/ holding this source: flashcards for decks, exams for the rest."""
+        return FLASHCARDS if self.item_type == "flashcard" else EXAMS
+
     def paths(self, root=None) -> Paths:
-        return Paths(self.name, root) if root else Paths(self.name)
+        return Paths(self.name, root, self.kind) if root else Paths(self.name, kind=self.kind)
 
     def editions(self, paths: Paths) -> list[str]:
         return paths.editions()

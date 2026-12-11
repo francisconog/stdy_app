@@ -1,7 +1,7 @@
-import { GraduationCap, House } from "lucide-react";
+import { BookOpen, GraduationCap, House } from "lucide-react";
 import { useEffect } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router";
-import { useBrand, useEnvironment, useMe, useOutboxSync, useSyncTimeZone } from "../api/hooks";
+import { useBrand, useEnvironment, useMaterials, useMe, useOutboxSync, useSyncTimeZone } from "../api/hooks";
 import { BrandLogo, useBrandName } from "../lib/brand";
 import { useT } from "../lib/lang";
 import { SECTIONS, useAvailableSections } from "../lib/sections";
@@ -41,6 +41,7 @@ export function Layout() {
   const brandName = useBrandName();
   const hasLogo = !!useBrand().data?.logo_url;
   const sections = useAvailableSections() ?? [];
+  const hasMaterials = (useMaterials(!!me).data?.length ?? 0) > 0; // listed, locked or not
   const t = useT();
   useSyncTimeZone(!!me);
   useOutboxSync(me?.id ?? null); // answers given without the connection
@@ -62,6 +63,12 @@ export function Layout() {
               {t.nav[SECTIONS[s].label]}
             </NavLink>
           ))}
+          {hasMaterials && (
+            <NavLink to="/materials">
+              <Icon icon={BookOpen} />
+              {t.nav.materials}
+            </NavLink>
+          )}
           {(me?.role === "owner" || me?.role === "admin") && (
             <NavLink to="/teaching">
               <Icon icon={GraduationCap} />

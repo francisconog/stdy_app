@@ -27,6 +27,11 @@ export const keys = {
   palette: (c: BrandColors) => ["teaching", "palette", c.accent, c.accent_dark, c.topbar] as const,
   teachingStats: (deck: number) => ["teaching", deck, "stats"] as const,
   teachingVersions: (deck: number) => ["teaching", deck, "versions"] as const,
+  materials: ["materials"] as const,
+  material: (id: number, version?: number) => ["materials", id, version ?? "current"] as const,
+  chapter: (id: number, key: string, version?: number) => ["materials", id, version ?? "current", key] as const,
+  teachingMaterials: ["teaching", "materials"] as const,
+  materialVersions: (id: number) => ["teaching", "materials", id, "versions"] as const,
 };
 
 export type BrandColors = Schemas["TeachingPaletteIn"];
@@ -710,3 +715,150 @@ export function useDeckStats(deck: number) {
     queryFn: () => unwrap(api.GET("/api/teaching/decks/{deck_id}/stats", { params: { path: { deck_id: deck } } })),
   });
 }
+
+// --- materials ----------------------------------------------------------------------------------------------
+/** The materials the user may see (locked below level 2), most recently read first. */
+export function useMaterials(enabled = true) {
+  return useQuery({ queryKey: keys.materials, queryFn: () => unwrap(api.GET("/api/materials")), enabled });
+}
+
+/** A material's chapters and where the user stopped; `version`: a preview, for its owner. */
+export function useMaterial(id: number, version?: number) {
+  return useQuery({
+    queryKey: keys.material(id, version),
+    queryFn: () =>
+      unwrap(api.GET("/api/materials/{material_id}", { params: { path: { material_id: id }, query: { version } } })),
+    retry: false,
+  });
+}
+
+/** One chapter's text (Markdown). */
+export function useChapter(id: number, key: string | undefined, version?: number) {
+  return useQuery({
+    queryKey: keys.chapter(id, key ?? "", version),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/materials/{material_id}/chapters/{key}", {
+          params: { path: { material_id: id, key: key ?? "" }, query: { version } },
+        }),
+      ),
+    enabled: !!key,
+    retry: false,
+  });
+}
+
+/** Keep where the student stopped; the list (and Home's "Continue reading") shows it. */
+export function useSavePosition(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["MaterialPosition"]) =>
+      unwrap(api.PUT("/api/materials/{material_id}/position", { params: { path: { material_id: id } }, body })),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.materials, exact: true });
+      client.invalidateQueries({ queryKey: keys.material(id), exact: true });
+    },
+  });
+}
+
+/** The teacher's materials (admins: every one). */
+export function useTeachingMaterials() {
+  return useQuery({ queryKey: keys.teachingMaterials, queryFn: () => unwrap(api.GET("/api/teaching/materials")) });
+}
+
+export type MaterialUpload = { file: File; title?: string; rights: boolean };
+
+function materialForm({ file, title, rights }: MaterialUpload): FormData {
+  const form = new FormData();
+  form.append("file", file);
+  if (title) form.append("title", title);
+  form.append("rights", String(rights));
+  return form;
+}
+
+/** Upload a Word document as a new material (a draft). */
+export function useUploadMaterial() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (upload: MaterialUpload) =>
+      unwrap(
+        api.POST("/api/teaching/materials", { body: upload as never, bodySerializer: () => materialForm(upload) }),
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.teachingMaterials });
+      client.invalidateQueries({ queryKey: keys.materials });
+    },
+  });
+}
+
+/** Rename a material, or publish it (for good: students keep what they were given). */
+export function useUpdateMaterial(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["TeachingMaterialIn"]) =>
+      unwrap(api.PATCH("/api/teaching/materials/{material_id}", { params: { path: { material_id: id } }, body })),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.teachingMaterials });
+      client.invalidateQueries({ queryKey: keys.materials });
+    },
+  });
+}
+
+/** A material's versions, newest first; a preview not applied yet comes first. */
+export function useMaterialVersions(id: number) {
+  return useQuery({
+    queryKey: keys.materialVersions(id),
+    queryFn: () =>
+      unwrap(api.GET("/api/teaching/materials/{material_id}/versions", { params: { path: { material_id: id } } })),
+  });
+}
+
+/** Upload a new version of a material: a preview of what it changes, until it is applied. */
+export function useUploadMaterialVersion(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (upload: MaterialUpload) =>
+      unwrap(
+        api.POST("/api/teaching/materials/{material_id}/versions", {
+          params: { path: { material_id: id } },
+          body: upload as never,
+          bodySerializer: () => materialForm(upload),
+        }),
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.teachingMaterials }),
+  });
+}
+
+/** Apply a previewed version: students read it from now on. */
+export function useApplyMaterialVersion(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (version: number) =>
+      unwrap(
+        api.POST("/api/teaching/materials/{material_id}/versions/{version_id}/apply", {
+          params: { path: { material_id: id, version_id: version } },
+        }),
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.teachingMaterials });
+      client.invalidateQueries({ queryKey: keys.materials });
+    },
+  });
+}
+
+/** Drop a preview that wasn't applied. */
+export function useCancelMaterialVersion(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (version: number) =>
+      unwrap(
+        api.DELETE("/api/teaching/materials/{material_id}/versions/{version_id}", {
+          params: { path: { material_id: id, version_id: version } },
+        }),
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.teachingMaterials }),
+  });
+}
+
+/** Where a version's .docx downloads from (a plain link: the session cookie goes with it). */
+export const materialDocumentUrl = (id: number, version: number) =>
+  `/api/teaching/materials/${id}/versions/${version}/document`;

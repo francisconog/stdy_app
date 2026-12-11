@@ -1,7 +1,7 @@
 # Adding a new exam (or set of questions)
 
 Runbook for extending the ingestion pipeline to a new exam family, written for an agent or developer who
-starts without context. The user has put the source files in `backend/data/<exam>/`. Follow the steps in
+starts without context. The user has put the source files in `backend/data/exams/<exam>/`. Follow the steps in
 order; stop and ask the user at every **Ask** below.
 
 **Scope: you extend the pipeline; the user runs it.** You write the code (a new source), extend the taxonomy,
@@ -30,7 +30,7 @@ reference implementations: `ingest/sources/poscomp/` (text PDFs, many layouts, 2
   re-extract POSCOMP/GRE into a scratch copy and diff against the current outputs (see [step 9](#9-tests-and-verification)).
   Prefer adding exam-specific logic to the new source package.
 - **Don't run the pipeline on the real data; the user does.** Don't call paid models at all (`extract --llm`,
-  `extract --fix-equations`, `label`; no `OPENROUTER_API_KEY` needed), don't write into `backend/data/<exam>/`
+  `extract --fix-equations`, `label`; no `OPENROUTER_API_KEY` needed), don't write into `backend/data/exams/<exam>/`
   (no extracted markdown, answer keys, `exams/`, `labels/`, `media/`), and don't run `label`, `review` or
   `manage.py import_ingest`. Free development runs go into a **scratch copy** of the data with
   `python -m ingest --data-dir <scratch> ...`; paid paths are tested with a stub instead of the model.
@@ -55,8 +55,8 @@ No API key is needed: you never call the models. Set `INGEST_EXAM=<exam>` to avo
 
 Two command-line tools are involved, and only the first is yours to run:
 
-- `python -m ingest <step>`: the pipeline (`extract`, `parse`, `label`, ...). It reads `data/<exam>/raw/` and
-  writes files under `data/<exam>/` (`exams/`, `labels/`, `media/`); it never touches the database.
+- `python -m ingest <step>`: the pipeline (`extract`, `parse`, `label`, ...). It reads `data/exams/<exam>/raw/` and
+  writes files under `data/exams/<exam>/` (`exams/`, `labels/`, `media/`); it never touches the database.
 - `python manage.py import_ingest`: the last step, run by the user. `manage.py` is Django's command-line entry
   point; `runserver` is only one of its commands, and `import_ingest` is this project's own
   (`content/management/commands/import_ingest.py`). It loads the pipeline's files into the app's database:
@@ -71,7 +71,7 @@ A scratch copy for development runs (outputs land there, never in `backend/data/
 
 ```bash
 SCRATCH=$(mktemp -d)                      # or your session's scratch directory
-mkdir -p $SCRATCH/<exam> && cp -r data/<exam>/raw $SCRATCH/<exam>/ && cp data/taxonomy.yaml $SCRATCH/
+mkdir -p $SCRATCH/exams/<exam> && cp -r data/exams/<exam>/raw $SCRATCH/exams/<exam>/ && cp data/taxonomy.yaml $SCRATCH/
 python -m ingest --data-dir $SCRATCH extract --exam <exam> --all   # free paths only (no --llm)
 python -m ingest --data-dir $SCRATCH parse   --exam <exam> --all
 ```
@@ -81,14 +81,14 @@ python -m ingest --data-dir $SCRATCH parse   --exam <exam> --all
 Expected layout (one folder per edition: a year, a form, a booklet set):
 
 ```
-backend/data/<exam>/raw/<edition>/
+backend/data/exams/<exam>/raw/<edition>/
   <questions>.pdf        # booklet(s)
   <answer key>.pdf       # or .json/.csv if the user has it in another form
   exam.yaml              # optional per-edition overrides (created as needed)
 ```
 
-If the user dropped files directly in `backend/data/<exam>/`, propose this layout and move them only after
-the user agrees (moving the input files is the one change you make inside `backend/data/<exam>/`). `<exam>` is a short lowercase id (`enade_cc`, `anpec`): it becomes the CLI `--exam`, the folder
+If the user dropped files directly in `backend/data/exams/<exam>/`, propose this layout and move them only after
+the user agrees (moving the input files is the one change you make inside `backend/data/exams/<exam>/`). `<exam>` is a short lowercase id (`enade_cc`, `anpec`): it becomes the CLI `--exam`, the folder
 name, and the prefix of every question uid (`<exam>-<edition>-<NN>`), so it can't change later.
 
 **Ask** (unless obvious from the files):
@@ -107,7 +107,7 @@ Find out what kind of PDF each file is before choosing how to extract it. A quic
 
 ```python
 import pymupdf, glob
-for f in sorted(glob.glob("data/<exam>/raw/*/*.pdf")):
+for f in sorted(glob.glob("data/exams/<exam>/raw/*/*.pdf")):
     d = pymupdf.open(f); t = "".join(p.get_text() for p in d)
     imgs = sum(len(p.get_images()) for p in d)
     print(f, "pages", len(d), "chars", len(t), "images", imgs, "chars/page", len(t) // max(len(d), 1))
@@ -279,7 +279,7 @@ python -m ingest validate-taxonomy --exam <exam>
 python -m ingest extract --exam <exam> --all [--llm] [--fix-equations]   # <why these flags>
 python -m ingest parse   --exam <exam> --all          # expected warnings: <list, or "none">
 python -m ingest label   --exam <exam> --all --model z-ai/glm-5.3-flash
-python -m ingest review  --exam <exam> --all          # writes data/<exam>/review/<edition>.md
+python -m ingest review  --exam <exam> --all          # writes data/exams/<exam>/review/<edition>.md
 python manage.py import_ingest --exam <exam> --owner <username>   # into the app's database (--dry-run to preview)
 python manage.py grant_access --user teste --exam <exam> --testing  # optional: let the test account see it
 ```

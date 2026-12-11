@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 22:05+0000\n"
+"POT-Creation-Date: 2026-12-10 22:50+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -348,6 +348,58 @@ msgstr "Uma versão aplicada fica no histórico do baralho."
 msgid "Home"
 msgstr "Início"
 
+msgid "Ask your teacher for access to their materials."
+msgstr "Peça acesso à professora."
+
+msgid "Not found."
+msgstr "Não encontrado."
+
+msgid "This chapter isn't in the material any more."
+msgstr "Este capítulo não está mais no material."
+
+msgid "Only teachers have materials to manage."
+msgstr "Só professores têm materiais para gerenciar."
+
+msgid "Confirm that you hold the rights to publish this material."
+msgstr "Confirme que você tem os direitos para publicar este material."
+
+msgid "This version's file wasn't kept."
+msgstr "O arquivo desta versão não foi guardado."
+
+msgid "This is not a Word document (.docx): save it as .docx in Word."
+msgstr "Este não é um documento do Word (.docx): salve-o como .docx no Word."
+
+msgid "The document has too many parts."
+msgstr "O documento tem partes demais."
+
+#, python-format
+msgid "The document unpacks to more than %(mb)d MB."
+msgstr "O documento descompactado passa de %(mb)d MB."
+
+msgid "The document has a suspiciously compressed part."
+msgstr "O documento tem uma parte com compressão suspeita."
+
+msgid ""
+"No chapters found: give each chapter's title Word's \"Heading 1\" style."
+msgstr "Nenhum capítulo encontrado: aplique ao título de cada capítulo o estilo \"Título 1\" do Word."
+
+#, python-format
+msgid ""
+"%(n)d paragraphs or tables before the first chapter (the cover) were left "
+"out."
+msgstr "%(n)d parágrafos ou tabelas antes do primeiro capítulo (a capa) ficaram de fora."
+
+#, python-format
+msgid ""
+"%(n)d images in a format browsers don't show were left out: use PNG or JPEG."
+msgstr "%(n)d imagens num formato que os navegadores não mostram ficaram de fora: use PNG ou JPEG."
+
+msgid "Upload a Word document (.docx)."
+msgstr "Envie um documento do Word (.docx)."
+
+msgid "Only a preview can be dropped: applied versions stay in the history."
+msgstr "Só uma prévia pode ser descartada: versões aplicadas ficam no histórico."
+
 msgid "This answer id was already used for another question."
 msgstr "Esta identificação de resposta já foi usada em outra questão."
 
@@ -366,9 +418,6 @@ msgstr "Só professores têm baralhos para gerenciar."
 
 msgid "Confirm that you hold the rights to publish this deck."
 msgstr "Confirme que você tem os direitos para publicar este baralho."
-
-msgid "This version's file wasn't kept."
-msgstr "O arquivo desta versão não foi guardado."
 
 msgid "Only a deck owner has a catalog: admins give access in the admin."
 msgstr ""

@@ -41,6 +41,7 @@ friends; **Medium** = fix before going public / taking payments; **Low** = good 
 | Brute-force login | Throttled per IP | Medium (see to-do) |
 | XSS (Markdown, figures) | In place | Low |
 | File upload (decks) | Validated | Low-Medium |
+| File upload (materials, `.docx`) | Validated, no external entities, limits before parsing | Low-Medium |
 | Network exposure (dev stack) | Fixed: localhost only (the app on the local network with `DEV_LAN_IP`) | Low |
 | API schema/docs exposure | Admins only | Low |
 | Licensing (copyrighted content) | Fails closed | Low |
@@ -137,7 +138,11 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
   stack's nginx serves `MEDIA_ROOT` only under that internal prefix (`internal;`, `deploy/nginx/default.conf.template`),
   so files are still checked by Django but sent by nginx; a browser asking for `/protected-media/` gets a 404.
   Never expose `MEDIA_ROOT` directly.
-- **Tests**: `test_media_needs_access_to_its_question`.
+- **Materials' pictures** (`materials/…` under `MEDIA_ROOT`) take the same route: served only when the path is
+  stored on a `MaterialImage` of a material the user may read (`Material.objects.readable_by`: level 2 of the
+  teacher's catalog, the owner or an admin), else 404. A level-1 student, who sees the title locked, gets no
+  picture.
+- **Tests**: `test_media_needs_access_to_its_question`, `test_reading_a_chapter_and_keeping_the_position`.
 
 ### Admin: roles, IDOR and privilege: Low
 
@@ -232,6 +237,9 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 - Anki HTML is converted to Markdown at import (`ingest/sources/anki_cards/apkg.py`), keeping only those three
   tags (colors, highlights, underlines).
 - Figures: served with a sandboxing CSP (see media).
+- Materials: the `.docx` is turned into the same Markdown (`materials/convert.py` through Anki's
+  `html_to_markdown`): only those three tags come out, links only when external `http(s)` ones, pictures only as
+  files we name. The reader renders it with the same `<Markdown>`.
 
 ### File uploads (decks): Low-Medium
 
@@ -241,7 +249,7 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 - `.apkg` only; at most 200 MB; it must be a zip; at most 50,000 files, 1 GB unpacked, and no file expanding
   more than 200× (zip bombs): checked **before** anything parses it (`check_package`).
 - The file is stored as `raw/<edition>/deck.apkg`, a name we choose; the edition id comes from the title
-  through `slugify`. Every upload is also kept as `anki_cards/packages/<random>.apkg` under `INGEST_DATA_DIR`
+  through `slugify`. Every upload is also kept as `flashcards/anki_cards/packages/<random>.apkg` under `INGEST_DATA_DIR`
   (a deck's history): outside `MEDIA_ROOT`, so never served as a media file, only through the version download
   for the deck's owner and admins. A preview parses the package in a temporary folder. Media names inside the deck are sanitized (`safe_name`), so they can't escape their
   folder.
@@ -252,6 +260,26 @@ An IDOR (insecure direct object reference) is reaching someone else's object by 
 - **Tests**: `test_owner_uploads_a_deck` (including another owner's deck as target and the rights box),
   `test_upload_rejects_bad_files`, `test_uploading_through_the_api`,
   `test_a_new_version_is_previewed_then_applied_and_kept`.
+
+### File uploads (materials): Low-Medium
+
+`materials/services.py`, through the teacher's area (`/api/teaching/materials`, `.../versions`), owners and
+admins only:
+
+- `.docx` only; at most 50 MB; it must be a zip; at most 5,000 files, 300 MB unpacked, and no file expanding more
+  than 200×: checked **before** anything is read (`convert.check`).
+- Its XML is parsed by the standard library with a DOCTYPE or entity declaration refused (no billion laughs, no
+  external entities).
+- Pictures are opened with Pillow (`verify`) and kept only as PNG, JPEG, GIF or WebP, under names we choose; the
+  others (EMF, WMF, …) are left out with a warning. They are stored under `MEDIA_ROOT/materials/<material>/<version>/`
+  and served as above.
+- The upload is kept as `materials/uploads/<random>.docx` under `INGEST_DATA_DIR`: outside `MEDIA_ROOT`, never
+  served as a media file, only through the version download for the owner and admins.
+- The uploader must confirm they hold the rights. A new material is a draft (its owner only) until published;
+  a new version is a preview, read only by its owner and admins (`?version=`), until applied. Residual risk:
+  parsing runs in the web process; uploads come from trusted owners only.
+- **Tests**: `test_what_is_refused`, `test_a_bomb_is_refused_before_reading`,
+  `test_teachers_upload_and_manage_their_own`, `test_a_new_version_is_previewed_then_applied`.
 
 ### Brand logos and icons: Low
 

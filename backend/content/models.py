@@ -318,7 +318,7 @@ class AccessGrantQuerySet(models.QuerySet):
 class AccessGrant(models.Model):
     """A student's access, to one of two things (exactly one, a database constraint):
     - a teacher's catalog at a level (a subscription): every deck the teacher owns, decks published later
-      included; level 2 adds the teacher's materials and level 3 their study schedules (both to come). Payments
+      included; level 2 adds the teacher's materials (materials/) and level 3 their study schedules (to come). Payments
       create these, and teachers and admins give them by hand;
     - one deck, flashcards only (level 1): testing access, a gift.
     Given by an admin or by the teacher (owners can't revoke: only admins can); later, by payments (`expires_at`

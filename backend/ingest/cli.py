@@ -45,7 +45,7 @@ def context(args):
 
 def cmd_exams(args) -> None:
     for name, src in sources.SOURCES.items():
-        p = Paths(name, args.data_dir)
+        p = src.paths(args.data_dir)
         print(f"{name}: {src.title} — {len(src.editions(p))} edition(s) in {p.exam_dir / 'raw'}; "
               f"rights: {src.rights.status} ({src.rights.holder})")
 
@@ -198,7 +198,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--workers", type=int, default=4, help="parallel requests (default 4)")
 
     p = command("evaluate", cmd_evaluate, "compare labels/<edition>.json with gold/labels_<edition>.json")
-    p.add_argument("--gold", type=Path, help="default: data/<exam>/gold/labels_<edition>.json")
+    p.add_argument("--gold", type=Path, help="default: data/<kind>/<exam>/gold/labels_<edition>.json")
     p.add_argument("--out", type=Path, help="also write the report to this file")
 
     command("review", cmd_review, "write review/<edition>.md")
@@ -219,7 +219,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     if args.exam:
         args.source = sources.get(args.exam)
-        args.paths = Paths(args.exam, args.data_dir)
+        args.paths = args.source.paths(args.data_dir)
     try:
         args.func(args)
     except TaxonomyError as e:

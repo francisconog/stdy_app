@@ -8,7 +8,7 @@ import pytest
 
 from ingest.paths import DEFAULT_DATA_DIR
 
-POSCOMP_2026 = "poscomp/exams/2026.json"  # imported by the app tests as their content
+POSCOMP_2026 = "exams/poscomp/exams/2026.json"  # imported by the app tests as their content
 
 
 def missing(*paths: str) -> list[str]:

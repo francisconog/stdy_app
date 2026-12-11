@@ -60,13 +60,13 @@ this too: Vite proxies `/api`, `/media` and (unless `DEV_LAN_IP` is set) `/admin
 
 | State | Stored in | Notes |
 |---|---|---|
-| Content (exams, editions, questions, labels, explanations) | PostgreSQL | Loaded by `import_ingest`; edits made in the app are kept on re-import |
+| Content (exams, editions, questions, labels, explanations; materials: chapters as Markdown, reading positions) | PostgreSQL | Loaded by `import_ingest`; edits made in the app are kept on re-import |
 | Users, roles, access grants | PostgreSQL | `Question.objects.visible_to(user)` is the single access check: API, figures and study sessions all go through it ([security.md](security.md)) |
 | Study progress (answers, question records, FSRS cards, review log) | PostgreSQL | Read and written directly on every card; see [Performance](#performance) |
 | Sessions (login) | PostgreSQL | Django's database sessions |
 | Login throttle counts | Django's cache: in memory, per process | Production's 3 gunicorn workers count apart, so about 3× `DJANGO_LOGIN_THROTTLE_RATE` gets through. Must move to a shared cache (Redis) before going public (security #5) |
-| Figure files | `MEDIA_ROOT` (folder) | Served only after the access check |
-| Decks uploaded in the teacher's area | `INGEST_DATA_DIR` (folder) | The running app writes there too: the `.apkg` and its parsed JSON, then imports it (`content/decks.py`) |
+| Figure files, materials' pictures | `MEDIA_ROOT` (folder) | Served only after the access check (a material's: `Material.objects.readable_by`) |
+| Decks and materials uploaded in the teacher's area | `INGEST_DATA_DIR` (folder) | The running app writes there too: the `.apkg` and its parsed JSON, then imports it (`content/decks.py`); a material's `.docx`, kept as uploaded (`materials/uploads/`, `materials/services.py`) |
 | Source PDFs, paid decks, LLM outputs | `backend/data/` on the developer's machine | Not in git, not on the servers (except decks meant for production). Backed up separately (security #1) |
 
 ### Studying a card

@@ -5,6 +5,8 @@ A study app for exam questions and flashcards, scheduled with spaced repetition 
 - **Exams:** POSCOMP (2002–2026, Portuguese) and GRE Mathematics (English). Questions are labeled by subject
   and scheduled per subject.
 - **Flashcards:** Anki decks (`.apkg`), scheduled card by card like Anki.
+- **Materials:** texts teachers write in Word (`.docx`), read in the app chapter by chapter, where the student
+  stopped kept.
 
 The project has three parts:
 
@@ -12,7 +14,7 @@ The project has three parts:
 |---|---|---|
 | `backend/ingest/` | Pipeline: exam PDFs / Anki decks → structured questions (`exams/<edition>.json`) → subject labels | [backend/ingest/README.md](backend/ingest/README.md) |
 | `backend/` | Django + Django Ninja API + Postgres: content, roles and access, study data, admin | [backend/README.md](backend/README.md) |
-| `frontend/` | React + Vite + TanStack Query: the home page (stats), the Exams and Flashcards sections, question pages, study sessions, the account page, the teacher's area (Professor(a)) | [frontend/README.md](frontend/README.md) |
+| `frontend/` | React + Vite + TanStack Query: the home page (stats), the Exams and Flashcards sections, question pages, study sessions, the materials reader, the account page, the teacher's area (Professor(a)) | [frontend/README.md](frontend/README.md) |
 
 ## Quick start
 
@@ -54,7 +56,8 @@ Wi-Fi, set `DEV_LAN_IP` in `.env` to this machine's address.
 
 ## Content and git
 
-`backend/data/` (exam PDFs, pipeline outputs, Anki decks) is not in git: it holds copyrighted and paid
+`backend/data/` (exam PDFs, pipeline outputs, Anki decks, teaching materials; one folder per kind: `exams/`,
+`flashcards/`, `materials/`, `schedules/`) is not in git: it holds copyrighted and paid
 material. Only `taxonomy.yaml` and `LABELING_PIPELINE.md` are tracked. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml),
 on every push) runs without it: tests that read it are skipped there, naming the missing path, and run on the
 machine that has the data. Copyrighted or rights-unknown content

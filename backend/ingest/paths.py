@@ -1,4 +1,7 @@
-"""Data folder layout: data/taxonomy.yaml (shared) and data/<exam>/{raw/<edition>/, exams/, labels/, gold/, media/, ...}."""
+"""Data folder layout: data/taxonomy.yaml (shared), then one folder per kind of content and one per source in it:
+data/<kind>/<source>/{raw/<edition>/, exams/, labels/, gold/, media/, ...}. The pipeline's kinds are exams (exam
+booklets: poscomp, gre_math, custom exams) and flashcards (decks: anki_cards); data/materials/ and data/schedules/
+hold the teachers' texts and study schedules."""
 import argparse
 import json
 from dataclasses import dataclass
@@ -7,16 +10,19 @@ from pathlib import Path
 import yaml
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+EXAMS = "exams"  # sources of exam questions
+FLASHCARDS = "flashcards"  # sources of flashcard decks
 
 
 @dataclass(frozen=True)
 class Paths:
     exam_name: str
     root: Path = DEFAULT_DATA_DIR
+    kind: str = EXAMS  # the source's folder under data/ (ExamSource.kind)
 
     @property
     def exam_dir(self) -> Path:
-        return self.root / self.exam_name
+        return self.root / self.kind / self.exam_name
 
     @property
     def taxonomy(self) -> Path:

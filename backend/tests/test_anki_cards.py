@@ -12,7 +12,7 @@ import pytest
 from ingest import sources
 from ingest.core.label import Context, import_labels
 from ingest.core.taxonomy import load_taxonomy
-from ingest.paths import DEFAULT_DATA_DIR, Paths, read_json, write_json
+from ingest.paths import DEFAULT_DATA_DIR, read_json, write_json
 from ingest.sources.anki_cards import config, safe_name, split_verdict, subdeck
 from ingest.sources.anki_cards.apkg import STYLE_TAGS
 from ingest.sources.anki_cards.apkg import CELL_BREAK, Package, PackageError, html_to_markdown
@@ -70,15 +70,15 @@ NOTES = [  # deliberately out of id order: questions are numbered by note id
 @pytest.fixture
 def data_dir(tmp_path):
     root = tmp_path / "data"
-    (root / "anki_cards" / "raw" / "1").mkdir(parents=True)
+    (root / "flashcards" / "anki_cards" / "raw" / "1").mkdir(parents=True)
     shutil.copy(DEFAULT_DATA_DIR / "taxonomy.yaml", root / "taxonomy.yaml")
-    make_apkg(root / "anki_cards" / "raw" / "1" / "deck.apkg", NOTES, {"nova defesa.png": PNG})
+    make_apkg(root / "flashcards" / "anki_cards" / "raw" / "1" / "deck.apkg", NOTES, {"nova defesa.png": PNG})
     return root
 
 
 @pytest.fixture
 def parsed(data_dir):
-    paths = Paths("anki_cards", data_dir)
+    paths = ANKI.paths(data_dir)
     ANKI.extract("1", paths, ExtractOptions())
     exam = ANKI.parse("1", paths)
     write_json(paths.exam("1"), exam)
@@ -207,10 +207,10 @@ def test_parse_builds_certo_errado_questions(parsed):
 
 def test_unknown_verdict_leaves_the_answer_empty(tmp_path):
     root = tmp_path / "data"
-    (root / "anki_cards" / "raw" / "1").mkdir(parents=True)
-    make_apkg(root / "anki_cards" / "raw" / "1" / "d.apkg",
+    (root / "flashcards" / "anki_cards" / "raw" / "1").mkdir(parents=True)
+    make_apkg(root / "flashcards" / "anki_cards" / "raw" / "1" / "d.apkg",
               [(1, "Teorias Criminológicas", ["CRIMINOLOGIA", "Assertiva.", "Depende do caso."])])
-    paths = Paths("anki_cards", root)
+    paths = ANKI.paths(root)
     ANKI.extract("1", paths, ExtractOptions())
     [q] = ANKI.parse("1", paths)["questions"]
     assert q["answer"] is None and q["explanation"] == "Depende do caso."
@@ -261,7 +261,7 @@ def test_import_sets_the_explanation_and_keeps_app_edits(parsed, settings, tmp_p
     assert q1.explanation == "edited in the app"
 
 
-REAL = DEFAULT_DATA_DIR / "anki_cards" / "raw"
+REAL = DEFAULT_DATA_DIR / "flashcards" / "anki_cards" / "raw"
 
 
 @pytest.mark.parametrize("edition, deck, n, n_certo, n_errado, n_images, n_tables", [
@@ -271,11 +271,11 @@ REAL = DEFAULT_DATA_DIR / "anki_cards" / "raw"
 def test_real_deck(tmp_path, edition, deck, n, n_certo, n_errado, n_images, n_tables):
     found = [p for p in (REAL / edition).glob("*.apkg") if deck in p.name] if (REAL / edition).is_dir() else []
     if not found:
-        pytest.skip(f"the {deck} deck is not in data/anki_cards/raw/{edition}")
-    raw = tmp_path / "anki_cards" / "raw" / edition
+        pytest.skip(f"the {deck} deck is not in data/flashcards/anki_cards/raw/{edition}")
+    raw = tmp_path / "flashcards" / "anki_cards" / "raw" / edition
     raw.mkdir(parents=True)
     shutil.copy(found[0], raw)
-    paths = Paths("anki_cards", tmp_path)
+    paths = ANKI.paths(tmp_path)
     ANKI.extract(edition, paths, ExtractOptions())
     questions = ANKI.parse(edition, paths)["questions"]
     answers = [q["answer"] for q in questions]

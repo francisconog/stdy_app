@@ -78,7 +78,7 @@ def is_table(name: str, classes: set[str]) -> bool:
     app, _, rest = name.partition("_")
     if app in ("auth", "django"):
         return True
-    return app in ("accounts", "audit", "brands", "content", "study", "teaching") and \
+    return app in ("accounts", "audit", "brands", "content", "materials", "study", "teaching") and \
         any(rest == c or rest.startswith(c + "_") for c in classes)
 
 

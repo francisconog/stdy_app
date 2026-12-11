@@ -1,7 +1,7 @@
 # ingest — exam extraction and labeling pipeline
 
 Turns past exams (PDFs) into structured, labeled questions. Independent of Django: `manage.py import_ingest`
-(`content/management/commands/import_ingest.py`) imports `data/<exam>/exams/*.json` and `data/<exam>/labels/*.json`.
+(`content/management/commands/import_ingest.py`) imports `data/<kind>/<exam>/exams/*.json` and `data/<kind>/<exam>/labels/*.json`.
 
 ```
 python -m ingest exams                                   # registered exam families
@@ -59,7 +59,7 @@ python -m ingest parse --exam <exam> --all
 # 3. Label (cached per question; prints tokens and cost at the end)
 python -m ingest label --exam <exam> --all --model z-ai/glm-5.3-flash [--vision]
 
-# 4. Optional, if data/<exam>/gold/labels_<edition>.json exists: measure label quality
+# 4. Optional, if data/exams/<exam>/gold/labels_<edition>.json exists: measure label quality
 python -m ingest evaluate --exam <exam> --edition <edition>
 
 # 5. Review doubtful labels and correct them (a corrected label becomes labeled_by: human)
@@ -121,7 +121,7 @@ the PDF viewer: some viewers show pictures that MuPDF, which the pipeline uses, 
 | the picture itself needs editing (cleaned up, cropped tighter, redrawn) | save the fixed PNG under the **same file name** in `raw/<edition>/fixed_figures/` (e.g. `fixed_figures/page_04_fig_01.png`); `parse` uses it instead of the extracted one, and `extract` never touches that folder | `parse` |
 
 Adding a figure link to a question's text in the app doesn't work: a question only shows the figures the
-import attached to it, so fix where the link is in the Markdown instead. Don't edit the files in `raw/<edition>/caderno_<edition>_images/` or `data/<exam>/media/`: `extract` and
+import attached to it, so fix where the link is in the Markdown instead. Don't edit the files in `raw/<edition>/caderno_<edition>_images/` or `data/<kind>/<exam>/media/`: `extract` and
 `parse` overwrite them. Figure names are numbered per page, so after an `extract` that adds or removes a
 figure on that page, check that each file in `fixed_figures/` still matches its figure.
 
@@ -145,9 +145,12 @@ python manage.py shell -c "from content.models import Question; Question.objects
 ```
 data/taxonomy.yaml               ONE taxonomy for all exams: field > course > subject, `requires` DAG,
                                  names in en/pt, official syllabus phrases per exam (see its header)
-data/<exam>/                     one folder per exam family
+data/<kind>/<exam>/              one folder per source, under its kind (ExamSource.kind):
+                                 exams/ for exam booklets (poscomp, gre_math, custom exams),
+                                 flashcards/ for decks (anki_cards, with the uploaded packages/)
   raw/<edition>/                 source PDFs + extracted artifacts + optional exam.yaml overrides
   exams/  labels/  gold/  media/  review/  batches/  cache/
+data/materials/  data/schedules/ the teachers' texts and study schedules (samples/ for now; not the pipeline's)
 
 ingest/
   cli.py  paths.py  model.py     commands, data layout, the exam JSON contract (question kinds)
@@ -177,7 +180,7 @@ and an `explanation` (Anki: the card's justification), which `import_ingest` use
 
 Anki decks need no LLM at all: `extract` reads the `.apkg`, `parse` builds the questions, and the subjects come
 from the sub-decks: `python -m ingest import-labels --exam anki_cards --edition 1 --file
-data/anki_cards/raw/1/deck_labels.json --as-human` instead of `label`. Colors, highlights and underlines in the
+data/flashcards/anki_cards/raw/1/deck_labels.json --as-human` instead of `label`. Colors, highlights and underlines in the
 cards are kept, mapped to a small palette the app draws in both themes (`apkg.py`); re-running `extract --force`
 and `parse` for `anki_cards` costs nothing.
 A card's number follows its Anki note (`card_numbers`, the `numbers` map in `cards.json`): a new version of a
@@ -190,7 +193,7 @@ The full runbook (diagnosis, strategy choice, rights, taxonomy, tests, hand-off 
 [backend/docs/adding-an-exam.md](../docs/adding-an-exam.md); in Claude Code, `/add-exam <exam>` loads it.
 Summary:
 
-1. **Data.** Create `data/<name>/raw/<edition>/` with the PDFs. Extend the shared `data/taxonomy.yaml`:
+1. **Data.** Create `data/exams/<name>/raw/<edition>/` with the PDFs (a flashcard source: `data/flashcards/`). Extend the shared `data/taxonomy.yaml`:
    add the exam's official phrases under `syllabus: {<name>: [...]}` of the subjects it covers, and new
    courses/subjects (names in every language) for what is missing. Never rename or remove an existing id;
    `validate-taxonomy` and `tests/test_taxonomy.py` check structure and POSCOMP compatibility.

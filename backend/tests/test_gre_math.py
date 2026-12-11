@@ -12,7 +12,7 @@ from tests.local_data import needs_data
 GRE = sources.get("gre_math")
 PATHS = GRE.paths()
 FORMS = ["GR0568", "GR1268", "GR9768"]
-needs_pdfs = needs_data(*(f"gre_math/raw/{form}" for form in FORMS))  # the practice books are copyrighted
+needs_pdfs = needs_data(*(f"exams/gre_math/raw/{form}" for form in FORMS))  # the practice books are copyrighted
 
 
 @needs_pdfs
@@ -62,7 +62,7 @@ def test_figure_boxes_cropped_and_bad_boxes_fall_back(tmp_path):
 def test_extract_and_parse_with_stub_model(tmp_path, monkeypatch):
     import shutil
 
-    shutil.copytree(PATHS.raw("GR9768"), tmp_path / "gre_math" / "raw" / "GR9768")
+    shutil.copytree(PATHS.raw("GR9768"), GRE.paths(tmp_path).raw("GR9768"))
     numbers = iter(range(1, 67))
 
     def vision(model, key, prompt, images):
@@ -83,7 +83,7 @@ def test_extract_and_parse_with_stub_model(tmp_path, monkeypatch):
 def test_a_page_without_reply_is_retried_then_skipped(tmp_path, monkeypatch, capsys):
     import shutil
 
-    shutil.copytree(PATHS.raw("GR9768"), tmp_path / "gre_math" / "raw" / "GR9768",
+    shutil.copytree(PATHS.raw("GR9768"), GRE.paths(tmp_path).raw("GR9768"),
                     ignore=shutil.ignore_patterns("transcripts", "*.md"))
     calls = []
 

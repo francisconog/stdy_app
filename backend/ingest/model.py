@@ -1,4 +1,4 @@
-"""The shared contract between exam sources and the generic stages: data/<exam>/exams/<edition>.json.
+"""The shared contract between exam sources and the generic stages: data/<kind>/<exam>/exams/<edition>.json.
 
 {
   "exam": {
@@ -6,7 +6,7 @@
     "rights": {"status": "unknown", "holder": "...", "basis": "...", "notice": null, "url": "..."},
                                                      # see sources/base.py RIGHTS_STATUSES; the app must not
                                                      # republish anything that isn't "redistributable"
-    "source": "raw/2026/caderno_2026.md",          # relative to data/<exam>/
+    "source": "raw/2026/caderno_2026.md",          # relative to data/<kind>/<exam>/
     "n_questions": 70, "n_alternatives": 4,
     "sections": {"1": [1, 20], ...},                 # exam section -> question number range
     "parser_version": 2, "warnings": [],

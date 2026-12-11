@@ -87,7 +87,7 @@ def copy_figure(src: Path, media_dir: Path) -> Path:
 
 
 def parse_question(raw: RawQuestion, uid: str, edition: str, md_dir: Path, media_dir: Path) -> dict:
-    """Figures are copied to media_dir and linked as media/<edition>/<file> (relative to data/<exam>/). A file of
+    """Figures are copied to media_dir and linked as media/<edition>/<file> (relative to data/<kind>/<exam>/). A file of
     the same name in md_dir/fixed_figures/ (a figure fixed by hand) is used instead of the extracted one."""
     warnings, figures = [], []
 

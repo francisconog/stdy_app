@@ -2806,6 +2806,746 @@
           }
         ]
       }
+    },
+    "/api/materials": {
+      "get": {
+        "operationId": "materials_api_materials",
+        "summary": "Materials",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The materials of the teachers whose catalog the user has (and their own), on this host; below level 2\nthey are listed locked. Most recently read first, then by title.",
+        "tags": [
+          "materials"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/materials/{material_id}": {
+      "get": {
+        "operationId": "materials_api_material",
+        "summary": "Material",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialDetailOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "materials"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/materials/{material_id}/chapters/{key}": {
+      "get": {
+        "operationId": "materials_api_chapter",
+        "summary": "Chapter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialChapterOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "materials"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/materials/{material_id}/position": {
+      "put": {
+        "operationId": "materials_api_save_position",
+        "summary": "Save Position",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Where the student stopped: a chapter of the current version and how far into it.",
+        "tags": [
+          "materials"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialPosition"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/materials": {
+      "get": {
+        "operationId": "materials_api_teaching_materials",
+        "summary": "Teaching Materials",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeachingMaterialOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "materials"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "materials_api_upload",
+        "summary": "Upload",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeachingMaterialUploadOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "A new material from a Word document (.docx): a draft, sellable (`rights`: the uploader declares they hold\nthe rights), its chapters from the document's \"Heading 1\" titles.",
+        "tags": [
+          "materials"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "title": {
+                    "default": "",
+                    "title": "Title",
+                    "type": "string"
+                  },
+                  "rights": {
+                    "default": false,
+                    "title": "Rights",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/materials/{material_id}": {
+      "patch": {
+        "operationId": "materials_api_update",
+        "summary": "Update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeachingMaterialOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "materials"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeachingMaterialIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/materials/{material_id}/versions": {
+      "get": {
+        "operationId": "materials_api_versions",
+        "summary": "Versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialVersionOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "The material's history, newest first; a preview not applied yet comes first.",
+        "tags": [
+          "materials"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "materials_api_new_version",
+        "summary": "New Version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialVersionOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "A new version: a preview of what it changes, chapter by chapter; students keep reading the current one\nuntil it is applied. It replaces an earlier preview.",
+        "tags": [
+          "materials"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "rights": {
+                    "default": false,
+                    "title": "Rights",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/materials/{material_id}/versions/{version_id}/apply": {
+      "post": {
+        "operationId": "materials_api_apply",
+        "summary": "Apply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "title": "Version Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialVersionOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Students read this version from now on; where they stopped follows the chapters by title.",
+        "tags": [
+          "materials"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/materials/{material_id}/versions/{version_id}": {
+      "delete": {
+        "operationId": "materials_api_cancel",
+        "summary": "Cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "title": "Version Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "materials"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/teaching/materials/{material_id}/versions/{version_id}/document": {
+      "get": {
+        "operationId": "materials_api_document",
+        "summary": "Document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "schema": {
+              "title": "Version Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "The version's .docx, as it was uploaded.",
+        "tags": [
+          "materials"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -6418,6 +7158,610 @@
           "fields"
         ],
         "title": "TeachingBrandError",
+        "type": "object"
+      },
+      "MaterialOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "teacher": {
+            "title": "Teacher",
+            "type": "string"
+          },
+          "chapters": {
+            "title": "Chapters",
+            "type": "integer"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          },
+          "locked": {
+            "description": "Listed, but the student's level doesn't include materials: the title only",
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "draft": {
+            "description": "Not published: only its owner and admins see it",
+            "title": "Draft",
+            "type": "boolean"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaterialPosition"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the user stopped; null: not started"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0–1: the chapters before the position, plus the part read",
+            "title": "Progress"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the position was last saved",
+            "title": "Read At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When its current version was applied",
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "teacher",
+          "chapters",
+          "words",
+          "locked",
+          "draft",
+          "position",
+          "progress",
+          "read_at",
+          "updated_at"
+        ],
+        "title": "MaterialOut",
+        "type": "object"
+      },
+      "MaterialPosition": {
+        "properties": {
+          "chapter": {
+            "description": "The chapter's key",
+            "title": "Chapter",
+            "type": "string"
+          },
+          "fraction": {
+            "description": "How far into the chapter, 0–1",
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Fraction",
+            "type": "number"
+          }
+        },
+        "required": [
+          "chapter",
+          "fraction"
+        ],
+        "title": "MaterialPosition",
+        "type": "object"
+      },
+      "MaterialChapterItem": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          },
+          "headings": {
+            "description": "Its sections (the document's Heading 2)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Headings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "words",
+          "headings"
+        ],
+        "title": "MaterialChapterItem",
+        "type": "object"
+      },
+      "MaterialDetailOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "teacher": {
+            "title": "Teacher",
+            "type": "string"
+          },
+          "preview": {
+            "description": "A version not applied yet, read by its owner: the position isn't kept",
+            "title": "Preview",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its number; null for a preview",
+            "title": "Version"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialChapterItem"
+            },
+            "title": "Chapters",
+            "type": "array"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaterialPosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "teacher",
+          "preview",
+          "version",
+          "chapters",
+          "position",
+          "progress"
+        ],
+        "title": "MaterialDetailOut",
+        "type": "object"
+      },
+      "MaterialChapterLink": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "title": "MaterialChapterLink",
+        "type": "object"
+      },
+      "MaterialChapterOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "body": {
+            "description": "Markdown, with the images' URLs",
+            "title": "Body",
+            "type": "string"
+          },
+          "position": {
+            "description": "1, 2, …",
+            "title": "Position",
+            "type": "integer"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaterialChapterLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaterialChapterLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "body",
+          "position",
+          "previous",
+          "next"
+        ],
+        "title": "MaterialChapterOut",
+        "type": "object"
+      },
+      "TeachingMaterialOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "status": {
+            "description": "draft: only you see it; published: your students at level 2 or above read it",
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "students_can_see": {
+            "description": "Its license lets students read it (else only the owner and admins do)",
+            "title": "Students Can See",
+            "type": "boolean"
+          },
+          "chapters": {
+            "title": "Chapters",
+            "type": "integer"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The current version's number",
+            "title": "Version"
+          },
+          "readers": {
+            "description": "Students who opened it (a reading position kept), the owner excluded",
+            "title": "Readers",
+            "type": "integer"
+          },
+          "has_preview": {
+            "description": "A new version waits to be applied",
+            "title": "Has Preview",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner's name: admins see everyone's materials",
+            "title": "Owner"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "students_can_see",
+          "chapters",
+          "words",
+          "version",
+          "readers",
+          "has_preview",
+          "owner",
+          "updated_at"
+        ],
+        "title": "TeachingMaterialOut",
+        "type": "object"
+      },
+      "TeachingMaterialUploadOut": {
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/TeachingMaterialOut"
+          },
+          "chapters": {
+            "title": "Chapters",
+            "type": "integer"
+          },
+          "warnings": {
+            "description": "What was left out of the document (at most 20)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "material",
+          "chapters",
+          "warnings"
+        ],
+        "title": "TeachingMaterialUploadOut",
+        "type": "object"
+      },
+      "TeachingMaterialIn": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "const": "published",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Publishing can't be undone: students keep what they were given",
+            "title": "Status"
+          }
+        },
+        "title": "TeachingMaterialIn",
+        "type": "object"
+      },
+      "MaterialVersionChapters": {
+        "properties": {
+          "changed": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "new": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "New",
+            "type": "array"
+          },
+          "removed": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed",
+            "type": "array"
+          }
+        },
+        "title": "MaterialVersionChapters",
+        "type": "object"
+      },
+      "MaterialVersionCounts": {
+        "properties": {
+          "unchanged": {
+            "default": 0,
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
+          "new": {
+            "default": 0,
+            "title": "New",
+            "type": "integer"
+          },
+          "removed": {
+            "default": 0,
+            "description": "Chapters not in this version: students reading one start over at the first chapter",
+            "title": "Removed",
+            "type": "integer"
+          }
+        },
+        "title": "MaterialVersionCounts",
+        "type": "object"
+      },
+      "MaterialVersionOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1, 2, …; null for a preview not applied yet",
+            "title": "Number"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "applied"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          },
+          "applied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          },
+          "chapters": {
+            "title": "Chapters",
+            "type": "integer"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/MaterialVersionCounts",
+            "description": "Against the version current when it was uploaded"
+          },
+          "changed": {
+            "$ref": "#/components/schemas/MaterialVersionChapters",
+            "description": "The chapters' titles, by kind of change"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "has_document": {
+            "title": "Has Document",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "uploaded_at",
+          "applied_at",
+          "uploaded_by",
+          "chapters",
+          "words",
+          "counts",
+          "changed",
+          "warnings",
+          "has_document"
+        ],
+        "title": "MaterialVersionOut",
         "type": "object"
       }
     },

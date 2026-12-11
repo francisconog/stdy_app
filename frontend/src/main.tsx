@@ -19,6 +19,8 @@ import { QuestionPage } from "./pages/QuestionPage";
 import { StudyPage } from "./pages/StudyPage";
 import { TeachingBrandPage } from "./pages/TeachingBrandPage";
 import { TeachingDeckPage, TeachingPage, TeachingStudentsPage } from "./pages/TeachingPage";
+import { MaterialReaderPage, MaterialsPage } from "./pages/MaterialsPage";
+import { TeachingMaterialPage, TeachingMaterialsPage } from "./pages/TeachingMaterialsPage";
 import "./styles.css";
 
 const queryClient = new QueryClient({
@@ -56,6 +58,10 @@ const router = createBrowserRouter([
           { path: "teaching", element: <TeachingPage /> },
           { path: "teaching/students", element: <TeachingStudentsPage /> },
           { path: "teaching/brand", element: <TeachingBrandPage /> },
+          { path: "teaching/materials", element: <TeachingMaterialsPage /> },
+          { path: "teaching/materials/:materialId", element: <TeachingMaterialPage /> },
+          { path: "materials", element: <MaterialsPage /> },
+          { path: "materials/:materialId/:chapter?", element: <MaterialReaderPage /> },
           { path: "teaching/:deckId", element: <TeachingDeckPage /> },
         ],
       },

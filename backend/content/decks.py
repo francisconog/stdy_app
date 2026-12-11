@@ -3,7 +3,7 @@ an LLM), for content owners who don't use the CLI. Cards get no subject: flashca
 don't need one.
 
 The uploaded file is checked before anything reads it (extension, size, zip contents), and stored under a name
-we choose, never the uploader's. Every package is kept (<INGEST_DATA_DIR>/anki_cards/packages/), one
+we choose, never the uploader's. Every package is kept (<INGEST_DATA_DIR>/flashcards/anki_cards/packages/), one
 `DeckVersion` per upload: the deck's history. In the teacher's area a new version is applied in one click, or
 previewed first (`preview_version`: what it would change, card by card), then applied (`apply_version`) or
 cancelled (`cancel_version`) by the deck's owner. A card whose answer a new version changes starts over for its
@@ -35,7 +35,7 @@ from ingest.sources.anki_cards.apkg import Package, PackageError
 from ingest.sources.base import ExtractOptions
 
 SOURCE = "anki_cards"
-PACKAGES = "packages"  # every uploaded .apkg, kept: <INGEST_DATA_DIR>/anki_cards/packages/<random>.apkg
+PACKAGES = "packages"  # every uploaded .apkg, kept: <INGEST_DATA_DIR>/flashcards/anki_cards/packages/<random>.apkg
 CHANGES = ("unchanged", "updated", "answer_changed", "new", "removed")
 MAX_LISTED = 200  # cards listed per kind of change in a preview (the counts are exact)
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024  # the .apkg itself
@@ -89,7 +89,7 @@ def _receive(uploaded, data_dir: Path) -> Path:
         raise UploadError(_("Upload an Anki package (.apkg)."))
     if uploaded.size > MAX_UPLOAD_BYTES:
         raise UploadError(_("The file is larger than %(mb)d MB.") % {"mb": MAX_UPLOAD_BYTES // 2**20})
-    folder = data_dir / SOURCE / PACKAGES
+    folder = _paths(data_dir).exam_dir / PACKAGES
     folder.mkdir(parents=True, exist_ok=True)
     package = folder / f"{uuid.uuid4().hex}.apkg"
     with package.open("wb") as out:
@@ -240,6 +240,10 @@ def _data_dir(data_dir: Path | None) -> Path:
     return Path(data_dir or settings.INGEST_DATA_DIR)
 
 
+def _paths(data_dir: Path) -> Paths:
+    return sources.get(SOURCE).paths(data_dir)
+
+
 def _relative(package: Path) -> str:
     return package.relative_to(_data_dir(None)).as_posix() if package.is_relative_to(_data_dir(None)) \
         else package.as_posix()
@@ -264,7 +268,7 @@ def upload_anki_deck(uploaded, *, owner, title: str = "", deck: ExamEdition | No
     try:
         name = deck.edition if deck else new_edition_name(
             title.strip() or deck_title(Counter(n.deck for n in Package(package).notes).most_common(1)[0][0]))
-        return _import(name, package, Paths(SOURCE, data_dir), owner=owner, title=title, deck=deck)
+        return _import(name, package, _paths(data_dir), owner=owner, title=title, deck=deck)
     except Exception:
         package.unlink(missing_ok=True)
         raise
@@ -277,9 +281,9 @@ def preview_version(uploaded, *, deck: ExamEdition, user, data_dir: Path | None 
     package = _receive(uploaded, data_dir)
     try:
         with tempfile.TemporaryDirectory() as tmp:
-            paths = Paths(SOURCE, Path(tmp))
+            paths = _paths(Path(tmp))
             exam_data = _extract(deck.edition, package, paths,
-                                 previous_cards=Paths(SOURCE, data_dir).raw(deck.edition) / CARDS)
+                                 previous_cards=_paths(data_dir).raw(deck.edition) / CARDS)
             changes = compare(deck, exam_data, paths)
             changes["warnings"] = (exam_data["skipped"] + [f"card {q['number']}: {w}" for q in exam_data["questions"]
                                                            for w in q.get("warnings", [])])[:20]
@@ -303,7 +307,7 @@ def apply_version(version: DeckVersion) -> UploadResult:
             raise UploadError(_("Another version was applied since this preview: upload this one again."))
         if (package := package_path(version)) is None:
             raise UploadError(_("The uploaded file is gone: upload the version again."))
-        return _import(deck.edition, package, Paths(SOURCE, _data_dir(None)), owner=version.uploaded_by, title="",
+        return _import(deck.edition, package, _paths(_data_dir(None)), owner=version.uploaded_by, title="",
                        deck=deck, changes=version.changes, version=version)
 
 

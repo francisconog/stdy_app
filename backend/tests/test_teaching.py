@@ -297,8 +297,9 @@ def test_a_new_version_is_previewed_then_applied_and_kept(world, tmp_path, setti
     assert ana.get(f"/api/teaching/decks/{decks['bia'].pk}/versions").status_code == 404
 
     # cancelled: gone, with its file
-    package = settings.INGEST_DATA_DIR / deck.versions.get(pk=vid).package
-    assert package.is_file()
+    stored = deck.versions.get(pk=vid).package
+    package = settings.INGEST_DATA_DIR / stored
+    assert stored.startswith("flashcards/anki_cards/packages/") and package.is_file()
     assert ana.delete(f"{url}/{vid}").status_code == 204
     assert not package.exists() and [v["number"] for v in ana.get(url).json()] == [1]
 

@@ -53,6 +53,9 @@ export function TeachingPage() {
           <Link className="button" to="/teaching/students">
             {m.studentsLink}
           </Link>
+          <Link className="button" to="/teaching/materials">
+            {t.teachingMaterials.link}
+          </Link>
           <Link className="button" to="/teaching/brand">
             {m.brandLink}
           </Link>

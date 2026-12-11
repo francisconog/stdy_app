@@ -6,6 +6,42 @@ the reasons, so a later change doesn't undo a decision by accident.
 Every change a student, a teacher or a developer would notice gets an entry: what changed, then why, with its
 commit hash in the heading ("not committed" until then).
 
+## 2026-12-10
+
+### Materials: Amanda's texts, read in the app (not committed)
+
+- A teacher uploads a Word document in the teacher's area ("Materiais"). Each Heading 1 becomes a chapter, Heading 2
+  its sections; the cover and Word's table of contents are left out, and what else was (pictures in formats
+  browsers don't show) is listed. Colors and highlights map to the app's palette, as Anki's do; tables keep their
+  header row and merged cells; pictures open full size. A new material is a draft until she publishes it.
+- Students with her catalog at level 2 read it chapter by chapter (`/materials`). The app keeps where they
+  stopped, a chapter and how far into it, and opens there; Home offers "Continue reading", the list shows how far
+  they are. A Materials link appears on the top bar for anyone with a material listed. At level 1 the titles show
+  with a lock and "Peça acesso à professora".
+- A new version is a preview first: which chapters it changes, adds and removes, and she can read it before
+  applying it. Students keep the current version until then; where they stopped follows the chapters by title.
+  Each version's `.docx` is kept and downloadable from the history.
+- Admins set a material's license in the admin (students read only shareable ones; an upload is `sellable`, the
+  teacher declaring she holds the rights).
+- **Why:** level 2 of the subscriptions decision ("adds materials") had nothing behind it. Amanda writes her
+  materials in Word, so the app reads the `.docx` she already has rather than asking for another format. The
+  converter is our own (the standard library's XML, with Anki's `html_to_markdown` for colors and tables) instead
+  of pandoc or mammoth: no new dependency, and Word's colors land on the palette both themes can read. Versions
+  are previewed, like decks', so a mistaken upload never reaches students. The PDF with the student's name waits
+  for Amanda's exported PDF (ROADMAP, "Materials: the PDF").
+
+### `backend/data/` by kind of content (not committed)
+
+- The data folder has one folder per kind of content: `exams/` (POSCOMP, GRE and, later, custom exams),
+  `flashcards/` (the Anki decks, with the packages teachers upload under `flashcards/anki_cards/packages/`),
+  `materials/` and `schedules/` (samples of Amanda's texts and schedules, for designing those features).
+  `taxonomy.yaml` stays at the top, shared by every source. A source's folder follows its item type
+  (`ExamSource.kind`), so a new source lands in the right one; `python -m ingest`, `import_ingest` and the deck
+  uploads all go through it.
+- **Why:** materials, schedules, more sources and custom exams were about to sit side by side with the exam
+  sources in one flat folder. Done now, before staging and production keep files and stored paths in it: no
+  deck version has a kept package yet, so no stored path needed rewriting.
+
 ## 2026-12-09
 
 ### Top bar: an account menu and icons (`a7fe973`)

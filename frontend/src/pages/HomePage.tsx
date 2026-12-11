@@ -1,7 +1,7 @@
 /**
  * The home page ("/"): today (what's waiting, the daily goal, the next exam), activity (streak, the last 7 days,
  * a half-year calendar), the next 7 days of reviews, progress per subject (exams) and per deck (flashcards), and
- * weak spots. One request (/api/study/home) plus the per-subject progress (/api/study/progress, filtered by exam).
+ * weak spots, and the material to continue reading. One request (/api/study/home) plus the per-subject progress (/api/study/progress, filtered by exam).
  *
  * Charts follow the dataviz rules: thin marks, a legend for two series, values on hover and in a table view.
  * Their colors are CSS tokens (--series-*, --ord-*, --heat-*) validated for light and dark (styles.css).
@@ -9,8 +9,9 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import type { Schemas } from "../api/client";
-import { useExams, useHome, useMe, useProgress, useStartSession, useTaxonomy, type QuestionFilters } from "../api/hooks";
+import { useExams, useHome, useMaterials, useMe, useProgress, useStartSession, useTaxonomy, type QuestionFilters } from "../api/hooks";
 import { useLocale, useName, useNumberFormat, useT } from "../lib/lang";
+import { nextRead } from "../lib/materials";
 import { useAvailableSections } from "../lib/sections";
 import { calendarWeeks, delta, pct, shortDate, type Cell } from "../lib/stats";
 import { useSubjectIndex } from "../lib/taxonomy";
@@ -38,6 +39,7 @@ export function HomePage() {
   return (
     <div className="home">
       <h1>{t.home.hi(me?.display_name ?? "")}</h1>
+      <ContinueReading />
       {!hasExams && !hasCards ? (
         <div className="card empty">
           <p>
@@ -87,6 +89,32 @@ function Meter({ value, max, label }: { value: number; max: number; label: strin
     <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-label={label}>
       <div style={{ width: `${share * 100}%` }} />
     </div>
+  );
+}
+
+// --- reading ---------------------------------------------------------------------------------------------
+/** The material last read (or one not started yet), with a link back to where the student stopped. */
+function ContinueReading() {
+  const materials = useMaterials();
+  const t = useT();
+  const m = t.materials;
+  const next = nextRead(materials.data ?? []);
+  if (!next) return null;
+  return (
+    <Section title={next.position ? m.continue : m.title}>
+      <div className="continue-reading">
+        <div>
+          <strong>{next.title}</strong>
+          <p className="muted">
+            {m.by(next.teacher)} · {m.chapters(next.chapters)}
+            {next.progress !== null && ` · ${m.progress(pct(next.progress, 1))}`}
+          </p>
+        </div>
+        <Link className="button primary" to={`/materials/${next.id}`}>
+          {next.position ? m.continue : m.start}
+        </Link>
+      </div>
+    </Section>
   );
 }
 

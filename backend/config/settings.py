@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "content",
     "study",
     "teaching",
+    "materials",
     "audit",
 ]
 

@@ -1,4 +1,4 @@
-"""Media files (question figures) behind the same access check as the questions themselves."""
+"""Media files (question figures, materials' images) behind the same access check as what shows them."""
 import mimetypes
 
 from django.conf import settings
@@ -12,11 +12,18 @@ SANDBOX = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbo
 
 
 def media(request, path: str):
-    """Serve a figure only if the user may see a question that uses it; 404 otherwise (also when logged out),
-    so a URL reveals nothing. Only paths stored on a Figure are served, so no other file is reachable. In
+    """Serve a figure only if the user may see a question that uses it, a material's image only if they may read
+    the material; 404 otherwise (also when logged out), so a URL reveals nothing. Only paths stored on a Figure or a
+    MaterialImage are served, so no other file is reachable. In
     production set MEDIA_ACCEL_REDIRECT (e.g. "/protected-media/") and let the web server send the file."""
-    visible = Question.objects.visible_to(request.user)
-    if not Figure.objects.filter(file=path, question__in=visible).exists():
+    if path.startswith("materials/"):
+        from materials.models import Material, MaterialImage  # materials depends on content
+
+        allowed = MaterialImage.objects.filter(file=path,
+                                               version__material__in=Material.objects.readable_by(request.user))
+    else:
+        allowed = Figure.objects.filter(file=path, question__in=Question.objects.visible_to(request.user))
+    if not allowed.exists():
         raise Http404
     if settings.MEDIA_ACCEL_REDIRECT:
         response = HttpResponse(content_type=mimetypes.guess_type(path)[0] or "application/octet-stream")

@@ -1,4 +1,4 @@
-"""Pipeline tests with POSCOMP 2026 as fixture (data/poscomp/raw/2026)."""
+"""Pipeline tests with POSCOMP 2026 as fixture (data/exams/poscomp/raw/2026)."""
 import json
 
 import pytest
@@ -19,7 +19,7 @@ def tax():
 
 @pytest.fixture(scope="module")
 def exam(tmp_path_factory):
-    require_data("poscomp/raw/2026")
+    require_data("exams/poscomp/raw/2026")
     # figures are copied to a temporary media folder, not data/media
     return POSCOMP.parse("2026", PATHS, media_dir=tmp_path_factory.mktemp("media"))
 

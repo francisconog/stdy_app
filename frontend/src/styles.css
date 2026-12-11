@@ -613,3 +613,31 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .columns.days-30 .column { width: min(12px, 70%); }
 .hardest { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 10px; }
 .hardest .excerpt { margin-top: 2px; }
+
+/* materials (pages/MaterialsPage.tsx): the list, Home's "continue reading", and the reader */
+.material-card.locked h2 { color: var(--muted); }
+.material-card .tag { display: inline-flex; align-items: center; gap: 4px; }
+.continue-reading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.continue-reading p { margin: 2px 0 0; }
+.reader { max-width: 760px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.reader-head h1 { margin: 0; font-size: 1.5rem; }
+.reader-head p { margin: 4px 0 0; }
+.reader-contents { padding: 10px 16px; }
+.reader-contents summary { cursor: pointer; }
+.reader-contents ol { margin: 8px 0 4px; padding-left: 22px; display: grid; gap: 4px; }
+.reader-contents a[aria-current="page"] { font-weight: 700; }
+.reader-text { padding: 18px 24px; line-height: 1.65; overflow-wrap: break-word; }
+.reader-text > h2 { margin: 0 0 12px; font-size: 1.35rem; }
+.material-text h2 { font-size: 1.15rem; margin: 24px 0 8px; }
+.material-text h3 { font-size: 1rem; margin: 18px 0 6px; }
+.material-text img { cursor: zoom-in; }
+/* a wide table scrolls in its own box, not the page */
+.material-text table { display: block; max-width: 100%; overflow-x: auto; }
+.material-text th { background: var(--tag-bg); text-align: left; }
+.material-text blockquote { margin: 12px 0; padding: 8px 14px; border-left: 3px solid var(--accent); background: var(--tag-bg); border-radius: 0 6px 6px 0; }
+.reader-pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.reader-pager .button { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .reader-text { padding: 14px 14px; }
+  .reader-pager .button { flex: 1 1 100%; text-align: center; }
+}

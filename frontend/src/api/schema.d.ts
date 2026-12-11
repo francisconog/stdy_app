@@ -871,6 +871,202 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Materials
+         * @description The materials of the teachers whose catalog the user has (and their own), on this host; below level 2
+         *     they are listed locked. Most recently read first, then by title.
+         */
+        get: operations["materials_api_materials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{material_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Material */
+        get: operations["materials_api_material"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{material_id}/chapters/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chapter */
+        get: operations["materials_api_chapter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{material_id}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Position
+         * @description Where the student stopped: a chapter of the current version and how far into it.
+         */
+        put: operations["materials_api_save_position"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teaching Materials */
+        get: operations["materials_api_teaching_materials"];
+        put?: never;
+        /**
+         * Upload
+         * @description A new material from a Word document (.docx): a draft, sellable (`rights`: the uploader declares they hold
+         *     the rights), its chapters from the document's "Heading 1" titles.
+         */
+        post: operations["materials_api_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/materials/{material_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update */
+        patch: operations["materials_api_update"];
+        trace?: never;
+    };
+    "/api/teaching/materials/{material_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Versions
+         * @description The material's history, newest first; a preview not applied yet comes first.
+         */
+        get: operations["materials_api_versions"];
+        put?: never;
+        /**
+         * New Version
+         * @description A new version: a preview of what it changes, chapter by chapter; students keep reading the current one
+         *     until it is applied. It replaces an earlier preview.
+         */
+        post: operations["materials_api_new_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/materials/{material_id}/versions/{version_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply
+         * @description Students read this version from now on; where they stopped follows the chapters by title.
+         */
+        post: operations["materials_api_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/materials/{material_id}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel */
+        delete: operations["materials_api_cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teaching/materials/{material_id}/versions/{version_id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document
+         * @description The version's .docx, as it was uploaded.
+         */
+        get: operations["materials_api_document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2430,6 +2626,266 @@ export interface components {
             fields: {
                 [key: string]: string;
             };
+        };
+        /** MaterialOut */
+        MaterialOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Teacher */
+            teacher: string;
+            /** Chapters */
+            chapters: number;
+            /** Words */
+            words: number;
+            /**
+             * Locked
+             * @description Listed, but the student's level doesn't include materials: the title only
+             */
+            locked: boolean;
+            /**
+             * Draft
+             * @description Not published: only its owner and admins see it
+             */
+            draft: boolean;
+            /** @description Where the user stopped; null: not started */
+            position: components["schemas"]["MaterialPosition"] | null;
+            /**
+             * Progress
+             * @description 0–1: the chapters before the position, plus the part read
+             */
+            progress: number | null;
+            /**
+             * Read At
+             * @description When the position was last saved
+             */
+            read_at: string | null;
+            /**
+             * Updated At
+             * @description When its current version was applied
+             */
+            updated_at: string | null;
+        };
+        /** MaterialPosition */
+        MaterialPosition: {
+            /**
+             * Chapter
+             * @description The chapter's key
+             */
+            chapter: string;
+            /**
+             * Fraction
+             * @description How far into the chapter, 0–1
+             */
+            fraction: number;
+        };
+        /** MaterialChapterItem */
+        MaterialChapterItem: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Words */
+            words: number;
+            /**
+             * Headings
+             * @description Its sections (the document's Heading 2)
+             */
+            headings: string[];
+        };
+        /** MaterialDetailOut */
+        MaterialDetailOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Teacher */
+            teacher: string;
+            /**
+             * Preview
+             * @description A version not applied yet, read by its owner: the position isn't kept
+             */
+            preview: boolean;
+            /**
+             * Version
+             * @description Its number; null for a preview
+             */
+            version: number | null;
+            /** Chapters */
+            chapters: components["schemas"]["MaterialChapterItem"][];
+            position: components["schemas"]["MaterialPosition"] | null;
+            /** Progress */
+            progress: number | null;
+        };
+        /** MaterialChapterLink */
+        MaterialChapterLink: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+        };
+        /** MaterialChapterOut */
+        MaterialChapterOut: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /**
+             * Body
+             * @description Markdown, with the images' URLs
+             */
+            body: string;
+            /**
+             * Position
+             * @description 1, 2, …
+             */
+            position: number;
+            previous: components["schemas"]["MaterialChapterLink"] | null;
+            next: components["schemas"]["MaterialChapterLink"] | null;
+        };
+        /** TeachingMaterialOut */
+        TeachingMaterialOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @description draft: only you see it; published: your students at level 2 or above read it
+             * @enum {string}
+             */
+            status: "draft" | "published";
+            /**
+             * Students Can See
+             * @description Its license lets students read it (else only the owner and admins do)
+             */
+            students_can_see: boolean;
+            /** Chapters */
+            chapters: number;
+            /** Words */
+            words: number;
+            /**
+             * Version
+             * @description The current version's number
+             */
+            version: number | null;
+            /**
+             * Readers
+             * @description Students who opened it (a reading position kept), the owner excluded
+             */
+            readers: number;
+            /**
+             * Has Preview
+             * @description A new version waits to be applied
+             */
+            has_preview: boolean;
+            /**
+             * Owner
+             * @description The owner's name: admins see everyone's materials
+             */
+            owner: string | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** TeachingMaterialUploadOut */
+        TeachingMaterialUploadOut: {
+            material: components["schemas"]["TeachingMaterialOut"];
+            /** Chapters */
+            chapters: number;
+            /**
+             * Warnings
+             * @description What was left out of the document (at most 20)
+             */
+            warnings: string[];
+        };
+        /** TeachingMaterialIn */
+        TeachingMaterialIn: {
+            /** Title */
+            title?: string | null;
+            /**
+             * Status
+             * @description Publishing can't be undone: students keep what they were given
+             */
+            status?: "published" | null;
+        };
+        /** MaterialVersionChapters */
+        MaterialVersionChapters: {
+            /**
+             * Changed
+             * @default []
+             */
+            changed: string[];
+            /**
+             * New
+             * @default []
+             */
+            new: string[];
+            /**
+             * Removed
+             * @default []
+             */
+            removed: string[];
+        };
+        /** MaterialVersionCounts */
+        MaterialVersionCounts: {
+            /**
+             * Unchanged
+             * @default 0
+             */
+            unchanged: number;
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /**
+             * New
+             * @default 0
+             */
+            new: number;
+            /**
+             * Removed
+             * @description Chapters not in this version: students reading one start over at the first chapter
+             * @default 0
+             */
+            removed: number;
+        };
+        /** MaterialVersionOut */
+        MaterialVersionOut: {
+            /** Id */
+            id: number;
+            /**
+             * Number
+             * @description 1, 2, …; null for a preview not applied yet
+             */
+            number: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "applied";
+            /**
+             * Uploaded At
+             * Format: date-time
+             */
+            uploaded_at: string;
+            /** Applied At */
+            applied_at: string | null;
+            /** Uploaded By */
+            uploaded_by: string | null;
+            /** Chapters */
+            chapters: number;
+            /** Words */
+            words: number;
+            /** @description Against the version current when it was uploaded */
+            counts: components["schemas"]["MaterialVersionCounts"];
+            /** @description The chapters' titles, by kind of change */
+            changed: components["schemas"]["MaterialVersionChapters"];
+            /** Warnings */
+            warnings: string[];
+            /** Has Document */
+            has_document: boolean;
         };
     };
     responses: never;
@@ -4105,6 +4561,473 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeachingBrandError"];
+                };
+            };
+        };
+    };
+    materials_api_materials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialOut"][];
+                };
+            };
+        };
+    };
+    materials_api_material: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                material_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDetailOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_chapter: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                material_id: number;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialChapterOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_save_position: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaterialPosition"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_teaching_materials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeachingMaterialOut"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                    /**
+                     * Title
+                     * @default
+                     */
+                    title?: string;
+                    /**
+                     * Rights
+                     * @default false
+                     */
+                    rights?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeachingMaterialUploadOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeachingMaterialIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeachingMaterialOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_versions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialVersionOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_new_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                    /**
+                     * Rights
+                     * @default false
+                     */
+                    rights?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialVersionOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialVersionOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    materials_api_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: number;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

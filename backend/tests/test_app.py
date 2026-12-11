@@ -14,7 +14,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def imported(settings, tmp_path):
-    require_data(POSCOMP_2026, "gre_math/exams/GR8767.json")
+    require_data(POSCOMP_2026, "exams/gre_math/exams/GR8767.json")
     settings.MEDIA_ROOT = tmp_path / "media"
     call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", "--exam", "gre_math", "--edition", "GR8767",
                  stdout=StringIO())
@@ -121,15 +121,15 @@ def test_a_changed_figure_gets_a_new_url(imported, tmp_path):
     from django.conf import settings as django_settings
 
     data = tmp_path / "data"
-    src = django_settings.INGEST_DATA_DIR / "poscomp"
-    (data / "poscomp" / "raw" / "2026").mkdir(parents=True)  # editions are the folders under raw/
-    (data / "poscomp" / "exams").mkdir()
-    shutil.copy(src / "exams" / "2026.json", data / "poscomp" / "exams")
-    shutil.copytree(src / "media" / "2026", data / "poscomp" / "media" / "2026")
+    src = django_settings.INGEST_DATA_DIR / "exams" / "poscomp"
+    (data / "exams" / "poscomp" / "raw" / "2026").mkdir(parents=True)  # editions are the folders under raw/
+    (data / "exams" / "poscomp" / "exams").mkdir()
+    shutil.copy(src / "exams" / "2026.json", data / "exams" / "poscomp" / "exams")
+    shutil.copytree(src / "media" / "2026", data / "exams" / "poscomp" / "media" / "2026")
     figure = Figure.objects.filter(question__edition__edition="2026").first()
     before = figure.url
     assert "?v=" in before
-    (data / "poscomp" / figure.ref).write_bytes(b"\x89PNG fixed by hand")
+    (data / "exams" / "poscomp" / figure.ref).write_bytes(b"\x89PNG fixed by hand")
     call_command("import_ingest", "--exam", "poscomp", "--edition", "2026", "--skip-taxonomy", "--data-dir", data,
                  stdout=StringIO())
     figure.refresh_from_db()
@@ -137,7 +137,7 @@ def test_a_changed_figure_gets_a_new_url(imported, tmp_path):
     assert figure.file.read() == b"\x89PNG fixed by hand"
 
 
-@needs_data("poscomp/exams/2024.json", "poscomp/exams/2005.json")
+@needs_data("exams/poscomp/exams/2024.json", "exams/poscomp/exams/2005.json")
 def test_new_editions_inherit_the_exams_owner_and_board(imported):
     from django.contrib.auth import get_user_model
 
