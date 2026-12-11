@@ -8,7 +8,7 @@ commit hash in the heading ("not committed" until then).
 
 ## 2026-12-10
 
-### Materials: Amanda's texts, read in the app (not committed)
+### Materials: Amanda's texts, read in the app (`967d112`)
 
 - A teacher uploads a Word document in the teacher's area ("Materiais"). Each Heading 1 becomes a chapter, Heading 2
   its sections; the cover and Word's table of contents are left out, and what else was (pictures in formats
@@ -30,7 +30,7 @@ commit hash in the heading ("not committed" until then).
   are previewed, like decks', so a mistaken upload never reaches students. The PDF with the student's name waits
   for Amanda's exported PDF (ROADMAP, "Materials: the PDF").
 
-### `backend/data/` by kind of content (not committed)
+### `backend/data/` by kind of content (`967d112`)
 
 - The data folder has one folder per kind of content: `exams/` (POSCOMP, GRE and, later, custom exams),
   `flashcards/` (the Anki decks, with the packages teachers upload under `flashcards/anki_cards/packages/`),
